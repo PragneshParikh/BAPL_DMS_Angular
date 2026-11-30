@@ -102,6 +102,10 @@ export class Estimate implements OnInit {
   batteryNos: string[] = [];
   motorNos: string[] = [];
   chargerNos: string[] = [];
+  private vehicleDetails: VehicleDetails | null = null;
+  private estimateDealerCode: string | null = null;
+  private loadedEstimateJobTypeId: number | null = null;
+  private loadedEstimateJobTypeName: string | null = null;
 
   // ── Per-row Parts/Labour code autosuggest ──
   rowSuggestions: { [index: number]: any[] } = {};
@@ -230,6 +234,9 @@ export class Estimate implements OnInit {
   private loadEstimateForEdit(id: number): void {
     this.estimateService.getById(id).subscribe({
       next: (res) => {
+        this.estimateDealerCode = res.dealerCode || null;
+        this.loadedEstimateJobTypeId = res.jobTypeId ?? null;
+        this.loadedEstimateJobTypeName = res.jobTypeName || null;
         this.form.patchValue({
           estimationNo: res.estimationNo,
           estimateDate: res.estimateDate ? res.estimateDate.substring(0, 10) : this.getTodayIso(),
@@ -298,6 +305,7 @@ export class Estimate implements OnInit {
       params: { chassisNo, regNo: chassisNo }
     }).subscribe({
       next: (res) => {
+        this.vehicleDetails = res.vehicleDetails ?? null;
         this.batteryNos = (res.vehicleDetails?.batteries ?? [])
           .map(b => b.batteryNo).filter((v): v is string => !!v);
         this.motorNos = (res.vehicleDetails?.motors ?? [])
@@ -367,6 +375,7 @@ export class Estimate implements OnInit {
 
     this.isSearching = true;
     this.searchError = '';
+    this.vehicleDetails = null;
 
     this.http.get<VehicleInfoResponse>(`${environment.apiUrl}/VehicleInfo`, {
       params: { chassisNo: value, regNo: value }
@@ -374,6 +383,7 @@ export class Estimate implements OnInit {
       next: (res) => {
         this.isSearching = false;
         this.customerFound = true;
+        this.vehicleDetails = res.vehicleDetails ?? null;
 
         this.form.patchValue({
           chassisNo: res.vehicleDetails?.chassisNo ?? value,
@@ -397,6 +407,7 @@ export class Estimate implements OnInit {
       error: (err) => {
         this.isSearching = false;
         this.customerFound = false;
+        this.vehicleDetails = null;
         this.batteryNos = [];
         this.motorNos = [];
         this.chargerNos = [];
@@ -801,6 +812,20 @@ export class Estimate implements OnInit {
         .filter(i => this.detailsArray.at(i).value.itemType === 'Labour');
     }
   async onCreateJobCard(): Promise<void> {
+    if (!this.estimateId) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'Save estimate first',
+        text: 'Save this estimate before creating a job card.'
+      });
+      return;
+    }
+
+    const raw = this.form.getRawValue();
+    const vehicle = this.vehicleDetails;
+    const jobTypeName = this.jobTypeList.find(x => x.id === Number(raw.jobTypeId))?.jobTypeName
+      || (this.loadedEstimateJobTypeId === Number(raw.jobTypeId) ? this.loadedEstimateJobTypeName : '')
+      || '';
     const result = await Swal.fire({
       title: 'Select Job Card Type',
       showDenyButton: true,
@@ -811,16 +836,42 @@ export class Estimate implements OnInit {
       customClass: {
         confirmButton: 'btn btn-primary me-2',
         denyButton: 'btn btn-primary'
+      },
+      didOpen: () => {
+        const container = Swal.getContainer();
+        if (container) container.style.zIndex = '2101';
       }
     });
 
     if (result.isConfirmed) {
-      await this.router.navigate(['/b2bjobcards/add']);
+      await this.router.navigate(['/b2bjobcards/add'], {
+        queryParams: this.estimateDealerCode ? { dealer: this.estimateDealerCode } : undefined,
+        state: {
+          fromEstimate: true,
+          estimateId: this.estimateId,
+          estimationNo: raw.estimationNo,
+          chassisNo: raw.chassisNo,
+          vehiclekms: raw.kms,
+          jobTypeId: raw.jobTypeId,
+          jobTypeName,
+          customerName: raw.customerName,
+          customerMobile: raw.customerMobile,
+          customerEmail: raw.customerEmail,
+          customerAddress: raw.customerAddress,
+          customerCity: raw.customerCity,
+          customerState: raw.customerState,
+          registerNo: vehicle?.regNo || '',
+          modelName: vehicle?.modelName || '',
+          colorName: vehicle?.colorName || '',
+          batteryNo: vehicle?.batteries?.[0]?.batteryNo || '',
+          motorNo: vehicle?.motors?.[0]?.componentNo || '',
+          chargerNo: vehicle?.chargers?.[0]?.componentNo || ''
+        }
+      });
       return;
     }
     if (!result.isDenied) return;
 
-    const raw = this.form.getRawValue();
     await this.router.navigate(['/job-card-addForm', 'new'], {
       state: {
         fromEstimate: true,
@@ -831,8 +882,16 @@ export class Estimate implements OnInit {
         jobtype: raw.jobTypeId,
         customerName: raw.customerName,
         customerMobile: raw.customerMobile,
-        registerNo: this.form.get('chassisNo')?.value,
-        modelName: null 
+        customerEmail: raw.customerEmail,
+        customerAddress: raw.customerAddress,
+        customerCity: raw.customerCity,
+        customerState: raw.customerState,
+        registerNo: vehicle?.regNo || '',
+        modelName: vehicle?.modelName || '',
+        colorName: vehicle?.colorName || '',
+        batteryNo: vehicle?.batteries?.[0]?.batteryNo || '',
+        motorNo: vehicle?.motors?.[0]?.componentNo || '',
+        chargerNo: vehicle?.chargers?.[0]?.componentNo || ''
       }
     });
   }

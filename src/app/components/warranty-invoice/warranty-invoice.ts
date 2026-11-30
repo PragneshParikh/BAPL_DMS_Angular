@@ -10,6 +10,7 @@ import { StorageService } from '../../core/services/storage';
 import { LedgerMasterService } from '../../core/services/ledger-master';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { WarrantyInvoiceService } from '../../core/services/warranty-invoice-service';
+import { LocalPartsLocation, LocalPartsService } from '../../core/services/local-parts.service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 @Component({
   selector: 'app-warranty-invoice',
@@ -38,6 +39,8 @@ export class WarrantyInvoice implements OnInit {
 
   selectedLocation: string | null = null;
   locationList: any[] = [];
+  jobCardTypeFilter: 'All' | 'B2B' | 'B2C' = 'All';
+  isAdminOrSuperAdmin = false;
 
   repairBillNo: string | null = null;
   repairBillDate: string | null = null;
@@ -66,6 +69,7 @@ export class WarrantyInvoice implements OnInit {
     private ledgerService: LedgerMasterService,
     private toaster: ToastService,
     private warrantyInvoiceService: WarrantyInvoiceService,
+    private localPartsService: LocalPartsService,
     private menuAccess: MenuAccessService
   ) { 
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
@@ -116,7 +120,10 @@ export class WarrantyInvoice implements OnInit {
   this.dateFrom = this.formatDate(firstDayOfMonth);
   this.dateTo = this.formatDate(today);
 
+  const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
+  this.isAdminOrSuperAdmin = role === 'admin' || role === 'superadmin';
   this.loadSuppliers();
+  this.loadLocations();
 
   const routeId = this.route.snapshot.paramMap.get('id');
   const viewInvoiceId = sessionStorage.getItem('viewWarrantyInvoiceId');
@@ -143,7 +150,6 @@ export class WarrantyInvoice implements OnInit {
     this.selectedOrders = [];
     this.historicalOrders = [];
     this.loadNextInvoiceNumbers();
-    this.loadPendingOrders();
   }
 }
   // loadLatestSavedInvoice(): void {
@@ -299,32 +305,104 @@ export class WarrantyInvoice implements OnInit {
 //     });
 //   }
 
-loadPendingOrders(): void {
+searchOrders(): void {
+    if (!this.selectedLocation) {
+      this.toaster.show('Please select a Location.', {
+        classname: 'bg-warning text-white',
+        delay: 3000
+      });
+      return;
+    }
+
+    if (!this.jobCardTypeFilter) {
+      this.toaster.show('Please select a Job Card Type.', {
+        classname: 'bg-warning text-white',
+        delay: 3000
+      });
+      return;
+    }
+
+    this.selectedOrders = [];
+    this.loadPendingOrders();
+  }
+
+  private loadLocations(): void {
+    const dealerCode = (this.storageService.getDealerCode() || '').trim().toLowerCase();
+    this.localPartsService.getWorkshopLocations().subscribe({
+      next: (locations: LocalPartsLocation[]) => {
+        this.locationList = (locations || [])
+          .filter(location => this.isAdminOrSuperAdmin
+            || (location.dealerCode || '').trim().toLowerCase() === dealerCode)
+          .map(location => ({
+            loccode: location.locationCode,
+            locname: location.locationName,
+            dealercode: location.dealerCode
+          }));
+      },
+      error: (err) => {
+        console.error('Failed to load Warranty Invoice warehouse locations:', err);
+        this.locationList = [];
+        this.toaster.show('Failed to load workshop locations.', {
+          classname: 'bg-danger text-white',
+          delay: 3000
+        });
+      }
+    });
+  }
+
+  private getClaimRecordType(claim: any): 'B2B' | 'B2C' | '' {
+    const recordType = claim?.recordType ?? claim?.RecordType;
+    const normalizedRecordType = String(recordType ?? '').trim().toUpperCase();
+    if (normalizedRecordType === 'B2B' || normalizedRecordType === 'B2C') {
+      return normalizedRecordType;
+    }
+
+    // Older API responses omit RecordType; an explicit B2B job-card ID still takes precedence.
+    return claim?.b2bJobCardId || claim?.B2BJobCardId ? 'B2B' : 'B2C';
+  }
+
+  onInvoiceSearchFilterChange(): void {
+    if (this.invoiceId === 0) {
+      this.selectedOrders = [];
+      this.repairBillNo = '';
+      this.repairBillDate = '';
+    }
+  }
+
+  loadPendingOrders(): void {
     const dealerCode = this.storageService.getDealerCode();
     this.loader.show();
     this.warrantyInvoiceService.getPendingOrders(dealerCode).subscribe({
       next: (res: any) => {
         this.loader.hide();
         const orders = Array.isArray(res) ? res : (res?.items || res?.data || []);
-        
-        this.selectedOrders = orders.map((o: any) => ({
-          ...o,
-          isApproved: false,
-          claims: (o.claims || []).map((c: any) => ({ ...c, isApproved: false }))
-        }));
-            
-        const locMap = new Map();
-        this.selectedOrders.forEach(o => {
-          if (o.location) {
-            locMap.set(o.location, o.locationName || o.location);
-          }
-        });
-        this.locationList = Array.from(locMap.entries()).map(([loccode, locname]) => ({ loccode, locname }));
+        const selectedLocation = this.selectedLocation.trim().toLowerCase();
+        const selectedLocationName = this.locationList.find((location: any) =>
+          String(location.loccode).trim().toLowerCase() === selectedLocation
+        )?.locname?.trim().toLowerCase();
+
+        this.selectedOrders = orders
+          .filter((order: any) => {
+            const orderLocation = String(order.location || '').trim().toLowerCase();
+            const orderLocationName = String(order.locationName || '').trim().toLowerCase();
+            return orderLocation === selectedLocation
+              || (!!selectedLocationName && orderLocationName === selectedLocationName);
+          })
+          .map((order: any) => {
+            const claims = (order.claims || []).filter((claim: any) =>
+              this.jobCardTypeFilter === 'All' || this.getClaimRecordType(claim) === this.jobCardTypeFilter
+            );
+            return {
+              ...order,
+              isApproved: false,
+              claims: claims.map((claim: any) => ({ ...claim, isApproved: false }))
+            };
+          })
+          .filter((order: any) => order.claims.length > 0);
 
         if (this.selectedOrders.length > 0) {
           const first = this.selectedOrders[0];
           this.batchNo = first.batchNo || '';
-          this.selectedLocation = first.location || null;
           if (first.supplierId) this.selectedSupplierId = first.supplierId;
 
           const firstClaim = (first.claims || [])[0];
@@ -339,7 +417,6 @@ loadPendingOrders(): void {
           console.log('Loaded Invoice No:', this.repairBillNo);
           console.log('Loaded Invoice Date:', this.repairBillDate);
         } else {
-          this.selectedLocation = null;
           this.repairBillNo = '';
           this.repairBillDate = '';
         }
@@ -348,8 +425,6 @@ loadPendingOrders(): void {
         this.loader.hide();
         console.error('Failed to load pending orders:', err);
         this.selectedOrders = [];
-        this.locationList = [];
-        this.selectedLocation = null;
       }
     });
   }
@@ -373,14 +448,8 @@ loadPendingOrders(): void {
     });
   }
 
-  private setLocationFromOrder(loccode: string | null | undefined, locname: string | null | undefined): void {
-    if (loccode) {
-      this.locationList = [{ loccode, locname: locname || loccode }];
-      this.selectedLocation = loccode;
-    } else {
-      this.locationList = [];
-      this.selectedLocation = null;
-    }
+  private setLocationFromOrder(loccode: string | null | undefined, _locname: string | null | undefined): void {
+    this.selectedLocation = loccode || null;
   }
 
   loadNextInvoiceNumbers(): void {
@@ -493,13 +562,6 @@ loadExistingInvoice(id: number): void {
 
         this.selectedOrders = res.orders || [];
 
-        const locMap = new Map();
-        this.selectedOrders.forEach((o: any) => {
-          if (o.location) {
-            locMap.set(o.location, o.locationName || o.location);
-          }
-        });
-        this.locationList = Array.from(locMap.entries()).map(([loccode, locname]) => ({ loccode, locname }));
         this.selectedLocation = this.selectedOrders[0]?.location || null;
 
         const firstClaim = this.selectedOrders[0]?.claims?.[0];

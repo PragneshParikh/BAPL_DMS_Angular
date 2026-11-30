@@ -34,6 +34,27 @@ import {
 
 interface Opt<T> { value: T; label: string; }
 
+interface B2BEstimatePrefill {
+  fromEstimate: boolean;
+  estimateId: number;
+  estimationNo: string;
+  chassisNo: string;
+  vehiclekms: number | null;
+  jobTypeName: string;
+  customerName: string;
+  customerMobile: string;
+  customerEmail: string;
+  customerAddress: string;
+  customerCity: string;
+  customerState: string;
+  registerNo: string;
+  modelName: string;
+  colorName: string;
+  batteryNo: string;
+  motorNo: string;
+  chargerNo: string;
+}
+
 @Component({
   selector: 'app-add-b2b-jobcard',
   standalone: true,
@@ -125,6 +146,9 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
   submitted = false;
   saving = false;
   formError = '';
+  estimateId: number | null = null;
+  estimationNo = '';
+  private estimatePrefill: B2BEstimatePrefill | null = null;
 
   // ---------- view / edit
   detail: B2BJobCardDetail | null = null;
@@ -180,6 +204,18 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
       });
     }
     this.loadMasters();
+    const state = history.state as Partial<B2BEstimatePrefill> | null;
+    if (state?.fromEstimate) {
+      this.estimatePrefill = state as B2BEstimatePrefill;
+      this.estimateId = Number.isInteger(Number(state.estimateId)) ? Number(state.estimateId) : null;
+      this.estimationNo = state.estimationNo || '';
+      this.searchTerm = state.chassisNo || '';
+      if (this.searchTerm) {
+        void this.lookupVehicle(this.searchTerm, true).then(() => this.applyEstimatePrefill());
+      } else {
+        this.applyEstimatePrefill();
+      }
+    }
   }
 
   ngOnDestroy(): void {
@@ -243,6 +279,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
         this.workshopSource = this.workshops.length ? 'JobCardScanner' : '';
         if (!this.workshops.length && m.dealer && !this.ro) this.loadDmsWorkshops();
         if (!this.ro) this.defaultWorkshop();
+        this.applyEstimateJobType();
       },
       error: (e) => {
         this.mastersLoading = false;
@@ -270,6 +307,38 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     const n = (c: string) => Number(/W(\d+)$/i.exec(c)?.[1] ?? Number.MAX_SAFE_INTEGER);
     this.f.serviceLocationCode = [...this.workshops].sort((a, b) => n(a.locCode) - n(b.locCode))[0].locCode;
     this.loadStaff();
+  }
+
+  private applyEstimatePrefill(): void {
+    const estimate = this.estimatePrefill;
+    if (!estimate) return;
+
+    this.f.chassisNo = estimate.chassisNo || this.f.chassisNo || '';
+    this.f.regNo = estimate.registerNo || this.f.regNo || null;
+    this.f.model = estimate.modelName || this.f.model || null;
+    this.f.color = estimate.colorName || this.f.color || null;
+    this.f.batteryNo = estimate.batteryNo || this.f.batteryNo || null;
+    this.f.motorNo = estimate.motorNo || this.f.motorNo || null;
+    this.f.chargerNo = estimate.chargerNo || this.f.chargerNo || null;
+    this.f.customerName = estimate.customerName || this.f.customerName || null;
+    this.f.customerMobile = estimate.customerMobile || this.f.customerMobile || null;
+    this.f.customerEmail = estimate.customerEmail || this.f.customerEmail || null;
+    this.f.customerAddress = estimate.customerAddress || this.f.customerAddress || null;
+    this.f.customerCity = estimate.customerCity || this.f.customerCity || null;
+    this.f.customerState = estimate.customerState || this.f.customerState || null;
+
+    const kms = Number(estimate.vehiclekms);
+    if (Number.isFinite(kms) && kms > 0) this.f.odometerAtCheckIn = kms;
+    this.applyEstimateJobType();
+  }
+
+  private applyEstimateJobType(): void {
+    const name = this.estimatePrefill?.jobTypeName?.trim();
+    if (!name || this.f.jobTypeId || !this.serviceMenu.length) return;
+    const match = this.jobTypes.find(x => x.label.trim().toLowerCase() === name.toLowerCase());
+    if (!match) return;
+    this.f.jobTypeId = match.value;
+    this.onJobTypeChange();
   }
 
   /** Service Location changed: the supervisor / technician lists belong to the workshop */
@@ -450,7 +519,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
   /** JobCardScanner first (vehicle + customer + history); not there -> DMS sale data pre-fills a new vehicle */
   async lookupVehicle(value: string, allowOtherDealer = false): Promise<void> {
     const v = (value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    // a dealer login gets another dealer's vehicle only through the Search (all dealers) popup
+    // Cross-dealer lookup is enabled only by an explicit all-dealers search or a saved Estimate flow.
     const myDealer = (this.dealerCode || '').toUpperCase();
     const ownOnly = !!myDealer && !allowOtherDealer;
     if (v.length < 2) return;
@@ -901,6 +970,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     const battery = this.f.batteryLevelAtCheckIn;
     const req: B2BJobCardCreateRequest = {
       ...this.f,
+      estimateId: this.estimateId,
       dealerCode: this.isAdmin ? this.dealerCode : null,
       chassisNo: (this.f.chassisNo || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
       customerMobile: (this.f.customerMobile || '').replace(/\D/g, '') || null,
@@ -942,6 +1012,8 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
       next: (d) => {
         this.loader.hide();
         this.detail = d;
+        this.estimateId = d.estimateId ?? null;
+        this.estimationNo = d.estimationNo || '';
         this.dealerCode = d.dealerCode || null;
         this.dealerName = d.dealerName ? `${d.dealerName} (${d.dealerCode})` : '';
         const created = new Date(this.utc(d.createdAt) as string);

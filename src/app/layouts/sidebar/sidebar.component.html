@@ -76,7 +76,7 @@
 
       <div id="two-column-menu">
       </div>
-      <ngx-simplebar class="sidebar-menu-scroll" style="max-height: calc(100vh - 70px)">
+      <ngx-simplebar class="sidebar-menu-scroll" style="max-height: calc(100vh - 130px)">
         <ul class="metismenu list-unstyled navbar-nav" id="navbar-nav">
           @for(item of filteredMenuItems; track $index){
           @if(item.isTitle){
@@ -175,7 +175,7 @@
     </div>
     <!-- Sidebar -->
   </div>
-  <!-- Footer: logged-in user + Logout (always at the bottom of the sidebar) -->
+  <!-- Footer: logged-in user + Logout above the fixed page-tab bar -->
   <div class="sidebar-footer">
     <div class="sidebar-footer-user" [title]="userName + (userCode ? ' (' + userCode + ')' : '')">
       <span class="sidebar-footer-avatar">{{ userInitial }}</span>

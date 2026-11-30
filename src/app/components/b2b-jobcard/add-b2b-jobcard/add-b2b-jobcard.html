@@ -189,6 +189,10 @@
                 <input type="time" class="form-control form-control-sm" [(ngModel)]="jobInTime" disabled>
               </div>
               <div class="col-md-3">
+                <label>Estimate No.</label>
+                <input type="text" class="form-control form-control-sm bg-light" [value]="estimationNo" disabled>
+              </div>
+              <div class="col-md-3">
                 <label>Manual Job No.</label>
                 <input type="text" class="form-control form-control-sm" [(ngModel)]="f.manualJobNo" [disabled]="ro" maxlength="40">
               </div>
@@ -280,13 +284,6 @@
                 <label>Motor No.</label>
                 <input class="form-control form-control-sm" [(ngModel)]="f.motorNo" [readonly]="ro || (vehicleLocked && !!card?.vehicle?.motorNo)"
                   [class.bg-light]="ro || (vehicleLocked && !!card?.vehicle?.motorNo)">
-              </div>
-              <div class="col-md-4">
-                <label>Variant / Colour</label>
-                <div class="input-group input-group-sm">
-                  <input class="form-control" [(ngModel)]="f.variant" [readonly]="ro || vehicleLocked" placeholder="Variant">
-                  <input class="form-control" [(ngModel)]="f.color" [readonly]="ro || vehicleLocked" placeholder="Colour">
-                </div>
               </div>
               <div class="col-md-4">
                 <label>Sale Date</label>

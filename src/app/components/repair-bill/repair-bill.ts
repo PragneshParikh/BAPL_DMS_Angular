@@ -482,8 +482,15 @@ export class RepairBill implements OnInit {
     return;
   }
 
+  const savedLocation = String(header.serviceloc || '').trim();
+  const matchedLocation = this.locations.find((location: any) =>
+    String(location.locCode ?? location.loccode ?? '').toLowerCase() === savedLocation.toLowerCase()
+  );
+  const location =
+    jobCard.location || matchedLocation?.locname || savedLocation || '';
+
   if (!uniqueJobCards.has(jobNo)) {
-    uniqueJobCards.set(jobNo, { ...jobCard, recordType: 'B2C' });
+    uniqueJobCards.set(jobNo, { ...jobCard, location, recordType: 'B2C' });
   }
 
 });
@@ -1457,17 +1464,26 @@ const netAmount =
 }
 
   onPartSearch(): void {
+    const term = this.itemcode?.trim().toLowerCase() || '';
+    if (this.selectedPart?.itemcode === this.itemcode) {
+      this.showPartDropdown = false;
+      return;
+    }
 
-    if (!this.itemcode?.trim()) {
+    this.selectedPart = null;
+    this.selectedPartDescription = '';
+    this.selectedPartRate = 0;
+
+    if (!term) {
       this.filteredPartList = [];
       this.showPartDropdown = false;
       return;
     }
 
-    this.filteredPartList = this.partCodeList.filter(x =>
-      x.itemcode.toLowerCase().includes(this.itemcode.toLowerCase())
-    );
-
+    this.filteredPartList = this.partCodeList.filter((item: any) =>
+      (item.itemcode || '').toLowerCase().includes(term) ||
+      (item.itemdesc || '').toLowerCase().includes(term)
+    ).slice(0, 50);
 
     this.showPartDropdown = this.filteredPartList.length > 0;
   }
@@ -1496,10 +1512,11 @@ const netAmount =
     this.selectedPart = item;
     this.itemcode = item.itemcode;
     this.selectedPartDescription = item.itemdesc;
-    this.selectedPartRate = item.dlrprice;
+    this.selectedPartRate = item.dlrprice ?? 0;
     this.partwiseLabourId = item.partwiseLabourId;
 
     this.showPartDropdown = false;
+    this.filteredPartList = [];
   }
 
   // addLabour(): void {
@@ -2287,6 +2304,9 @@ calculateTotals(): void {
   clearPartForm(): void {
 
     this.itemcode = '';
+    this.selectedPart = null;
+    this.filteredPartList = [];
+    this.showPartDropdown = false;
 
     this.selectedPartDescription = '';
 
@@ -3405,7 +3425,7 @@ calculateTotals(): void {
   // Previously, clicking Add on a manually-entered part did nothing unless
   // isPartEditMode was true (editing an existing, auto-populated row).
   addPart(): void {
-    if (!this.itemcode) {
+    if (!this.itemcode || !this.selectedPart) {
       this.toaster.show('Please select a part.', { classname: 'bg-warning text-dark', delay: 4000 });
       return;
     }
@@ -3463,6 +3483,7 @@ calculateTotals(): void {
     } as PartItem;
 
     this.partItems.push(partItem);
+    this.isPartSelected = true;
     //this.materialedJobCarDList.push(partItem); // kept in sync — calculateTotals() reads from materialedJobCarDList, the grid renders from partItems
 
     this.calculatePart(partItem); // computes GST/net, calls calculateTotals(), clears the entry form

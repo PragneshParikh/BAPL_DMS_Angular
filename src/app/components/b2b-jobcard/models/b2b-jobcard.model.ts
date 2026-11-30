@@ -188,6 +188,8 @@ export interface B2BPaged<T> {
 export interface B2BJobCardDetail {
   id: string;
   jobCardNumber: string;
+  estimateId?: number | null;
+  estimationNo?: string | null;
   status: string;
   stage?: string | null;
   canEdit: boolean;
@@ -221,6 +223,7 @@ export interface B2BJobCardDetail {
 }
 
 export interface B2BJobCardCreateRequest {
+  estimateId?: number | null;
   dealerCode?: string | null;
   chassisNo: string;
   regNo?: string | null;

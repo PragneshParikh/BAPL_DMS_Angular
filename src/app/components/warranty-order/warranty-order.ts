@@ -12,6 +12,7 @@ import { ToastService } from '../../shared/toaster/toast-service';
 import { WarrantyOrderService } from '../../core/services/warranty-order-service';
 import { WarrantyInvoiceService } from '../../core/services/warranty-invoice-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { PageTabsService } from '../../core/services/page-tabs.service';
 @Component({
   selector: 'app-warranty-order',
   standalone: true,
@@ -63,7 +64,8 @@ export class WarrantyOrder implements OnInit {
     private toaster: ToastService,
     private warrantyOrderService: WarrantyOrderService,
     private warrantyInvoiceService: WarrantyInvoiceService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private pageTabs: PageTabsService
   ) { 
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
@@ -366,6 +368,17 @@ loadPendingClaims(): void {
         this.loader.hide();
         this.hasSearchedFilters = true;
         const items = res?.items || [];
+        const matchingPendingClaims = this.orderId === 0
+          ? this.selectedClaims.filter(claim => this.matchesSearchFilters(claim))
+          : [];
+
+        if (matchingPendingClaims.length > 0) {
+          this.isEditMode = false;
+          this.wasApprovedOnLoad = false;
+          this.historicalClaims = [];
+          return;
+        }
+
         if (items.length > 0) {
           this.orderId = items[0].id;
           this.loadExistingOrder(this.orderId);
@@ -1292,6 +1305,7 @@ saveWarrantyOrder(navigateAfter: boolean = true): void {
         classname: 'bg-success text-white', 
         delay: 3000 
       });
+      this.pageTabs.markTabClean();
 
       sessionStorage.removeItem('pendingWarrantyOrderClaim');
 
