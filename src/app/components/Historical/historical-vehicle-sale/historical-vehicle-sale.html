@@ -1,0 +1,202 @@
+<!-- src\app\components\Historical\historical-vehicle-sale\historical-vehicle-sale.html -->
+<div class="hvs-container">
+
+  <div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent">
+    <!-- 30.11.2026 - title + breadcrumb (ShowRoom page: the other Historical reports are Workshop pages, so no menu here) -->
+    <div class="hvs-head">
+      <h4 class="mb-1">Vehicle Sale Report</h4>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb hvs-crumb mb-0">
+          <li class="breadcrumb-item"><a routerLink="/"><i class="ri-home-4-line me-1"></i>Dashboard</a></li>
+          <li class="breadcrumb-item">Historical</li>
+          <li class="breadcrumb-item active" aria-current="page">Vehicle Sale</li>
+        </ol>
+      </nav>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <span class="badge bg-light text-dark border px-3 py-2 fs-6">Total Records: {{ totalRecords | number }}</span>
+      <span class="badge bg-light text-dark border px-3 py-2 fs-6">Net Amount: ₹ {{ amount(totalNetAmount) }}</span>
+    </div>
+  </div>
+
+  <div class="row g-3">
+
+    <!-- Filters -->
+    <div class="col-12">
+      <div class="card mb-0">
+        <div class="card-body">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label mb-1">Dealer</label>
+              <div ngbDropdown class="hvs-dd" autoClose="outside" (openChange)="$event || (dealerSearch = '')">
+                <button type="button" class="form-select form-select-sm text-start hvs-dd-toggle" ngbDropdownToggle [title]="dealerSummary">
+                  <span class="text-truncate">{{ dealerSummary }}</span>
+                </button>
+                <div ngbDropdownMenu class="hvs-dd-menu p-2">
+                  <input type="text" class="form-control form-control-sm mb-2" placeholder="Search dealer name or code..."
+                    [(ngModel)]="dealerSearch">
+                  <div class="d-flex justify-content-between align-items-center mb-1 px-1">
+                    <label class="form-check mb-0 small">
+                      <input type="checkbox" class="form-check-input" [checked]="allShownPicked" (change)="toggleAllShown()">
+                      <span class="form-check-label">{{ dealerSearch ? 'All shown' : 'Select all' }}</span>
+                    </label>
+                    <button type="button" class="btn btn-link btn-sm p-0 small" (click)="clearDealers()" [disabled]="!dealerCodes.length">
+                      Clear ({{ dealerCodes.length }})
+                    </button>
+                  </div>
+                  <div class="hvs-dd-list">
+                    <label class="hvs-dd-item" *ngFor="let d of filteredDealers">
+                      <input type="checkbox" class="form-check-input mt-0" [checked]="isDealerPicked(d.value)" (change)="toggleDealer(d.value)">
+                      <span class="hvs-dd-name">{{ d.label }}</span>
+                      <small class="text-muted ms-auto">{{ d.value }}</small>
+                    </label>
+                    <div class="text-muted small text-center py-2" *ngIf="!filteredDealers.length">No dealer matches.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label mb-1">From Date</label>
+              <input type="date" class="form-control form-control-sm" [(ngModel)]="fromDate">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label mb-1">To Date</label>
+              <input type="date" class="form-control form-control-sm" [(ngModel)]="toDate">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label mb-1">Search</label>
+              <input type="text" class="form-control form-control-sm" placeholder="Invoice / Chassis / Customer…"
+                [(ngModel)]="search" (keyup.enter)="onSearch()">
+            </div>
+            <div class="col-md-3 d-flex gap-2 flex-wrap">
+              <button type="button" class="btn btn-primary btn-sm" (click)="onSearch()" [disabled]="isLoading">
+                <i class="ri-search-line me-1"></i>Search
+              </button>
+              <button type="button" class="btn btn-light btn-sm border" (click)="onReset()" [disabled]="isLoading">Reset</button>
+              <button type="button" class="btn btn-success btn-sm" (click)="exportToExcel()"
+                [disabled]="isLoading || isExporting || totalRecords === 0">
+                <span *ngIf="isExporting" class="spinner-border spinner-border-sm me-1"></span>
+                <i *ngIf="!isExporting" class="ri-file-excel-2-line me-1"></i>{{ isExporting ? 'Exporting…' : 'Export to Excel' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12" *ngIf="errorMessage">
+      <div class="alert alert-danger mb-0">{{ errorMessage }}</div>
+    </div>
+
+    <!-- Grid -->
+    <div class="col-12">
+      <div class="card mb-0">
+        <div class="card-body">
+
+          <div class="text-center py-4" *ngIf="isLoading">
+            <div class="spinner-border text-primary" role="status"></div>
+          </div>
+
+          <div class="text-center text-muted py-4" *ngIf="!isLoading && rows.length === 0 && !errorMessage">
+            No records found.
+          </div>
+
+          <div class="table-responsive hvs-table-wrap" *ngIf="!isLoading && rows.length > 0">
+            <table class="table table-sm table-hover align-middle mb-0 hvs-table">
+              <thead class="table-light">
+                <tr>
+                  <th>S.No</th>
+                  <th class="hvs-sortable" (click)="sort('InvoiceDate')" [attr.aria-sort]="sortBy === 'InvoiceDate' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Invoice Date <i [class]="sortIcon('InvoiceDate')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('InvoiceNo')" [attr.aria-sort]="sortBy === 'InvoiceNo' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Invoice No <i [class]="sortIcon('InvoiceNo')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('DealerName')" [attr.aria-sort]="sortBy === 'DealerName' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Dealer <i [class]="sortIcon('DealerName')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('Location')" [attr.aria-sort]="sortBy === 'Location' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Location <i [class]="sortIcon('Location')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('SoldTo')" [attr.aria-sort]="sortBy === 'SoldTo' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Customer <i [class]="sortIcon('SoldTo')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('CusMob')" [attr.aria-sort]="sortBy === 'CusMob' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Mobile <i [class]="sortIcon('CusMob')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('ChassisNo')" [attr.aria-sort]="sortBy === 'ChassisNo' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Chassis No <i [class]="sortIcon('ChassisNo')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('MotorNo')" [attr.aria-sort]="sortBy === 'MotorNo' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Motor No <i [class]="sortIcon('MotorNo')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('ItemModel')" [attr.aria-sort]="sortBy === 'ItemModel' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Model <i [class]="sortIcon('ItemModel')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('ColorCode')" [attr.aria-sort]="sortBy === 'ColorCode' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Colour <i [class]="sortIcon('ColorCode')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('SaleType')" [attr.aria-sort]="sortBy === 'SaleType' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Sale Type <i [class]="sortIcon('SaleType')"></i></th>
+                  <th class="hvs-sortable" (click)="sort('FinancedBy')" [attr.aria-sort]="sortBy === 'FinancedBy' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Financed By <i [class]="sortIcon('FinancedBy')"></i></th>
+                  <th class="hvs-sortable text-end" (click)="sort('NetAmount')" [attr.aria-sort]="sortBy === 'NetAmount' ? (sortDir === 'asc' ? 'ascending' : 'descending') : null">Net Amount <i [class]="sortIcon('NetAmount')"></i></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let r of rows; let i = index; trackBy: trackById" class="hvs-row" title="Click to see all details"
+                    (click)="openDetail(r, detailModal)">
+                  <td>{{ (pageIndex - 1) * pageSize + i + 1 }}</td>
+                  <td class="text-nowrap">{{ r.InvoiceDate | date:'dd.MM.yyyy' }}</td>
+                  <td><a href="javascript:void(0)" class="hvs-link" (click)="$event.stopPropagation(); openDetail(r, detailModal)">{{ r.InvoiceNo || '-' }}</a></td>
+                  <td>
+                    <div class="text-truncate hvs-dealer" [title]="r.DealerName || ''">{{ r.DealerName || '-' }}</div>
+                    <small class="text-muted">{{ r.DealerCode }}</small>
+                  </td>
+                  <td><div class="text-truncate hvs-loc" [title]="r.Location || ''">{{ r.Location || '-' }}</div></td>
+                  <td><div class="text-truncate hvs-cust" [title]="r.SoldTo || ''">{{ r.SoldTo || '-' }}</div></td>
+                  <td class="text-nowrap">{{ r.CusMob || '-' }}</td>
+                  <td class="text-nowrap fw-medium">{{ r.ChassisNo || '-' }}</td>
+                  <td class="text-nowrap">{{ r.MotorNo || '-' }}</td>
+                  <td><div class="text-truncate hvs-model" [title]="r.ItemModel || ''">{{ r.ItemModel || '-' }}</div></td>
+                  <td>{{ r.ColorCode || '-' }}</td>
+                  <td class="text-nowrap">{{ r.SaleType || '-' }}</td>
+                  <td><div class="text-truncate hvs-fin" [title]="r.FinancedBy || ''">{{ r.FinancedBy || '-' }}</div></td>
+                  <td class="text-end text-nowrap">{{ amount(r.NetAmount) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Paging -->
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3" *ngIf="!isLoading && totalRecords > 0">
+            <div class="d-flex align-items-center gap-2 small text-muted">
+              Showing {{ (pageIndex - 1) * pageSize + 1 | number }} – {{ (pageIndex * pageSize < totalRecords ? pageIndex * pageSize : totalRecords) | number }}
+              of {{ totalRecords | number }}
+              <select class="form-select form-select-sm w-auto ms-2" [(ngModel)]="pageSize" (ngModelChange)="onPageSize()">
+                <option *ngFor="let s of pageSizes" [ngValue]="s">{{ s }} / page</option>
+              </select>
+            </div>
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-light border" (click)="goToPage(1)" [disabled]="pageIndex === 1">« First</button>
+              <button class="btn btn-light border" (click)="goToPage(pageIndex - 1)" [disabled]="pageIndex === 1">‹ Prev</button>
+              <span class="btn btn-light border disabled">Page {{ pageIndex }} / {{ totalPages }}</span>
+              <button class="btn btn-light border" (click)="goToPage(pageIndex + 1)" [disabled]="pageIndex >= totalPages">Next ›</button>
+              <button class="btn btn-light border" (click)="goToPage(totalPages)" [disabled]="pageIndex >= totalPages">Last »</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Row click: all details of the sale -->
+<ng-template #detailModal let-modal>
+  <div class="modal-header hvs-modal-head">
+    <h5 class="modal-title">
+      Invoice {{ detail?.['InvoiceNo'] || '' }}
+      <small class="ms-2 fw-normal" *ngIf="detail?.['ChassisNo']">· {{ detail?.['ChassisNo'] }}</small>
+    </h5>
+    <button type="button" class="btn-close btn-close-white" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body">
+    <div class="text-center py-4" *ngIf="detailLoading"><div class="spinner-border text-primary"></div></div>
+    <ng-container *ngIf="!detailLoading">
+      <div class="hvs-group" *ngFor="let g of detailGroups">
+        <div class="hvs-group-title">{{ g.title }}</div>
+        <div class="row g-0 hvs-grid">
+          <div class="col-md-4 col-sm-6" *ngFor="let f of g.fields">
+            <div class="hvs-item">
+              <span class="hvs-label">{{ f.label }}</span>
+              <span class="hvs-value" [class.fw-semibold]="f.label === 'Net Amount'">{{ f.value }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="text-muted text-center py-3" *ngIf="!detailGroups.length">No details.</div>
+    </ng-container>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-light btn-sm border" (click)="modal.dismiss()">Close</button>
+  </div>
+</ng-template>
