@@ -256,6 +256,7 @@ export class JobCardAddForm {
       this.vehicleKms = Number(this.fromEstimateData.vehiclekms) || 0;
       this.jobEstimate = Number(this.fromEstimateData.estimateId) || 0;
       this.estNo = this.fromEstimateData.estimationNo || '';
+      this.applyEstimateVehicleDetails();
     }
     this.loadPrefix();
     this.fetchLocations();
@@ -326,17 +327,21 @@ export class JobCardAddForm {
           this.dealerCode = null;
         }
         this.locations = data.filter(x => x.locareadidNo === 2);
+        const codeOf = (location: any) =>
+          String(location.locCode ?? location.loccode ?? '');
+        const defaultLocationCode = this.locations[0] ? codeOf(this.locations[0]) : '';
+
+        if (!this.isEditMode && !this.selectedLocation) {
+          this.selectedLocation = defaultLocationCode;
+        }
         // EDIT MODE FIX
         if (this.isEditMode && this.chassiseditData) {
-          // backend value assign
-          this.selectedLocation = this.chassiseditData.jobCardHeader.serviceloc;
-          // OPTIONAL (safe match)
+          const savedLocation =
+            this.chassiseditData.jobCardHeader.serviceloc || defaultLocationCode;
           const match = this.locations.find(
-            x => x.locCode === this.selectedLocation
+            location => codeOf(location).toLowerCase() === String(savedLocation).toLowerCase()
           );
-          if (match) {
-            this.selectedLocation = match.locCode;
-          }
+          this.selectedLocation = match ? codeOf(match) : savedLocation;
         }
       },
       error: (err) => {
@@ -1293,6 +1298,7 @@ onChassisChange() {
   this.customerObj.saleDate = selected.saleDate?.split('T')[0];
   this.customerObj.nextServiceDueDate = selected.nextserviceDueDate?.split('T')[0];
   this.customerObj.insuranceExpDate = selected.insuranceExpDate?.split('T')[0];
+  this.applyEstimateCustomerDetails(this.selectedChassis);
 
   this.modelName = selected.modelName
     + (selected.colourName ? ' (' + selected.colourName + ')' : '');
@@ -1407,6 +1413,7 @@ onChassisChange() {
     } else if (!this.customerObj.customerMobile && dbMobile) {
       this.customerObj.customerMobile = dbMobile;
     }
+    this.applyEstimateCustomerDetails(this.selectedChassis);
 
     this.customerObj.saleDate = take(
       this.customerObj.saleDate,
@@ -1806,8 +1813,8 @@ onChassisInputEnter(event: Event) {
       invoiceNo: this.invoiceNo,
       chassisno: this.selectedChassis,
       vehiclekms: Number(this.vehicleKms) || 0,
-      servicehead: this.selectedServiceHead || 0,
-      servicetype: this.selectedServiceType || 0,
+      servicehead: this.selectedServiceHead ? Number(this.selectedServiceHead) : null,
+      servicetype: this.selectedServiceType ? Number(this.selectedServiceType) : null,
       serviceloc: this.selectedLocation || "",
       couponno: this.couponNo,
       inwardType: this.inwardType,
@@ -1819,7 +1826,7 @@ onChassisInputEnter(event: Event) {
       estNo: this.estNo || 0,
       estdelDate: this.estDelDate || null,
       estdelTime: this.estDelTime || null,
-      jobSource: this.selectedJobSources || 0,
+      jobSource: this.selectedJobSources ? Number(this.selectedJobSources) : null,
       supervisor: this.supervisor,
       technician: this.technician,
       jobestmate: Number(this.jobEstimate),
@@ -2250,8 +2257,7 @@ validateWarranty(): boolean {
     this.selectedChassis = est.chassisNo;
     this.couponNo = est.chassisNo.slice(-13);
     this.registerNo = est.registerNo || '';
-    this.customerObj.customerName = est.customerName || '';
-    this.customerObj.customerMobile = est.customerMobile || '';
+    this.applyEstimateCustomerDetails(est.chassisNo);
 
     this.loadServiceHistory(est.chassisNo);
 
@@ -2276,6 +2282,40 @@ validateWarranty(): boolean {
       }
     });
   }
+
+  private applyEstimateCustomerDetails(chassisNo: string): void {
+    const estimate = this.fromEstimateData;
+    const normalizeChassis = (value: unknown): string =>
+      String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+    if (
+      !estimate?.chassisNo ||
+      normalizeChassis(chassisNo) !== normalizeChassis(estimate.chassisNo)
+    ) {
+      return;
+    }
+
+    const customerName = String(estimate.customerName ?? '').trim();
+    const customerMobile = String(estimate.customerMobile ?? '').trim();
+    if (customerName) this.customerObj.customerName = customerName;
+    if (customerMobile) this.customerObj.customerMobile = customerMobile;
+  }
+
+  private applyEstimateVehicleDetails(): void {
+    const estimate = this.fromEstimateData;
+    if (!estimate) return;
+
+    this.selectedChassis = estimate.chassisNo || this.selectedChassis;
+    this.registerNo = estimate.registerNo || this.registerNo;
+    this.modelName = estimate.modelName
+      ? estimate.modelName + (estimate.colorName ? ` (${estimate.colorName})` : '')
+      : this.modelName;
+    this.batteryNumber = estimate.batteryNo || this.batteryNumber;
+    this.motorNo = estimate.motorNo || this.motorNo;
+    this.chargerNumber = estimate.chargerNo || this.chargerNumber;
+    this.applyEstimateCustomerDetails(estimate.chassisNo);
+  }
+
   // =====================================================================================
   // Job card: find the vehicle by Chassis No / Reg No (18.11.2026, live scan + dealer scope 21.11.2026)
   // Sources: the dealer's own chassis list, DMS sales of all dealers (api/chassis/global) and the imported service

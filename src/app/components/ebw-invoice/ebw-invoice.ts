@@ -13,6 +13,7 @@ import { EbwInvoiceService } from '../../core/services/ebw-invoice-service';
 import { EbwReportService } from '../../core/services/ebw-report-service';
 import { PartsInwardService } from '../../core/services/partsinwardservice';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { PageTabsService } from '../../core/services/page-tabs.service';
 
 @Component({
   selector: 'app-ebw-invoice',
@@ -126,7 +127,8 @@ export class EBWInvoice implements OnInit {
     private storageService: StorageService,
     private route: ActivatedRoute,
     private menuAccess: MenuAccessService,
-    private router: Router
+    private router: Router,
+    private pageTabs: PageTabsService
   ) {
     this.dealerCode = this.storageService.getDealerCode();
     const role = this.storageService.getRole().toLowerCase();
@@ -1005,6 +1007,7 @@ export class EBWInvoice implements OnInit {
     this.ebwInvoiceService.save(payload).subscribe({
       next: () => {
         this.loader.hide();
+        this.pageTabs.markTabClean();
         this.toast.show('EBW Invoice saved successfully.', { classname: 'bg-success text-white', delay: 5000 });
         this.goToList();
       },

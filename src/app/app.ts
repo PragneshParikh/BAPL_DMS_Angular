@@ -8,6 +8,7 @@ import { LoaderService } from './core/services/loader';
 import { TimeoutService } from './core/services/timeout';
 import { StorageService } from './core/services/storage';
 import { ActionPermissionService } from './core/services/action-permission.service';
+import { PageTabsService } from './core/services/page-tabs.service';
 
 @Component({
   selector: 'app-root',
@@ -25,14 +26,17 @@ export class App implements OnInit {
     private router: Router,
     private timeoutService: TimeoutService,
     private storageService: StorageService,
-    private actionPermissions: ActionPermissionService
+    private actionPermissions: ActionPermissionService,
+    private pageTabs: PageTabsService
   ) { }
 
   ngOnInit(): void {
 
     this.router.events.subscribe(event => {
       if (event instanceof NavigationStart) {
-        this.loader.show();
+        if (!this.pageTabs.isPageTabNavigation()) {
+          this.loader.show();
+        }
       }
 
       if (

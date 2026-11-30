@@ -1,7 +1,8 @@
 import { ApplicationConfig, importProvidersFrom, provideBrowserGlobalErrorListeners, provideZoneChangeDetection } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouteReuseStrategy } from '@angular/router';
 
 import { routes } from './app.routes';
+import { PageRouteReuseStrategy } from './core/services/page-route-reuse-strategy';
 import { environment } from '../environments/environment';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -33,6 +34,8 @@ export const appConfig: ApplicationConfig = {
     ),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
+    PageRouteReuseStrategy,
+    { provide: RouteReuseStrategy, useExisting: PageRouteReuseStrategy },
     importProvidersFrom(
       FormsModule,
       TranslateModule.forRoot({

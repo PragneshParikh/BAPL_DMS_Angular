@@ -6,6 +6,7 @@ import { EstimateService } from '../../core/services/estimate.service';
 import { LedgerMasterService } from '../../core/services/ledger-master';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { ReportService } from '../../core/services/report.service';
+import Swal from 'sweetalert2';
 import { Estimate } from './estimate';
 
 describe('Estimate', () => {
@@ -14,6 +15,7 @@ describe('Estimate', () => {
   let estimateService: jasmine.SpyObj<EstimateService>;
   let httpGet: jasmine.Spy;
   let router: jasmine.SpyObj<Router>;
+  let routeId: jasmine.Spy;
 
   beforeEach(async () => {
     estimateService = jasmine.createSpyObj<EstimateService>('EstimateService', [
@@ -49,6 +51,7 @@ describe('Estimate', () => {
     const httpClient = { get: jasmine.createSpy('get').and.returnValue(of({})) };
     httpGet = httpClient.get;
     router = jasmine.createSpyObj<Router>('Router', ['navigate']);
+    routeId = jasmine.createSpy('get').and.returnValue(null);
 
     await TestBed.configureTestingModule({
       imports: [Estimate],
@@ -61,7 +64,7 @@ describe('Estimate', () => {
         { provide: Router, useValue: router },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: { get: () => null } } }
+          useValue: { snapshot: { paramMap: { get: routeId } } }
         }
       ]
     }).compileComponents();
@@ -106,6 +109,120 @@ describe('Estimate', () => {
       chassisNo: 'CHASSIS-42',
       customerName: 'Asha Customer',
       customerEmail: 'asha@example.com'
+    });
+
+    it('binds a saved estimate and its detail lines in edit mode', () => {
+      routeId.and.returnValue('7');
+      estimateService.getById.and.returnValue(of({
+        id: 7,
+        estimationNo: 'EST007',
+        estimateDate: '2026-11-28T00:00:00',
+        chassisNo: 'CHASSIS-7',
+        customerName: 'Asha Customer',
+        customerMobile: '9876543210',
+        customerAddress: 'Main Road',
+        customerPin: '400001',
+        customerEmail: 'asha@example.com',
+        customerCity: 'Mumbai',
+        customerState: 'Maharashtra',
+        kms: 1250,
+        jobTypeId: 2,
+        jobTypeName: 'Repair',
+        dealerCode: 'CUS0347',
+        status: 'Open',
+        createdDate: '2026-11-28T00:00:00',
+        details: [{
+          id: 11,
+          itemType: 'Part',
+          itemCode: 'PART-1',
+          itemDescription: 'Replacement part',
+          qty: 1,
+          rate: 100,
+          discountPercent: 0,
+          cgstPercent: 0,
+          sgstPercent: 0,
+          igstPercent: 0,
+          amount: 100
+        }]
+      }));
+      fixture.destroy();
+      fixture = TestBed.createComponent(Estimate);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      expect(component.form.get('customerName')?.value).toBe('Asha Customer');
+      expect(component.form.get('kms')?.value).toBe(1250);
+      expect(component.detailsArray.length).toBe(1);
+      expect(component.detailsArray.at(0).get('itemCode')?.value).toBe('PART-1');
+    });
+
+    it('requires a saved estimate before opening the job-card chooser', async () => {
+      spyOn(Swal, 'fire').and.returnValue(Promise.resolve({
+        isConfirmed: false,
+        isDenied: false,
+        isDismissed: true
+      }));
+
+      await component.onCreateJobCard();
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(Swal.fire).toHaveBeenCalledWith(jasmine.objectContaining({ title: 'Save estimate first' }));
+    });
+
+    it('passes the estimate and customer details into the B2B job-card flow', async () => {
+      component.estimateId = 42;
+      component.jobTypeList = [{ id: 2, jobTypeName: 'Repair' }];
+      component.form.patchValue({
+        estimationNo: 'EST042',
+        chassisNo: 'CHASSIS-42',
+        kms: 1250,
+        jobTypeId: 2,
+        customerName: 'Asha Customer',
+        customerMobile: '9876543210',
+        customerEmail: 'asha@example.com',
+        customerAddress: 'Main Road',
+        customerCity: 'Mumbai',
+        customerState: 'Maharashtra'
+      });
+      spyOn(Swal, 'fire').and.returnValue(Promise.resolve({
+        isConfirmed: true,
+        isDenied: false,
+        isDismissed: false
+      }));
+
+      await component.onCreateJobCard();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/b2bjobcards/add'], jasmine.objectContaining({
+        state: jasmine.objectContaining({
+          fromEstimate: true,
+          estimateId: 42,
+          estimationNo: 'EST042',
+          jobTypeName: 'Repair',
+          customerName: 'Asha Customer',
+          customerMobile: '9876543210'
+        })
+      }));
+    });
+
+    it('passes the estimate reference into the B2C job-card flow', async () => {
+      component.estimateId = 42;
+      component.form.patchValue({ estimationNo: 'EST042', chassisNo: 'CHASSIS-42' });
+      spyOn(Swal, 'fire').and.returnValue(Promise.resolve({
+        isConfirmed: false,
+        isDenied: true,
+        isDismissed: false
+      }));
+
+      await component.onCreateJobCard();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/job-card-addForm', 'new'], jasmine.objectContaining({
+        state: jasmine.objectContaining({
+          fromEstimate: true,
+          estimateId: 42,
+          estimationNo: 'EST042',
+          chassisNo: 'CHASSIS-42'
+        })
+      }));
     });
 
     component.onSave();

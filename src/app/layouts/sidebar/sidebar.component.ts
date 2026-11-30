@@ -15,6 +15,7 @@ import { RolewiseMenuService } from '../../core/services/rolewisemenu-service';
 import { LoaderService } from '../../core/services/loader';
 import { StorageService } from '../../core/services/storage';
 import { AuthenticationService } from '../../core/services/auth.service';
+import { PageTabsService } from '../../core/services/page-tabs.service';
 @Component({
   selector: 'app-sidebar',
   templateUrl: './sidebar.component.html',
@@ -38,7 +39,8 @@ export class SidebarComponent implements OnInit {
     private loader: LoaderService,
     private storageService: StorageService,
     private router: Router,
-    private authService: AuthenticationService
+    private authService: AuthenticationService,
+    private pageTabs: PageTabsService
   ) {
     translate.setDefaultLang('en');
   }
@@ -280,6 +282,30 @@ export class SidebarComponent implements OnInit {
     });
   }
 
+  private menuLabelMap(items: MenuItem[]): Map<number, string> {
+    const labels = new Map<number, string>();
+    const collect = (menuItems: MenuItem[]): void => {
+      for (const item of menuItems) {
+        const id = Number(item.id);
+        const translatedLabel = item.label === undefined || item.label === null
+          ? ''
+          : this.translate.instant(String(item.label));
+        const label = typeof translatedLabel === 'string' ? translatedLabel.trim() : '';
+
+        if (Number.isSafeInteger(id) && id >= 0 && label) {
+          labels.set(id, label);
+        }
+
+        if (item.subItems?.length) {
+          collect(item.subItems);
+        }
+      }
+    };
+
+    collect(items);
+    return labels;
+  }
+
   private ensurePartsD2DReportMenu(items: MenuItem[]): void {
     if (this.hasRouteRecursive(items, '/parts-d2d-report')) return;
 
@@ -447,6 +473,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           this.menuItems = this.normalizeMenu(raw);
           this.ensurePartsD2DReportMenu(this.menuItems);
           this.ensureFFIRReportsMenu(this.menuItems);
+          this.pageTabs.setMenuLabels(this.menuLabelMap(this.menuItems));
           resolve(menu);
           this.loader.hide();
         }, error: (err) => {

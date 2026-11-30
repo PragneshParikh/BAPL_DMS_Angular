@@ -318,11 +318,9 @@ export class WarrantyPackaging implements OnInit {
     }).subscribe({
       next: (res: any) => {
         this.loader.hide();
-        const allInvoices = res?.items || [];
-        
-        this.invoiceList = allInvoices.filter((inv: any) => {
-          const num = parseInt(inv.invoiceNo, 10);
-          return !isNaN(num) && num % 2 === 0;
+        this.invoiceList = (res?.items || []).filter((invoice: any) => {
+          const claimSubType = String(invoice.claimSubType ?? invoice.ClaimSubType ?? '').trim().toLowerCase();
+          return !claimSubType || claimSubType.includes('parts') || claimSubType.includes('mixed');
         });
       },
       error: (err) => {

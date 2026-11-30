@@ -119,6 +119,7 @@ export const routes: Routes = [
   {
     path: '', component: LayoutComponent,
     canActivateChild: [AuthGuard],
+    data: { pageTabsWorkspace: true },
     children: [
       // Landing dashboard after login (AuthGuard always allows '/')
       { path: '', pathMatch: 'full', loadComponent: () => import('./components/dashboard/dashboard').then(m => m.Dashboard) },

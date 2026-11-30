@@ -9,13 +9,12 @@
 .toggle-icon.active {
   color: #fff;
 }
-/* ---------------------------------------------------------------- footer: user + logout
-   The theme keeps ~95px free at the bottom of .navbar-menu (padding-bottom), the footer sits there. */
+/* Keep account and logout controls above the full-width page-tab footer. */
 .sidebar-footer {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: 48px;
   z-index: 2;
   display: flex;
   align-items: center;

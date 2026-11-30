@@ -490,14 +490,7 @@ loadJobCarDetails(): void {
                 ? (item.jobCardNumber || item.JobCardNumber || '')
                 : `${item.jobprefix || item.Jobprefix || ''}${item.jobNo || item.JobNo || ''}`)
                 .toString().trim().toLowerCase();
-              const numericJobNo = (item.jobNo || item.JobNo || '').toString().trim().toLowerCase();
-
-              const isMatched = Array.from(claimedJobNos).some((cNo: any) => {
-                const strCNo = String(cNo || '').trim().toLowerCase();
-                return strCNo === fullJobNo || strCNo === numericJobNo || strCNo.endsWith(numericJobNo);
-              });
-
-              return !isMatched;
+              return !claimedJobNos.has(fullJobNo);
             });
 
             let results = rawResults;

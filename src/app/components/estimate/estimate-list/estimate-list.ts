@@ -13,6 +13,7 @@ import {
 } from '../../../core/services/estimate.service';
 import { StorageService } from '../../../core/services/storage';
 import { ReportService } from '../../../core/services/report.service';
+import { PageTabsService } from '../../../core/services/page-tabs.service';
 // ⚠️ Adjust this path if your project layout differs — it should point at
 // the Estimate (add/edit form) component, e.g. '../estimate' or
 // '../estimate-form/estimate'. The class is exported as `Estimate` and its
@@ -70,6 +71,7 @@ export class EstimateList implements OnInit, OnDestroy {
     private storageService: StorageService,
     private reportService: ReportService,
     private router: Router,
+    private pageTabs: PageTabsService,
     private menuAccess: MenuAccessService
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
@@ -88,7 +90,9 @@ export class EstimateList implements OnInit, OnDestroy {
     this.router.events
       .pipe(filter(e => e instanceof NavigationEnd))
       .subscribe((e: any) => {
-        if (e.urlAfterRedirects === '/estimate') {
+        if (e.urlAfterRedirects === '/estimate' &&
+          !this.pageTabs.isPageTabNavigation() &&
+          !this.pageTabs.isCachedRouteReattachment()) {
           this.pageIndex = 1;
           this.loadList();
         }
