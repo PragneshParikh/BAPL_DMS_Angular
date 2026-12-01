@@ -79,10 +79,12 @@
   // FIXED — Form 22 / Ex-Showroom checkbox column headers were showing
   // white/invisible text against the light thead background. Force dark
   // text on every header cell, including these two.
+  // 30.11.2026 - was #f8f9fa (same as the header background) -> header text invisible
   thead th,
   thead th small,
   thead th .d-flex {
-    color: #f8f9fa !important;
+    color: #495057 !important;
+    font-weight: 600;
   }
 }
 

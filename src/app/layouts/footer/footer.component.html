@@ -1,14 +1,38 @@
-<footer class="footer">
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-sm-6">
-                {{year}} © BGauss Auto Pvt. Ltd.
-            </div>
-            <div class="col-sm-6">
-                <div class="text-sm-end d-none d-sm-block">
-                    Design & Develop by BG IT Team
+<footer class="footer workspace-footer" [class.workspace-footer--with-tabs]="tabs().length > 0">
+    <div class="workspace-footer__bar">
+        <div class="workspace-footer__open" role="group" aria-label="Open pages">
+            <span class="workspace-footer__status-dot" aria-hidden="true"></span>
+            <span class="workspace-footer__open-label">OPEN PAGES</span>
+            <span class="workspace-footer__count">{{ tabs().length }}</span>
+        </div>
+
+        <nav class="workspace-tabs" *ngIf="tabs().length > 0" aria-label="Open pages">
+            <div class="workspace-tabs__list">
+                <div class="workspace-tab"
+                    *ngFor="let tab of tabs(); trackBy: trackById"
+                    [class.workspace-tab--active]="activeTabId() === tab.id">
+                    <button type="button" class="workspace-tab__select"
+                        [title]="tab.url"
+                        [attr.aria-current]="activeTabId() === tab.id ? 'page' : null"
+                        (click)="activateTab(tab)">
+                        <span *ngIf="tab.dirty" class="workspace-tab__dirty-dot"
+                            role="img" aria-label="Unsaved changes" title="Unsaved changes"></span>
+                        <span class="workspace-tab__title">{{ tab.title }}</span>
+                    </button>
+                    <button type="button" class="workspace-tab__close"
+                        [disabled]="!canCloseTab(tab)"
+                        [attr.aria-label]="'Close ' + tab.title"
+                        [title]="canCloseTab(tab) ? 'Close ' + tab.title : 'Keep at least one page open'"
+                        (click)="closeTab(tab)">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
                 </div>
             </div>
+        </nav>
+
+        <div class="workspace-footer__meta">
+            © 2026 BGauss Auto Pvt. Ltd. <span class="workspace-footer__separator">|</span>
+            Design &amp; Develop by BG IT Team
         </div>
     </div>
 </footer>

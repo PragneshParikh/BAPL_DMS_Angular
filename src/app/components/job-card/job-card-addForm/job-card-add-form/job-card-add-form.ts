@@ -31,6 +31,8 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
 import { JobcardPhotoService, JobCardPhotoRow, PendingPhoto } from '../../../../core/services/jobcard-photo.service';
 import { JobcardServiceHistoryLookupService, ShHistoryCard, ShScope, ShSuggestion, ShVehicle } from '../../../../core/services/jobcard-service-history-lookup.service';
+import { ModewiseServiceScheduleService } from '../../../../core/services/modewise-servicescheduleservice';
+import { Form22MasterService } from '../../../../core/services/form22masterservice';
 // import { VehicleOcrService, OcrCandidate, extractCandidates, editDistance, isConfident, VoteTracker } from '../../../../core/services/vehicle-ocr.service';   // 24.11.2026 OCR disabled
 @Component({
   selector: 'app-job-card-add-form',
@@ -57,6 +59,8 @@ export class JobCardAddForm {
   complaintList: any[] = [];
   jobCardDetailsView: any[] = []
   serviceHistoryList: any[] = []
+  serviceScheduleLoading = false;
+  private serviceScheduleRequestId = 0;
   filteredChassisList: any[] = [];
   jobTypeId: number = 0
   hasEbw = false;
@@ -244,7 +248,9 @@ export class JobCardAddForm {
     private chassisSearchService: ChassisSearchService,
     private toaster: ToastService,
     private shLookup: JobcardServiceHistoryLookupService,
-    private photoService: JobcardPhotoService
+    private photoService: JobcardPhotoService,
+    private modelwiseServiceScheduleService: ModewiseServiceScheduleService,
+    private form22MasterService: Form22MasterService
     /* , private vehicleOcr: VehicleOcrService   24.11.2026 OCR disabled */) { }
 
   ngOnInit(): void {
@@ -262,6 +268,7 @@ export class JobCardAddForm {
       this.vehicleKms = Number(this.fromEstimateData.vehiclekms) || 0;
       this.jobEstimate = Number(this.fromEstimateData.estimateId) || 0;
       this.estNo = this.fromEstimateData.estimationNo || '';
+      this.applyEstimateVehicleDetails();
     }
     this.loadPrefix();
     this.fetchLocations();
@@ -332,17 +339,21 @@ export class JobCardAddForm {
           this.dealerCode = null;
         }
         this.locations = data.filter(x => x.locareadidNo === 2);
+        const codeOf = (location: any) =>
+          String(location.locCode ?? location.loccode ?? '');
+        const defaultLocationCode = this.locations[0] ? codeOf(this.locations[0]) : '';
+
+        if (!this.isEditMode && !this.selectedLocation) {
+          this.selectedLocation = defaultLocationCode;
+        }
         // EDIT MODE FIX
         if (this.isEditMode && this.chassiseditData) {
-          // backend value assign
-          this.selectedLocation = this.chassiseditData.jobCardHeader.serviceloc;
-          // OPTIONAL (safe match)
+          const savedLocation =
+            this.chassiseditData.jobCardHeader.serviceloc || defaultLocationCode;
           const match = this.locations.find(
-            x => x.locCode === this.selectedLocation
+            location => codeOf(location).toLowerCase() === String(savedLocation).toLowerCase()
           );
-          if (match) {
-            this.selectedLocation = match.locCode;
-          }
+          this.selectedLocation = match ? codeOf(match) : savedLocation;
         }
       },
       error: (err) => {
@@ -766,12 +777,12 @@ async searchGlobalChassis() {
     this.durationType = data.durationType || '';
     this.expireWarrentyDate = data.expireWarrentyDate || '';
     this.oemModelId = data.oemModelId || 0;
+    this.loadServiceHistory(this.selectedChassis);
 
     if (this.oemModelId) {
       this.loadPdiData(this.oemModelId);
     }
 
-    this.loadServiceHistory(this.selectedChassis);
     this.loadEbwInfo(this.selectedChassis);
 
     // /VehicleInfo fallback — only fills whatever the DMS query above didn't
@@ -783,12 +794,15 @@ async searchGlobalChassis() {
       next: (res) => {
         const vd = res?.vehicleDetails;
         if (!vd) return;
+        const vehicleModelId = Number(vd.oemModelId) || this.oemModelId;
+        this.oemModelId = vehicleModelId;
 
         if (!this.modelName) {
           this.modelName = vd.modelName
             ? vd.modelName + (vd.colorName ? ` (${vd.colorName})` : '')
             : this.modelName;
         }
+        this.loadServiceHistory(this.selectedChassis);
         this.registerNo = this.registerNo || vd.regNo || '';
 
         this.batteryNumber = this.batteryNumber || vd.batteries?.[0]?.batteryNo || '';
@@ -918,29 +932,196 @@ async searchGlobalChassis() {
   }
   loadServiceHistory(chassisNo: string) {
     this.loadServiceCardHistory(chassisNo);   // 24.11.2026 full Service Card History + Previous Kms from the last job card
-    let jobCardId: number | null = 0;
+    const requestId = ++this.serviceScheduleRequestId;
+    const saleDate = this.customerObj.saleDate;
+    this.serviceHistoryList = [];
 
-    if (this.chassiseditData?.jobCardHeader?.id) {
-      jobCardId = this.chassiseditData.jobCardHeader.id;
+    if (!chassisNo || !saleDate) {
+      this.serviceScheduleLoading = false;
+      return;
     }
-    this.jobCardService.getJobCardServiceHistory(chassisNo, jobCardId).subscribe({
-      next: (res: any) => {
-        if (!res || res.length === 0) {
-          // this.toastr.show('This chassis number is not sold History not available', {
-          //   classname: 'bg-danger text-white',
-          //   delay: 2000
-          // });
-          this.serviceHistoryList = []; // clear table
+
+    this.serviceScheduleLoading = true;
+    const modelId = Number(this.oemModelId);
+    if (modelId) {
+      this.loadModelServiceSchedule(chassisNo, modelId, saleDate, requestId);
+      return;
+    }
+
+    this.form22MasterService.getOemModelList().subscribe({
+      next: (models: any[]) => {
+        if (requestId !== this.serviceScheduleRequestId || chassisNo !== this.selectedChassis) return;
+
+        const modelIdFromName = this.findOemModelId(models);
+        if (!modelIdFromName) {
+          this.serviceScheduleLoading = false;
+          console.error('Could not resolve OEM model for service schedule', {
+            modelName: this.modelName,
+            chassisNo
+          });
+          this.toaster.show('Could not identify the OEM model for this chassis service schedule.', {
+            classname: 'bg-warning text-white',
+            delay: 5000
+          });
           return;
         }
-        this.serviceHistoryList = res;
+
+        this.oemModelId = modelIdFromName;
+        this.loadModelServiceSchedule(chassisNo, modelIdFromName, saleDate, requestId);
       },
-      error: (err) => {
+      // error: (err) => {
         
-        this.toastr.show("Something went wrong");
-        console.error(err);
+      //   this.toastr.show("Something went wrong");
+      //   console.error(err);
+      error: err => {
+        if (requestId !== this.serviceScheduleRequestId) return;
+        this.serviceScheduleLoading = false;
+        console.error('Error resolving OEM model for service schedule', err);
+        this.toaster.show('Could not identify the OEM model for this chassis service schedule.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
       }
     });
+  }
+
+  private loadModelServiceSchedule(
+    chassisNo: string,
+    modelId: number,
+    saleDate: string,
+    requestId: number
+  ): void {
+    this.modelwiseServiceScheduleService.getModelwiseservicescheduleList(modelId).subscribe({
+      next: (res: any[]) => {
+        if (requestId !== this.serviceScheduleRequestId || chassisNo !== this.selectedChassis) return;
+
+        const schedules = Array.isArray(res) ? res : [];
+        if (!schedules.length && this.normalizeModelName(this.modelName)) {
+          this.form22MasterService.getOemModelList().subscribe({
+            next: (models: any[]) => {
+              if (requestId !== this.serviceScheduleRequestId || chassisNo !== this.selectedChassis) return;
+              const modelIdFromName = this.findOemModelId(models);
+              if (modelIdFromName && modelIdFromName !== modelId) {
+                this.oemModelId = modelIdFromName;
+                this.loadModelServiceSchedule(chassisNo, modelIdFromName, saleDate, requestId);
+                return;
+              }
+              this.serviceHistoryList = [];
+              this.serviceScheduleLoading = false;
+            },
+            error: err => {
+              if (requestId !== this.serviceScheduleRequestId) return;
+              this.serviceScheduleLoading = false;
+              console.error('Error validating OEM model for service schedule', err);
+            }
+          });
+          return;
+        }
+
+        const effectiveDates = schedules
+          .map(item => this.toDateKey(item.effectiveDate))
+          .filter((date): date is string => !!date)
+          .sort();
+        const latestEffectiveDate = effectiveDates[effectiveDates.length - 1] ?? null;
+        const activeSchedules = schedules
+          .filter(item => !latestEffectiveDate || this.toDateKey(item.effectiveDate) === latestEffectiveDate)
+          .sort((a, b) => Number(a.seqno ?? 0) - Number(b.seqno ?? 0));
+
+        let previousGraceDate: Date | null = null;
+        this.serviceHistoryList = activeSchedules.map((item, index) => {
+          const configuredDueDate = this.addDaysToDate(saleDate, Number(item.daysFrom) || 0);
+          const nextAllowedDate = previousGraceDate
+            ? this.addDaysToDate(previousGraceDate, 1)
+            : null;
+          const dueDate = configuredDueDate && nextAllowedDate && configuredDueDate < nextAllowedDate
+            ? nextAllowedDate
+            : configuredDueDate;
+          const graceDate = dueDate ? this.addDaysToDate(dueDate, 15) : null;
+          previousGraceDate = graceDate;
+          return {
+            srno: item.id ?? index + 1,
+            serviceHead: item.serviceHead || item.serviceHeadName || '',
+            serviceType: item.serviceType || item.serviceTypeName || '',
+            serviceseq: item.seqno ?? index + 1,
+            dueDate,
+            graceDate,
+            serviceStatus: graceDate && this.startOfDay(graceDate).getTime() < this.startOfDay(new Date()).getTime()
+              ? 'Lapsed'
+              : 'Upcoming',
+            dealerName: '',
+            jobDate: null
+          };
+        });
+        this.applyServiceCardHistoryToSchedules();
+        this.serviceScheduleLoading = false;
+
+        const jobCardId = Number(this.chassiseditData?.jobCardHeader?.id) || 0;
+        this.jobCardService.getJobCardServiceHistory(chassisNo, jobCardId).subscribe({
+          next: (history: any[]) => {
+            if (requestId !== this.serviceScheduleRequestId || chassisNo !== this.selectedChassis) return;
+            const claimed = new Map(
+              (Array.isArray(history) ? history : [])
+                .filter(row => String(row.serviceStatus || '').toLowerCase() === 'availed')
+                .map(row => [Number(row.srno), row])
+            );
+            this.serviceHistoryList = this.serviceHistoryList.map(row => {
+              const claim = claimed.get(Number(row.srno));
+              return claim
+                ? { ...row, serviceStatus: 'Availed', dealerName: claim.dealerName || row.dealerName || '', jobDate: claim.claimDate }
+                : row;
+            });
+          },
+          error: err => console.error('Error fetching claimed service schedules', err)
+        });
+      },
+      error: err => {
+        if (requestId !== this.serviceScheduleRequestId) return;
+        this.serviceScheduleLoading = false;
+        console.error('Error fetching model service schedules', err);
+        this.toaster.show('Could not load service schedules for this model.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    });
+  }
+
+  private normalizeModelName(value: unknown): string {
+    return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  private findOemModelId(models: any[]): number | null {
+    const vehicleModel = this.normalizeModelName(this.modelName);
+    const candidates = (Array.isArray(models) ? models : [])
+      .map(model => ({
+        id: Number(model.oemmodelId ?? model.oemModelId ?? model.id),
+        name: this.normalizeModelName(model.oemModelName ?? model.modelName)
+      }))
+      .filter(model => model.id > 0 && model.name && vehicleModel.startsWith(model.name))
+      .sort((a, b) => b.name.length - a.name.length);
+    return candidates[0]?.id ?? null;
+  }
+
+  private toDateKey(value: unknown): string | null {
+    if (!value) return null;
+    const datePart = String(value).match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    if (datePart) return datePart;
+    const date = new Date(String(value));
+    if (Number.isNaN(date.getTime())) return null;
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  private addDaysToDate(value: string | Date, days: number): Date | null {
+    const dateKey = typeof value === 'string' ? value.split('T')[0] : this.toDateKey(value);
+    if (!dateKey) return null;
+    const date = new Date(`${dateKey}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return null;
+    date.setDate(date.getDate() + days);
+    return date;
+  }
+
+  private startOfDay(value: Date): Date {
+    return new Date(value.getFullYear(), value.getMonth(), value.getDate());
   }
   /**
    * 24.11.2026 - Service Card History of the selected chassis, B2C sources only (never the B2B / JobCardScanner data):
@@ -989,6 +1170,7 @@ async searchGlobalChassis() {
       }
       rows.sort((a, b) => (b.jobDate ? new Date(b.jobDate).getTime() : 0) - (a.jobDate ? new Date(a.jobDate).getTime() : 0));
       this.serviceCardHistory = rows;
+      this.applyServiceCardHistoryToSchedules();
       this.serviceCardHistoryLoading = false;
       const last = rows.find(r => r.kms !== null);
       if (!this.isEditMode && last && last.kms !== null && last.kms > (Number(this.vehiclePrevkms) || 0)) {
@@ -997,6 +1179,30 @@ async searchGlobalChassis() {
           ? `Odometer cannot be less than the last job card km (${last.kms} km).` : '';
       }
     }, () => { this.serviceCardHistoryLoading = false; });
+  }
+
+  private applyServiceCardHistoryToSchedules(): void {
+     if (!this.serviceHistoryList.length || this.serviceCardHistoryChassis.toUpperCase() !== this.selectedChassis.toUpperCase()) {
+       return;
+     }
+
+     const knownDealer = this.serviceCardHistory.find(history => history.dealer?.trim())?.dealer?.trim() || '';
+     this.serviceHistoryList = this.serviceHistoryList.map(schedule => {
+       const serviceType = this.normalizeModelName(schedule.serviceType);
+       const completed = serviceType
+         ? this.serviceCardHistory.find(history => {
+           const jobType = this.normalizeModelName(history.jobType);
+           const historyService = this.normalizeModelName(history.serviceHead);
+           return jobType === serviceType || historyService.includes(serviceType);
+         })
+         : null;
+
+       return {
+         ...schedule,
+         dealerName: completed?.dealer?.trim() || knownDealer || schedule.dealerName,
+         ...(completed ? { serviceStatus: 'Availed', jobDate: completed.jobDate } : {})
+       };
+     });
   }
 
   loadJobSorces() {
@@ -1388,7 +1594,6 @@ onChassisChange() {
   if (!this.selectedChassis) return;
 
   const token = ++this.activeChassisToken;
-  this.loadServiceHistory(this.selectedChassis);
 
   const selected = this.chassisList.find(
     x => x.chassisNumber == this.selectedChassis
@@ -1418,6 +1623,10 @@ onChassisChange() {
   // this.customerObj.saleDate = selected.saleDate?.split('T')[0];
   // this.customerObj.nextServiceDueDate = selected.nextserviceDueDate?.split('T')[0];
   // this.customerObj.insuranceExpDate = selected.insuranceExpDate?.split('T')[0];
+  this.customerObj.saleDate = selected.saleDate?.split('T')[0];
+  this.customerObj.nextServiceDueDate = selected.nextserviceDueDate?.split('T')[0];
+  this.customerObj.insuranceExpDate = selected.insuranceExpDate?.split('T')[0];
+  this.applyEstimateCustomerDetails(this.selectedChassis);
 
     const rawSaleDate =
     selected?.saleDate ??
@@ -1444,7 +1653,8 @@ onChassisChange() {
   this.duration = selected.duration;
   this.durationType = selected.durationType;
   this.expireWarrentyDate = selected.expireWarrentyDate;
-  this.oemModelId = selected.oemModelId;
+  this.oemModelId = selected.oemModelId ?? selected.OemModelId;
+  this.loadServiceHistory(this.selectedChassis);
 
   if (this.oemModelId) {
     this.loadPdiData(this.oemModelId);
@@ -1541,6 +1751,7 @@ onChassisChange() {
     } else if (!this.customerObj.customerMobile && dbMobile) {
       this.customerObj.customerMobile = dbMobile;
     }
+    this.applyEstimateCustomerDetails(this.selectedChassis);
 
     // this.customerObj.saleDate = take(
     //   this.customerObj.saleDate,
@@ -1552,6 +1763,7 @@ onChassisChange() {
       v.saleDate ? this.toDisplayDateDDMMYYYY(v.saleDate) : '',
       'Sale Date'
     );
+    this.loadServiceHistory(this.selectedChassis);
     this.batteryNumber = take(this.batteryNumber, pick('BatterySerialNo1'), 'Battery No');
 
     this.shPastJobs = jobs;
@@ -1945,8 +2157,8 @@ onChassisInputEnter(event: Event) {
       invoiceNo: this.invoiceNo,
       chassisno: this.selectedChassis,
       vehiclekms: Number(this.vehicleKms) || 0,
-      servicehead: this.selectedServiceHead || 0,
-      servicetype: this.selectedServiceType || 0,
+      servicehead: this.selectedServiceHead ? Number(this.selectedServiceHead) : null,
+      servicetype: this.selectedServiceType ? Number(this.selectedServiceType) : null,
       serviceloc: this.selectedLocation || "",
       couponno: this.couponNo,
       inwardType: this.inwardType,
@@ -1958,7 +2170,7 @@ onChassisInputEnter(event: Event) {
       estNo: this.estNo || 0,
       estdelDate: this.estDelDate || null,
       estdelTime: this.estDelTime || null,
-      jobSource: this.selectedJobSources || 0,
+      jobSource: this.selectedJobSources ? Number(this.selectedJobSources) : null,
       supervisor: this.supervisor,
       technician: this.technician,
       jobestmate: Number(this.jobEstimate),
@@ -2411,8 +2623,8 @@ validateWarranty(): boolean {
     this.selectedChassis = est.chassisNo;
     this.couponNo = est.chassisNo.slice(-13);
     this.registerNo = est.registerNo || '';
-    this.customerObj.customerName = est.customerName || '';
-    this.customerObj.customerMobile = est.customerMobile || '';
+    this.oemModelId = Number(est.oemModelId) || this.oemModelId;
+    this.applyEstimateCustomerDetails(est.chassisNo);
 
     this.loadServiceHistory(est.chassisNo);
 
@@ -2422,10 +2634,13 @@ validateWarranty(): boolean {
       next: (res) => {
         const vd = res?.vehicleDetails;
         if (!vd) return;
+        const vehicleModelId = Number(vd.oemModelId) || this.oemModelId;
+        this.oemModelId = vehicleModelId;
 
         this.modelName = vd.modelName
           ? vd.modelName + (vd.colorName ? ` (${vd.colorName})` : '')
           : this.modelName;
+        this.loadServiceHistory(est.chassisNo);
         this.registerNo = vd.regNo || this.registerNo;
 
         this.batteryNumber = vd.batteries?.[0]?.batteryNo || this.batteryNumber;
@@ -2437,6 +2652,41 @@ validateWarranty(): boolean {
       }
     });
   }
+
+  private applyEstimateCustomerDetails(chassisNo: string): void {
+    const estimate = this.fromEstimateData;
+    const normalizeChassis = (value: unknown): string =>
+      String(value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+    if (
+      !estimate?.chassisNo ||
+      normalizeChassis(chassisNo) !== normalizeChassis(estimate.chassisNo)
+    ) {
+      return;
+    }
+
+    const customerName = String(estimate.customerName ?? '').trim();
+    const customerMobile = String(estimate.customerMobile ?? '').trim();
+    if (customerName) this.customerObj.customerName = customerName;
+    if (customerMobile) this.customerObj.customerMobile = customerMobile;
+  }
+
+  private applyEstimateVehicleDetails(): void {
+    const estimate = this.fromEstimateData;
+    if (!estimate) return;
+
+    this.selectedChassis = estimate.chassisNo || this.selectedChassis;
+    this.registerNo = estimate.registerNo || this.registerNo;
+    this.modelName = estimate.modelName
+      ? estimate.modelName + (estimate.colorName ? ` (${estimate.colorName})` : '')
+      : this.modelName;
+    this.batteryNumber = estimate.batteryNo || this.batteryNumber;
+    this.motorNo = estimate.motorNo || this.motorNo;
+    this.chargerNumber = estimate.chargerNo || this.chargerNumber;
+    this.applyEstimateCustomerDetails(estimate.chassisNo);
+    this.loadServiceHistory(this.selectedChassis);
+  }
+
   // =====================================================================================
   // Job card: find the vehicle by Chassis No / Reg No (18.11.2026, live scan + dealer scope 21.11.2026)
   // Sources: the dealer's own chassis list, DMS sales of all dealers (api/chassis/global) and the imported service

@@ -418,11 +418,25 @@
                     <div class="row g-2 align-items-end">
 
                         <!-- Part & Description -->
-                        <div class="col-md-2">
+                        <div class="col-md-2 position-relative">
 
                             <label class="form-label">Part</label>
-                            <input type="text" class="form-control form-control-sm bg-light text-muted"
-                                [(ngModel)]="itemcode" [readonly]="isPartEditMode">
+                            <input type="text" class="form-control form-control-sm"
+                                [(ngModel)]="itemcode" [readonly]="isPartEditMode"
+                                placeholder="Search part code or description"
+                                (input)="onPartSearch()" (focus)="onPartSearch()" autocomplete="off">
+                            <ul *ngIf="showPartDropdown && !isPartEditMode"
+                                class="list-group position-absolute w-100 shadow"
+                                style="z-index:1000; max-height:250px; overflow:auto;">
+                                <li *ngFor="let item of filteredPartList"
+                                    class="list-group-item list-group-item-action py-1 small"
+                                    style="cursor:pointer" (click)="selectPart(item)">
+                                    <b>{{ item.itemcode }}</b> - {{ item.itemdesc }}
+                                    <span class="text-muted float-end ms-2">
+                                        {{ item.dlrprice | number:'1.2-2' }}
+                                    </span>
+                                </li>
+                            </ul>
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Description</label>

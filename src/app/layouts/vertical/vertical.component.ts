@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { FooterComponent } from '../footer/footer.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
+import { PageTabsService } from '../../core/services/page-tabs.service';
 
 @Component({
   selector: 'app-vertical',
@@ -21,13 +22,20 @@ export class VerticalComponent implements OnInit {
   isCondensed = false;
   getsize: any;
 
-  constructor(private eventService: EventService, private router: Router, private activatedRoute: ActivatedRoute, private store: Store<RootReducerState>) {
+  constructor(
+    private eventService: EventService,
+    private router: Router,
+    private activatedRoute: ActivatedRoute,
+    private store: Store<RootReducerState>,
+    private pageTabs: PageTabsService
+  ) {
   }
 
   ngOnInit(): void {
 
     this.router.events.subscribe((event: any) => {
-      if (document.documentElement.getAttribute('data-preloader') == 'enable') {
+      if (!this.pageTabs.isPageTabNavigation() &&
+          document.documentElement.getAttribute('data-preloader') == 'enable') {
         if (event instanceof NavigationEnd) {
           // Update the attribute state based on the current route or any other conditions
           if (event.url !== '/disabled-route') {
