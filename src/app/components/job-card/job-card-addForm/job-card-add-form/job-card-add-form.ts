@@ -188,6 +188,12 @@ export class JobCardAddForm {
     customerName: '',
     customerMobile: '',
     customerAltMobile: '',
+    customerEmail: '',
+    address1: '',
+    address2: '',
+    city: '',
+    state: '',
+    pin: '',
     modelName: '',
     chassisNo: '',
     registerNo: '',
@@ -548,50 +554,149 @@ filterChassis() {
   //   });
   // }
 
- async searchGlobalChassis() {
-  if (!this.globalChassisSearchTerm) {
-    this.toaster.show('Enter a Chassis No to search.', { classname: 'bg-warning text-white', delay: 4000 });
-    return;
+//  async searchGlobalChassis() {
+//   if (!this.globalChassisSearchTerm) {
+//     this.toaster.show('Enter a Chassis No to search.', { classname: 'bg-warning text-white', delay: 4000 });
+//     return;
+//   }
+
+//   this.globalChassisSuggestions = [];
+//   this.globalSearching = true;
+//   this.globalSaleData = null;
+//   this.globalSearchNotFound = false;
+
+//   const term = this.globalChassisSearchTerm.trim();
+//   const cleanKey = term.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+//   try {
+//     const [res, hv] = await Promise.all([
+//       firstValueFrom(this.chassisSearchService.getGlobalChassisDetails(term)),
+//       cleanKey ? this.exactHistory(cleanKey, 'all').catch(() => null) : Promise.resolve(null),
+//     ]);
+
+//     const finalKey = (res?.chassisNo || cleanKey).toUpperCase().replace(/[^A-Z0-9]/g, '');
+//     const historyData =
+//       hv || (finalKey && finalKey !== cleanKey ? await this.exactHistory(finalKey, 'all').catch(() => null) : null);
+
+//     const custJob = historyData ? this.latestCustomerJob(historyData) : null;
+//     const resolvedPartyName =
+//       custJob?.['PartyName'] ||
+//       res?.partyName ||
+//       res?.customerName ||
+//       '';
+
+//     this.globalSaleData = {
+//       ...res,
+//       partyName: resolvedPartyName,
+//       customerName: resolvedPartyName,
+//     };
+//   } catch (err) {
+//     console.error(err);
+//     this.globalSearchNotFound = true;
+//   } finally {
+//     this.globalSearching = false;
+//   }
+// }
+
+
+async searchGlobalChassis() {
+    const term = (this.globalChassisSearchTerm || '').trim();
+    if (!term) {
+      this.toaster.show('Enter a Chassis No to search.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+
+    this.globalChassisSuggestions = [];
+    this.globalSearching = true;
+    this.globalSaleData = null;
+    this.globalSearchNotFound = false;
+
+    const cleanKey = term.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const norm = (x: any) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+    const localMatch = (this.chassisList || []).find(
+      x => norm(x.chassisNumber) === cleanKey || norm(x.registerNo) === cleanKey
+    );
+
+    try {
+      const [res, hv] = await Promise.all([
+        firstValueFrom(this.chassisSearchService.getGlobalChassisDetails(term)).catch(() => null),
+        cleanKey ? this.exactHistory(cleanKey, 'all').catch(() => null) : Promise.resolve(null),
+      ]);
+
+      const finalKey = (res?.chassisNo || localMatch?.chassisNumber || cleanKey)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+
+      const historyData =
+        hv || (finalKey && finalKey !== cleanKey ? await this.exactHistory(finalKey, 'all').catch(() => null) : null);
+
+      const custJob = historyData ? this.latestCustomerJob(historyData) : null;
+
+      if (!res && !localMatch && !historyData) {
+        this.globalSearchNotFound = true;
+        return;
+      }
+
+      const resolvedPartyName =
+        custJob?.['PartyName'] ||
+        res?.partyName ||
+        res?.customerName ||
+        localMatch?.partyName ||
+        localMatch?.customerName ||
+        '';
+
+      this.globalSaleData = {
+        ...(localMatch ? {
+          chassisNo: localMatch.chassisNumber,
+          registerNo: localMatch.registerNo,
+          customerName: localMatch.customerName,
+          mobileNo: localMatch.customerMobile,
+          customerEmail: localMatch.customerEmail,
+          address1: localMatch.address1,
+          address2: localMatch.address2,
+          city: localMatch.city,
+          state: localMatch.state,
+          pin: localMatch.pin,
+          modelName: localMatch.modelName,
+          colourName: localMatch.colourName,
+          invoiceNo: localMatch.invoiceNo,
+          saleDate: localMatch.saleDate,
+          batteryNumber: localMatch.batteryNumber,
+          motorNo: localMatch.motorNo,
+          chargerNumber: localMatch.chargerNumber,
+          controllerNo: localMatch.controllerNo,
+          converterNo: localMatch.converterNo,
+          batteryMake: localMatch.batteryMake,
+          batteryCapacity: localMatch.batteryCapacity,
+          batteryChemestry: localMatch.batteryChemestry,
+          oemModelId: localMatch.oemModelId,
+          vehiclePrevKms: localMatch.vehiclePrevkms,
+          odoReading: localMatch.odoReading,
+          duration: localMatch.duration,
+          durationType: localMatch.durationType,
+          expireWarrentyDate: localMatch.expireWarrentyDate,
+          nextserviceDueDate: localMatch.nextserviceDueDate,
+          insuranceExpDate: localMatch.insuranceExpDate,
+          dealerCode: this.dealerCode || this.storageService.getDealerCode()
+        } : {}),
+        ...(res || {}),
+        chassisNo: res?.chassisNo || localMatch?.chassisNumber || historyData?.chassisNo || term,
+        registerNo: res?.registerNo || localMatch?.registerNo || historyData?.regNo || '',
+        partyName: resolvedPartyName,
+        customerName: resolvedPartyName,
+        mobileNo: res?.mobileNo || localMatch?.customerMobile || custJob?.['MobileNumber'] || '',
+        modelName: res?.modelName || localMatch?.modelName || historyData?.model || '',
+        saleDate: res?.saleDate || localMatch?.saleDate || historyData?.saleDate || null,
+        dealerCode: res?.dealerCode || localMatch?.dealerCode || this.dealerCode || this.storageService.getDealerCode() || '-'
+      };
+    } catch (err) {
+      console.error(err);
+      this.globalSearchNotFound = true;
+    } finally {
+      this.globalSearching = false;
+    }
   }
-
-  this.globalChassisSuggestions = [];
-  this.globalSearching = true;
-  this.globalSaleData = null;
-  this.globalSearchNotFound = false;
-
-  const term = this.globalChassisSearchTerm.trim();
-  const cleanKey = term.toUpperCase().replace(/[^A-Z0-9]/g, '');
-
-  try {
-    const [res, hv] = await Promise.all([
-      firstValueFrom(this.chassisSearchService.getGlobalChassisDetails(term)),
-      cleanKey ? this.exactHistory(cleanKey, 'all').catch(() => null) : Promise.resolve(null),
-    ]);
-
-    const finalKey = (res?.chassisNo || cleanKey).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    const historyData =
-      hv || (finalKey && finalKey !== cleanKey ? await this.exactHistory(finalKey, 'all').catch(() => null) : null);
-
-    const custJob = historyData ? this.latestCustomerJob(historyData) : null;
-    const resolvedPartyName =
-      custJob?.['PartyName'] ||
-      res?.partyName ||
-      res?.customerName ||
-      '';
-
-    this.globalSaleData = {
-      ...res,
-      partyName: resolvedPartyName,
-      customerName: resolvedPartyName,
-    };
-  } catch (err) {
-    console.error(err);
-    this.globalSearchNotFound = true;
-  } finally {
-    this.globalSearching = false;
-  }
-}
-
   // Applies the globally-found chassis into this form and closes the modal.
   // This chassis isn't in the dealer's own inspected-lot list (chassisList
   // only ever holds this dealer's own vehicles), so onChassisChange()'s local
@@ -624,11 +729,21 @@ filterChassis() {
     this.customerObj.customerName = '';       
     this.customerObj.customerMobile = '';
     this.customerObj.customerAltMobile = data.customerAltMobile || '';
-    this.customerObj.saleDate = data.saleDate ? String(data.saleDate).split('T')[0] : '';
-    this.customerObj.nextServiceDueDate = data.nextserviceDueDate ? String(data.nextserviceDueDate).split('T')[0] : '';
-    this.customerObj.insuranceExpDate = data.insuranceExpDate ? String(data.insuranceExpDate).split('T')[0] : '';
-
-    this.modelName = data.modelName
+    this.customerObj.customerEmail = data.customerEmail || data.email || '';
+    this.customerObj.address1 = data.address1 || '';
+    this.customerObj.address2 = data.address2 || '';
+    this.customerObj.city = data.city || '';
+    this.customerObj.state = data.state || '';
+    this.customerObj.pin = data.pin || '';
+    // this.customerObj.saleDate = data.saleDate ? String(data.saleDate).split('T')[0] : '';
+    // this.customerObj.nextServiceDueDate = data.nextserviceDueDate ? String(data.nextserviceDueDate).split('T')[0] : '';
+    // this.customerObj.insuranceExpDate = data.insuranceExpDate ? String(data.insuranceExpDate).split('T')[0] : '';
+ 
+    this.customerObj.saleDate = this.toDisplayDateDDMMYYYY(data.saleDate);
+    this.customerObj.nextServiceDueDate = this.toDisplayDateDDMMYYYY(data.nextserviceDueDate || data.nextServiceDueDate);
+    this.customerObj.insuranceExpDate = this.toDisplayDateDDMMYYYY(data.insuranceExpDate);
+   
+     this.modelName = data.modelName
       ? data.modelName + (data.colourName ? ` (${data.colourName})` : '')
       : (data.modelName || '');
 
@@ -695,6 +810,9 @@ filterChassis() {
     const useSaleCustomer = () => {
       if (!this.customerObj.customerName) this.customerObj.customerName = saleCustomerName;
       if (!this.customerObj.customerMobile) this.customerObj.customerMobile = saleCustomerMobile;
+      if (this.customerObj.saleDate) {
+        this.customerObj.saleDate = this.toDisplayDateDDMMYYYY(this.customerObj.saleDate);
+      }
     };
     this.exactHistory(histKey, 'all')
       .then(hv => { if (hv) this.fillFromServiceHistory(hv); useSaleCustomer(); })
@@ -818,6 +936,7 @@ filterChassis() {
         this.serviceHistoryList = res;
       },
       error: (err) => {
+        
         this.toastr.show("Something went wrong");
         console.error(err);
       }
@@ -1290,12 +1409,27 @@ onChassisChange() {
 
   this.customerObj.customerMobile = selected.customerMobile || '';
   this.customerObj.customerAltMobile = selected.customerAltMobile;
-  this.customerObj.saleDate = selected.saleDate?.split('T')[0];
-  this.customerObj.nextServiceDueDate = selected.nextserviceDueDate?.split('T')[0];
-  this.customerObj.insuranceExpDate = selected.insuranceExpDate?.split('T')[0];
+  this.customerObj.customerEmail = selected.customerEmail || '';
+  this.customerObj.address1 = selected.address1 || '';
+  this.customerObj.address2 = selected.address2 || '';
+  this.customerObj.city = selected.city || '';
+  this.customerObj.state = selected.state || '';
+  this.customerObj.pin = selected.pin || '';
+  // this.customerObj.saleDate = selected.saleDate?.split('T')[0];
+  // this.customerObj.nextServiceDueDate = selected.nextserviceDueDate?.split('T')[0];
+  // this.customerObj.insuranceExpDate = selected.insuranceExpDate?.split('T')[0];
 
-  this.modelName = selected.modelName
-    + (selected.colourName ? ' (' + selected.colourName + ')' : '');
+    const rawSaleDate =
+    selected?.saleDate ??
+    selected?.SaleDate ??
+    selected?.invoiceDate ??
+    selected?.InvoiceDate ??
+    '';
+
+  this.customerObj.saleDate = this.toDisplayDateDDMMYYYY(rawSaleDate);
+  this.customerObj.nextServiceDueDate = this.toDisplayDateDDMMYYYY( selected.nextserviceDueDate || selected.nextServiceDueDate);
+  this.customerObj.insuranceExpDate = this.toDisplayDateDDMMYYYY(selected.insuranceExpDate);
+    this.modelName = selected.modelName + (selected.colourName ? ' (' + selected.colourName + ')' : '');
 
   this.registerNo = selected.registerNo;
   this.batteryCapacity = selected.batteryCapacity;
@@ -1408,9 +1542,14 @@ onChassisChange() {
       this.customerObj.customerMobile = dbMobile;
     }
 
+    // this.customerObj.saleDate = take(
+    //   this.customerObj.saleDate,
+    //   v.saleDate ? String(v.saleDate).split('T')[0] : '',
+    //   'Sale Date'
+    // );
     this.customerObj.saleDate = take(
       this.customerObj.saleDate,
-      v.saleDate ? String(v.saleDate).split('T')[0] : '',
+      v.saleDate ? this.toDisplayDateDDMMYYYY(v.saleDate) : '',
       'Sale Date'
     );
     this.batteryNumber = take(this.batteryNumber, pick('BatterySerialNo1'), 'Battery No');
@@ -1857,6 +1996,12 @@ onChassisInputEnter(event: Event) {
       customerName: this.customerObj.customerName || null,
       customerMobile: this.customerObj.customerMobile || null,
       customerAltMobile: this.customerObj.customerAltMobile || null,
+      customerEmail: this.customerObj.customerEmail || null,
+      address1: this.customerObj.address1 || null,
+      address2: this.customerObj.address2 || null,
+      city: this.customerObj.city || null,
+      state: this.customerObj.state || null,
+      pin: this.customerObj.pin || null,
       modelName: this.modelName || null,
       chassisNo: this.selectedChassis || null,
       registerNo: this.registerNo || null,
@@ -2029,15 +2174,25 @@ onChassisInputEnter(event: Event) {
       customerName: data.jobCardCustomer?.customerName || '',
       customerMobile: data.jobCardCustomer?.customerMobile || '',
       customerAltMobile: data.jobCardCustomer?.customerAltMobile || '',
+      customerEmail: data.jobCardCustomer?.customerEmail || data.jobCardCustomer?.email || '',
+        address1: data.jobCardCustomer?.address1 || '',
+        address2: data.jobCardCustomer?.address2 || '',
+        city: data.jobCardCustomer?.city || '',
+        state: data.jobCardCustomer?.state || '',
+        pin: data.jobCardCustomer?.pin || '',
       modelName: data.jobCardCustomer?.modelName || '',
       chassisNo: data.jobCardCustomer?.chassisNo || '',
       registerNo: data.jobCardCustomer?.registerNo || '',
       motorNo: data.jobCardCustomer?.motorNo || '',
       batteryNo: data.jobCardCustomer?.batteryNo || '',
-      saleDate: data.jobCardCustomer?.saleDate || '',
-      insuranceExpDate: data.jobCardCustomer?.insuranceExpDate || '',
-      nextServiceDueDate: data.jobCardCustomer?.nextserviceDueDate || '',
-      rsaRenewalDate: data.jobCardCustomer?.rsarenewalDate || '',
+      // saleDate: data.jobCardCustomer?.saleDate || '',
+      // insuranceExpDate: data.jobCardCustomer?.insuranceExpDate || '',
+      // nextServiceDueDate: data.jobCardCustomer?.nextserviceDueDate || '',
+      saleDate: this.toDisplayDateDDMMYYYY(data.jobCardCustomer?.saleDate),
+      insuranceExpDate: this.toDisplayDateDDMMYYYY(data.jobCardCustomer?.insuranceExpDate),
+      nextServiceDueDate: this.toDisplayDateDDMMYYYY(data.jobCardCustomer?.nextserviceDueDate),
+      // rsaRenewalDate: data.jobCardCustomer?.rsarenewalDate || '',
+      rsaRenewalDate: this.toDisplayDateDDMMYYYY(data.jobCardCustomer?.rsarenewalDate),
       remarks: data.jobCardCustomer?.remarks || ''
     };
 
@@ -2163,6 +2318,12 @@ validateWarranty(): boolean {
       customerName: '',
       customerMobile: '',
       customerAltMobile: '',
+      customerEmail: '',
+      address1: '',
+      address2: '',
+      city: '',
+      state: '',
+      pin: '',
       modelName: '',
       chassisNo: '',
       registerNo: '',
@@ -2893,4 +3054,47 @@ private setCustomerNameSafely(name: string, mobile?: string, force = false): voi
   }
 }
 
+private toDateInputValue(val: any): string {
+    if (!val) return '';
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return val.toISOString().split('T')[0];
+    }
+    const str = String(val).trim().split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+      return str;
+    }
+    const dmyMatch = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+    if (dmyMatch) {
+      return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+    }
+    const parsed = new Date(str);
+    return !isNaN(parsed.getTime()) ? parsed.toISOString().split('T')[0] : '';
+  }
+
+  private toDisplayDateDDMMYYYY(val: any): string {
+    if (!val) return '';
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      const dd = String(val.getDate()).padStart(2, '0');
+      const mm = String(val.getMonth() + 1).padStart(2, '0');
+      const yyyy = val.getFullYear();
+      return `${dd}-${mm}-${yyyy}`;
+    }
+    const str = String(val).trim().split('T')[0];
+    const dmy = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+    if (dmy) {
+      return `${dmy[1]}-${dmy[2]}-${dmy[3]}`;
+    }
+    const ymd = str.match(/^(\d{4})[-/](\d{2})[-/](\d{2})$/);
+    if (ymd) {
+      return `${ymd[3]}-${ymd[2]}-${ymd[1]}`;
+    }
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) {
+      const dd = String(parsed.getDate()).padStart(2, '0');
+      const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+      const yyyy = parsed.getFullYear();
+      return `${dd}-${mm}-${yyyy}`;
+    }
+    return str;
+  }
 }

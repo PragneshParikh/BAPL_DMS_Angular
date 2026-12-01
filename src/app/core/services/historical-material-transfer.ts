@@ -7,6 +7,7 @@ export interface HistoricalMaterialTransferFilter {
   fromDate: string;
   toDate: string;
   dealerCode: string;
+  itemName?: string;
   pageIndex: number;
   pageSize: number;
 }
@@ -83,6 +84,7 @@ export class HistoricalMaterialTransferService {
     if (filter.fromDate) params = params.set('fromDate', filter.fromDate);
     if (filter.toDate) params = params.set('toDate', filter.toDate);
     if (filter.dealerCode) params = params.set('dealerCode', filter.dealerCode);
+    if (filter.itemName?.trim()) params = params.set('itemName', filter.itemName.trim());
 
     return this.http.get<HistoricalMaterialTransferResponse>(
       `${this.baseUrl}/historical-material-transfer/list`,
@@ -97,11 +99,12 @@ export class HistoricalMaterialTransferService {
     );
   }
 
-  exportExcel(filter: { fromDate: string; toDate: string; dealerCode: string }): Observable<any[]> {
+  exportExcel(filter: { fromDate: string; toDate: string; dealerCode: string; itemName?: string }): Observable<any[]> {
     let params = new HttpParams();
     if (filter.fromDate) params = params.set('fromDate', filter.fromDate);
     if (filter.toDate) params = params.set('toDate', filter.toDate);
     if (filter.dealerCode) params = params.set('dealerCode', filter.dealerCode);
+    if (filter.itemName?.trim()) params = params.set('itemName', filter.itemName.trim());
 
     return this.http.get<any[]>(
       `${this.baseUrl}/historical-material-transfer/export-excel`,

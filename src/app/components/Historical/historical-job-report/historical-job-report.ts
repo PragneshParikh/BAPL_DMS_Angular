@@ -63,7 +63,7 @@ export class HistoricalJobReport implements OnInit {
     { key: 'supervisor', label: 'Supervisor' },
     { key: 'technician', label: 'Technician' },
     { key: 'createdThrough', label: 'Created Through' },
-    { key: 'action', label: 'Action' }
+    // { key: 'action', label: 'Action' }
   ];
 
   constructor(private svc: HistoricalJobReportService) {}

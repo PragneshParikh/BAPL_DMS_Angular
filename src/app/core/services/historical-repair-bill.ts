@@ -7,6 +7,7 @@ export interface HistoricalRepairBillFilter {
   fromDate: string;
   toDate: string;
   dealerCode: string;
+  chassisNo?: string;
   pageIndex: number;
   pageSize: number;
 }
@@ -61,6 +62,7 @@ export class HistoricalRepairBillService {
     if (filter.fromDate) params = params.set('fromDate', filter.fromDate);
     if (filter.toDate) params = params.set('toDate', filter.toDate);
     if (filter.dealerCode) params = params.set('dealerCode', filter.dealerCode);
+    if (filter.chassisNo?.trim()) params = params.set('chassisNo', filter.chassisNo.trim());
 
     return this.http.get<HistoricalRepairBillResponse>(
       `${this.baseUrl}/historical-repair-bill/list`,
@@ -75,11 +77,12 @@ export class HistoricalRepairBillService {
     );
   }
 
-  exportExcel(filter: { fromDate: string; toDate: string; dealerCode: string }): Observable<any[]> {
+  exportExcel(filter: { fromDate: string; toDate: string; dealerCode: string; chassisNo?: string }): Observable<any[]> {
     let params = new HttpParams();
     if (filter.fromDate) params = params.set('fromDate', filter.fromDate);
     if (filter.toDate) params = params.set('toDate', filter.toDate);
     if (filter.dealerCode) params = params.set('dealerCode', filter.dealerCode);
+    if (filter.chassisNo?.trim()) params = params.set('chassisNo', filter.chassisNo.trim());
 
     return this.http.get<any[]>(
       `${this.baseUrl}/historical-repair-bill/export-excel`,

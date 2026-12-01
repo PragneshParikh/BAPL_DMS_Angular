@@ -16,7 +16,7 @@
           <form [formGroup]="filterForm">
             <div class="row g-2 align-items-end">
 
-              <div class="col-md-4" *ngIf="!isDealer">
+              <div class="col-md-3" *ngIf="!isDealer">
                 <label class="form-label mb-1">Dealer</label>
                 <select formControlName="dealerCode" class="form-select form-select-sm">
                   <option value="">-- All Dealers --</option>
@@ -26,7 +26,7 @@
                 </select>
               </div>
 
-              <div class="col-md-4" *ngIf="isDealer">
+              <div class="col-md-3" *ngIf="isDealer">
                 <label class="form-label mb-1">Dealer</label>
                 <input type="text" class="form-control form-control-sm bg-light fw-semibold"
                        [value]="loggedInDealerCode" readonly>
@@ -42,7 +42,12 @@
                 <input type="date" formControlName="toDate" class="form-control form-control-sm">
               </div>
 
-              <div class="col-md-4 d-flex gap-2">
+              <div class="col-md-2">
+                <label class="form-label mb-1">Item Name</label>
+                <input type="text" formControlName="itemName" class="form-control form-control-sm" placeholder="Search Item Name..." (keyup.enter)="onSearch()">
+              </div>
+
+              <div class="col-md-3 d-flex gap-2">
                 <button type="button" class="btn btn-primary btn-sm" (click)="onSearch()" [disabled]="isLoading">
                   Search
                 </button>
@@ -95,7 +100,7 @@
                   <th>Location</th>
                   <th>Loc Code</th>
                   <th>Technician</th>
-                  <th>Action</th>
+                  <!-- <th>Action</th> -->
                 </tr>
               </thead>
               <tbody>
@@ -118,7 +123,7 @@
                     <td>{{ r.locCode }}</td>
                     <td>{{ r.technicianName }}</td>
                     <!-- <td class="action-cell" [title]="r.action || ''">{{ r.action }}</td> -->
-                     <td class="action-cell">
+                     <!-- <td class="action-cell">
                       <div class="action-hover-wrapper">
                         <span class="action-preview">{{ r.action }}</span>
                         <div class="action-popover" *ngIf="r.action">
@@ -130,12 +135,12 @@
                               {{ copiedRowId === r.id ? 'Copied!' : 'Copy' }}
                             </button>
                           </div>
-                          <div class="action-popover-body" (click)="$event.stopPropagation()">
+                          <!-- <div class="action-popover-body" (click)="$event.stopPropagation()">
                             {{ r.action }}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
+                          </div> -->
+                        <!-- </div>
+                      </div> -->
+                    <!-- </td> --> 
                   </tr>
 
                   <!-- Expand Row: Items & Labor Detail -->

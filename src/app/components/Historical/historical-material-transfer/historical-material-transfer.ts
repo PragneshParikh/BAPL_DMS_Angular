@@ -53,7 +53,8 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
     this.filterForm = this.fb.group({
       dealerCode: [''],
       fromDate: [this.getDefaultFromDate()],
-      toDate: [this.toDateInputString(new Date())]
+      toDate: [this.toDateInputString(new Date())],
+      itemName: ['']
     });
   }
 
@@ -122,6 +123,7 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
       fromDate: v.fromDate,
       toDate: v.toDate,
       dealerCode: v.dealerCode,
+      itemName: (v.itemName || '').trim() || undefined,
       pageIndex: this.pageIndex,
       pageSize: this.pageSize
     })
@@ -152,7 +154,8 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
     this.filterForm.patchValue({
       dealerCode: this.isDealer ? this.loggedInDealerCode : '',
       fromDate: this.getDefaultFromDate(),
-      toDate: this.toDateInputString(new Date())
+      toDate: this.toDateInputString(new Date()),
+      itemName: ''
     });
     this.pageIndex = 1;
     this.loadReport();
@@ -203,7 +206,8 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
     this.api.exportExcel({
       fromDate: v.fromDate,
       toDate: v.toDate,
-      dealerCode: v.dealerCode
+      dealerCode: v.dealerCode,
+      itemName: (v.itemName || '').trim() || undefined
     })
       .pipe(takeUntil(this.destroy$))
       .subscribe({

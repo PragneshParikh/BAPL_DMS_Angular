@@ -21,6 +21,9 @@ export class LineOrderReportService {
     if (req.dealerCode) {
       params = params.set('dealerCode', req.dealerCode);
     }
+    if (req.chassisNo?.trim()) {
+      params = params.set('chassisNo', req.chassisNo.trim());
+    }
     return params;
   }
 
