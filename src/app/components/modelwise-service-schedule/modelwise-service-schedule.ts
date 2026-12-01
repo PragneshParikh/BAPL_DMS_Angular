@@ -12,6 +12,7 @@ import { delay } from 'lodash';
 import Swal from 'sweetalert2';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { StorageService } from '../../core/services/storage';
 @Component({
   selector: 'app-modelwise-service-schedule',
   standalone: true,
@@ -23,16 +24,28 @@ export class ModelwiseServiceSchedule {
   readonly SUBMENU_ID = 36;
   canCreate = false;
   canEdit = false;
+  isAdminOrSuperAdmin = false;
   constructor(
     private form22service: Form22MasterService,
     private jobCardService: JobCardService,
     private modelwiseservicescheduleservice: ModewiseServiceScheduleService,
     public toaster: ToastService,
     private router: Router,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private storageService: StorageService
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
+    const role = (this.storageService.getRole() || '').toLowerCase().trim();
+    this.isAdminOrSuperAdmin = role === 'admin' || role === 'superadmin';
+  }
+
+  private toDateInput(value: string | Date | null | undefined): string | undefined {
+    if (!value) return undefined;
+    if (value instanceof Date) {
+      return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+    }
+    return String(value).split('T')[0];
   }
 
   oemModelList: any[] = [];
@@ -106,12 +119,12 @@ export class ModelwiseServiceSchedule {
   }
 
   // load service type
-  loadservicetypemodel(row: any) {
+  loadservicetypemodel(row: any, preserveSelection = false) {
 
     this.jobCardService.getServiceType(row.serviceHeadId).subscribe(res => {
 
       row.serviceTypeList = res;   //  row-wise data
-      row.serviceTypeId = '';      // reset selection
+      if (!preserveSelection) row.serviceTypeId = '';
 
     });
   }
@@ -202,6 +215,14 @@ export class ModelwiseServiceSchedule {
 
   // insert + update operation 
   save(form: any) {
+    if (!this.isAdminOrSuperAdmin || (this.isEditMode ? !this.canEdit : !this.canCreate)) {
+      this.toaster.show('Only Admin and SuperAdmin can manage service schedules.', {
+        classname: 'bg-danger text-white',
+        delay: 3000
+      });
+      return;
+    }
+
     if (form.invalid) {
       this.toaster.show('Please fill all required fields', {
         classname: 'bg-danger text-white',
@@ -223,7 +244,7 @@ export class ModelwiseServiceSchedule {
       });
       return;
     }
-    if (!this.effectiveDate || this.effectiveDate <= 0) {
+    if (!this.effectiveDate) {
       this.toaster.show('Please select effective Date', {
         classname: 'bg-danger text-white',
         delay: 3000
@@ -237,14 +258,9 @@ export class ModelwiseServiceSchedule {
       });
       return;
     }
-    if (this.serviceRows.some(x =>
-      !x.serviceHeadId ||
-      !x.serviceTypeId ||
-      !x.daysFrom ||
-      !x.daysTo ||
-      !x.kmFrom ||
-      !x.kmTo
-    )) {
+    if (this.serviceRows.some(x => [
+      x.serviceHeadId, x.serviceTypeId, x.daysFrom, x.daysTo, x.kmFrom, x.kmTo
+    ].some(value => value === null || value === undefined || String(value).trim() === ''))) {
       this.toaster.show('Please fill all rows properly', {
         classname: 'bg-danger text-white',
         delay: 3000
@@ -316,6 +332,7 @@ export class ModelwiseServiceSchedule {
     this.refreshPagedData();
   }
   edit(item: any) {
+    if (!this.isAdminOrSuperAdmin || !this.canEdit) return;
 
     this.isEditMode = true;
 
@@ -325,7 +342,7 @@ export class ModelwiseServiceSchedule {
 
     //  API CALL
     this.modelwiseservicescheduleservice
-      .getModelwiseservicescheduleList(item.oemModelId)
+      .getModelwiseservicescheduleList(item.oemModelId, this.toDateInput(item.effectiveDate))
       .subscribe({
         next: (res: any) => {
 
@@ -362,7 +379,7 @@ export class ModelwiseServiceSchedule {
             //  load service type for each row
             this.serviceRows.forEach(row => {
               if (row.serviceHeadId) {
-                this.onServiceheadchanging(row);
+                this.loadservicetypemodel(row, true);
               }
             });
 
@@ -375,10 +392,13 @@ export class ModelwiseServiceSchedule {
   }
 
   resetForm() {
+    this.isEditMode = false;
+    this.editId = 0;
     this.SelectedoemmodelId = null;
     this.noOfServices = 0;
     this.effectiveDate = null;
     this.serviceRows = [];
+    this.modelvarientList = [];
   }
 
   searchModelId: any = '';

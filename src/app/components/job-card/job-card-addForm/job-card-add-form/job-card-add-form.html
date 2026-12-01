@@ -29,11 +29,15 @@
                   <th>Grace Date</th>
                   <th>Status</th>
                   <th>Dealer Name</th>
-                  <th>Claim Date</th>
+                  <th>Job Date</th>
                 </tr>
               </thead>
 
               <tbody>
+
+                <tr *ngIf="serviceScheduleLoading">
+                  <td colspan="9" class="text-center text-muted">Loading model service schedule...</td>
+                </tr>
 
                 <tr *ngFor="let item of serviceHistoryList; let i = index">
                   <td>{{ i + 1 }}</td>
@@ -54,12 +58,14 @@
                   </td>
 
                   <td>{{ item.dealerName }}</td>
-                  <td>{{ item.claimDate | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ item.jobDate | date:'dd/MM/yyyy' }}</td>
                 </tr>
 
-                <tr *ngIf="serviceHistoryList.length === 0">
-                  <td colspan="8" class="text-center text-muted">
-                    No service schedule available
+                <tr *ngIf="!serviceScheduleLoading && serviceHistoryList.length === 0">
+                  <td colspan="9" class="text-center text-muted">
+                    {{ selectedChassis && customerObj.saleDate && oemModelId
+                      ? 'No service schedules are configured for this OEM model.'
+                      : 'Select a chassis with a model and sale date to view its service schedule.' }}
                   </td>
                 </tr>
 
