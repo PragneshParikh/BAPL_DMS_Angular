@@ -22,6 +22,7 @@ export class LineOrderReport implements OnInit {
   lineType: 'All' | 'Labour' | 'Part' = 'All';
   fromDate = this.fyStart();
   toDate = this.fmt(new Date());
+  chassisNo = '';
 
   rows: any[] = [];
   totalCount = 0;
@@ -89,6 +90,7 @@ export class LineOrderReport implements OnInit {
       lineType: this.lineType,
       fromDate: this.fromDate,
       toDate: this.toDate,
+      chassisNo: this.chassisNo.trim() || undefined,
       pageIndex: this.page,
       pageSize: this.pageSize
     };
@@ -117,7 +119,7 @@ export class LineOrderReport implements OnInit {
     this.search();
   }
 
-  onSearch() { this.page = 1; this.search(); }
+  onSearch() { this.chassisNo = this.chassisNo.trim(); this.page = 1; this.search(); }
 
   search() {
     if (this.fromDate > this.toDate) {

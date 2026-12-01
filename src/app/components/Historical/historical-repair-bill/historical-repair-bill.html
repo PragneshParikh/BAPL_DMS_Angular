@@ -16,7 +16,7 @@
           <form [formGroup]="filterForm">
             <div class="row g-2 align-items-end">
 
-              <div class="col-md-4" *ngIf="!isDealer">
+              <div class="col-md-3" *ngIf="!isDealer">
                 <label class="form-label mb-1">Dealer</label>
                 <select formControlName="dealerCode" class="form-select form-select-sm">
                   <option value="">-- All Dealers --</option>
@@ -26,7 +26,7 @@
                 </select>
               </div>
 
-              <div class="col-md-4" *ngIf="isDealer">
+              <div class="col-md-3" *ngIf="isDealer">
                 <label class="form-label mb-1">Dealer</label>
                 <input type="text" class="form-control form-control-sm bg-light fw-semibold"
                        [value]="loggedInDealerCode" readonly>
@@ -42,8 +42,13 @@
                 <input type="date" formControlName="toDate" class="form-control form-control-sm">
               </div>
 
+              <div class="col-md-2">
+                <label class="form-label mb-1">Chassis No.</label>
+                <input type="text" formControlName="chassisNo" class="form-control form-control-sm" placeholder="Search Chassis No..." (keyup.enter)="onSearch()">
+              </div>
+
               <!-- Search, Reset & Export to Excel buttons together -->
-              <div class="col-md-4 d-flex gap-2">
+              <div class="col-md-3 d-flex gap-2">
                 <button type="button" class="btn btn-primary btn-sm" (click)="onSearch()" [disabled]="isLoading">
                   Search
                 </button>

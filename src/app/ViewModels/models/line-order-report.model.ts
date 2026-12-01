@@ -4,6 +4,7 @@ export interface LineOrderReportRequest {
   fromDate: string;
   toDate: string;
   dealerCode?: string | null;
+  chassisNo?: string;
   pageIndex: number;
   pageSize: number;
 }

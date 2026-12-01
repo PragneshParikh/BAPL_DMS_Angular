@@ -248,10 +248,10 @@
                       title="Search chassis across all dealers">
                       <i class="ri-search-line"></i>
                     </button>
-                    <button type="button" class="btn btn-outline-primary" (click)="openServiceHistorySearch(serviceHistorySearchModal)"
+                    <!-- <button type="button" class="btn btn-outline-primary" (click)="openServiceHistorySearch(serviceHistorySearchModal)"
                       title="Search service history by Chassis No / Reg No">
                       <i class="ri-history-line"></i>
-                    </button>
+                    </button> -->
                     <!-- 24.11.2026 OCR disabled
                     <button type="button" class="btn btn-outline-primary" (click)="openServiceHistorySearch(serviceHistorySearchModal, true)"
                       title="Scan Chassis No / Reg No (camera or photo)">
@@ -475,6 +475,35 @@
                 <input type="text" class="form-control form-control-sm" maxlength="10"
                   (input)="allowOnlyNumbers($event,'altMobile')" [(ngModel)]="customerObj.customerAltMobile">
               </div>
+              <div class="col-md-4">
+                <label>Email</label>
+                <input type="email" class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.customerEmail">
+              </div>
+
+              <div class="col-md-4">
+                <label>Address 1</label>
+                <input type="text" class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.address1">
+              </div>
+
+              <div class="col-md-4">
+                <label>Address 2</label>
+                <input type="text" class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.address2">
+              </div>
+
+              <div class="col-md-4">
+                <label>City</label>
+                <input type="text" class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.city">
+              </div>
+
+              <div class="col-md-4">
+                <label>State</label>
+                <input type="text" class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.state">
+              </div>
+
+              <div class="col-md-4">
+                <label>Pin</label>
+                <input type="text" maxlength="6" class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.pin">
+              </div>
 
               <div class="col-md-4">
                 <label>Model Name</label>
@@ -506,8 +535,9 @@
 
               <div class="col-md-4">
                 <label>Sale Date</label>
-                <input type="date" class="form-control form-control-sm bg-light text-muted"
-                  [(ngModel)]="customerObj.saleDate" readonly>
+                <!-- <input type="date" class="form-control form-control-sm bg-light text-muted"
+                  [(ngModel)]="customerObj.saleDate" readonly> -->
+                  <input type="text" class="form-control form-control-sm bg-light text-muted" placeholder="dd-mm-yyyy" [(ngModel)]="customerObj.saleDate"  name="saleDate" readonly/>
               </div>
 
               <div class="col-md-4">
@@ -1167,6 +1197,30 @@
           <tr>
             <td class="text-muted small">Mobile No.</td>
             <td>{{ globalSaleData.mobileNo || '-' }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted small">Email</td>
+            <td>{{ globalSaleData.customerEmail || globalSaleData.email || '-' }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted small">Address 1</td>
+            <td>{{ globalSaleData.address1 || '-' }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted small">Address 2</td>
+            <td>{{ globalSaleData.address2 || '-' }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted small">City</td>
+            <td>{{ globalSaleData.city || '-' }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted small">State</td>
+            <td>{{ globalSaleData.state || '-' }}</td>
+          </tr>
+          <tr>
+            <td class="text-muted small">Pin</td>
+            <td>{{ globalSaleData.pin || '-' }}</td>
           </tr>
           <tr>
             <td class="text-muted small">Model</td>

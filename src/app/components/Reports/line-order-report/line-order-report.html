@@ -38,6 +38,16 @@
       <label class="form-label">To Date</label>
       <input type="date" class="form-control" [(ngModel)]="toDate">
     </div>
+    <div>
+      <label class="form-label">Chassis No.</label>
+      <input
+        type="text"
+        class="form-control"
+        placeholder="Search Chassis No..."
+        [(ngModel)]="chassisNo"
+        (keyup.enter)="onSearch()"
+      >
+    </div>
     <button class="btn btn-primary" (click)="onSearch()">Search</button>
   </div>
 </div>

@@ -50,7 +50,8 @@ export class HistoricalRepairBill implements OnInit, OnDestroy {
     this.filterForm = this.fb.group({
       dealerCode: [''],
       fromDate: [this.getDefaultFromDate()],
-      toDate: [this.toDateInputString(new Date())]
+      toDate: [this.toDateInputString(new Date())],
+      chassisNo: ['']
     });
   }
 
@@ -119,6 +120,7 @@ export class HistoricalRepairBill implements OnInit, OnDestroy {
       fromDate: v.fromDate,
       toDate: v.toDate,
       dealerCode: v.dealerCode,
+      chassisNo: (v.chassisNo || '').trim() || undefined,
       pageIndex: this.pageIndex,
       pageSize: this.pageSize
     })
@@ -149,7 +151,8 @@ export class HistoricalRepairBill implements OnInit, OnDestroy {
     this.filterForm.patchValue({
       dealerCode: this.isDealer ? this.loggedInDealerCode : '',
       fromDate: this.getDefaultFromDate(),
-      toDate: this.toDateInputString(new Date())
+      toDate: this.toDateInputString(new Date()),
+      chassisNo: ''
     });
     this.pageIndex = 1;
     this.loadReport();
@@ -239,7 +242,8 @@ export class HistoricalRepairBill implements OnInit, OnDestroy {
     this.api.exportExcel({
       fromDate: v.fromDate,
       toDate: v.toDate,
-      dealerCode: v.dealerCode
+      dealerCode: v.dealerCode,
+      chassisNo: (v.chassisNo || '').trim() || undefined
     })
       .pipe(takeUntil(this.destroy$))
       .subscribe({
