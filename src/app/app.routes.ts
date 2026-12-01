@@ -343,7 +343,7 @@ export const routes: Routes = [
       { path: 'historical-vehicle-warranty', data: [155], loadComponent: () => import('./components/Historical/vehicle-warranty/vehicle-warranty').then(m => m.VehicleWarrantyComponent) },
       // 30.11.2026 - Historical > Vehicle Sale (dbo.DMS_VehicleSales). data [0] = any logged-in user can open it (the API
       // limits the data to the user's own dealers). After adding the page in Menu Master, put its SubMenuId here instead of 0.
-      { path: 'Historical_Vehicle_Sale_Report', data: [0], loadComponent: () => import('./components/Historical/historical-vehicle-sale/historical-vehicle-sale').then(m => m.HistoricalVehicleSale) },
+      { path: 'Historical_Vehicle_Sale_Report', data: [163], loadComponent: () => import('./components/Historical/historical-vehicle-sale/historical-vehicle-sale').then(m => m.HistoricalVehicleSale) },
       {path: 'historical-zero-hours-job-data',data: [157],loadComponent: () =>import('./components/Historical/zero-hours-job-data/zero-hours-job-data').then((m) => m.ZeroHoursJobDataComponent)},
       {path: 'new-zero-hours',data: [159],loadComponent: () =>import('./components/Reports/new-zero-hours/new-zero-hours').then(m => m.NewZeroHoursComponent)},
       { path: 'job-data', data: [148], loadComponent: () => import('./components/Reports/job-data/job-data').then(m => m.JobData) },
