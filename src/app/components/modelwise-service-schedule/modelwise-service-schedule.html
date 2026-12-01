@@ -36,7 +36,7 @@
             <button class="btn btn-primary btn-sm me-2" (click)="search()">
               <i class="ri-search-line"></i>
             </button>
-            <button class="btn btn-primary btn-sm" *ngIf="canCreate" (click)="openAddModal()" data-bs-toggle="modal"
+            <button class="btn btn-primary btn-sm" *ngIf="isAdminOrSuperAdmin && canCreate" (click)="openAddModal()" data-bs-toggle="modal"
                 data-bs-target="#serviceScheduleModal">
                 <i class="ri-add-line"></i>
             </button>
@@ -63,7 +63,7 @@
                 <th>Service Head</th>
                 <th>Service Type</th>
                 <th>Effective Date</th>
-                <!-- <th class="text-center">Action</th> -->
+                <th class="text-center" *ngIf="isAdminOrSuperAdmin && canEdit">Action</th>
               </tr>
             </thead>
 
@@ -82,16 +82,18 @@
                 <td>{{item.serviceTypeName || item.serviceType}}</td>
                 <td>{{item.effectiveDate | date:'dd-MM-yyyy'}}</td>
 
-                <!-- <td class="text-center">
-                  <button class="btn btn-sm btn-soft-sm btn-soft-primary me-1" (click)="edit(item)">
+                <td class="text-center" *ngIf="isAdminOrSuperAdmin && canEdit">
+                  <button class="btn btn-sm btn-soft-sm btn-soft-primary me-1"
+                    (click)="edit(item)" data-bs-toggle="modal" data-bs-target="#serviceScheduleModal"
+                    title="Edit service schedule">
                     <i class="ri-pencil-line"></i>
                   </button>
-                </td> -->
+                </td>
 
               </tr>
 
               <tr *ngIf="scheduleList.length === 0">
-                <td colspan="10" class="text-center text-muted">
+                <td [attr.colspan]="isAdminOrSuperAdmin && canEdit ? 11 : 10" class="text-center text-muted">
                   No data found
                 </td>
               </tr>
@@ -303,9 +305,10 @@
 
           <!-- FOOTER -->
           <div class="text-end mt-3">
-            <button type="submit" class="btn btn-primary btn-sm" *ngIf="(!isEditMode && canCreate) || (isEditMode && canEdit)"
+            <button type="submit" class="btn btn-primary btn-sm"
+                *ngIf="isAdminOrSuperAdmin && ((!isEditMode && canCreate) || (isEditMode && canEdit))"
                 [disabled]="modelwiseserviceschedule.invalid">
-                <i class="ri-save-line"></i> Save
+                <i class="ri-save-line"></i> {{isEditMode ? 'Update' : 'Save'}}
             </button>
 
             <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">
