@@ -6,8 +6,6 @@ import { SharedModule } from '../../shared/shared.module';
 import { FlatpickrModule, FlatpickrDefaults } from 'angularx-flatpickr';
 import { NgbAccordionModule, NgbDropdownModule, NgbModal, NgbPaginationModule, NgbTooltipModule, NgbTypeaheadModule } from '@ng-bootstrap/ng-bootstrap';
 import { CommonModule } from '@angular/common';
-import { nextTick } from 'process';
-import { error } from 'console';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { APIUniqueList } from '../../constant';
@@ -40,6 +38,7 @@ export class ApiTracking implements OnInit {
   canDownload = false;
 
   selectedEndPoint: string = '';
+  apiUniqueRequired = false;
   selectedStatus: string = '';
   searchCriteria: string = '';
   dateRange: { from: Date; to: Date } = {
@@ -81,9 +80,15 @@ export class ApiTracking implements OnInit {
   }
 
   filterdRecords() {
+    if (!this.selectedEndPoint.trim()) {
+      this.apiUniqueRequired = true;
+      return;
+    }
+
+    this.apiUniqueRequired = false;
     if (!this.dateRange || !this.dateRange.from || !this.dateRange.to) return;
 
-    const endPoint = this.selectedEndPoint; // optional
+    const endPoint = this.selectedEndPoint;
     const fromDate = new Date(this.dateRange.from);
     const toDate = new Date(this.dateRange.to);
     const status = this.selectedStatus; // optional

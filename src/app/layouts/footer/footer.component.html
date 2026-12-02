@@ -12,7 +12,7 @@
                     *ngFor="let tab of tabs(); trackBy: trackById"
                     [class.workspace-tab--active]="activeTabId() === tab.id">
                     <button type="button" class="workspace-tab__select"
-                        [title]="tab.url"
+                        [title]="tab.title"
                         [attr.aria-current]="activeTabId() === tab.id ? 'page' : null"
                         (click)="activateTab(tab)">
                         <span *ngIf="tab.dirty" class="workspace-tab__dirty-dot"

@@ -149,6 +149,7 @@ export const routes: Routes = [
       { path: 'vehicle-sale-bill/edit/:id', component: AddVehicleSaleBill, data: [27] },
       { path: 'vehicle-sale-bill/add', component: AddVehicleSaleBill, data: [27] },
       { path: 'vehicle-sale-bill', component: VehicleSaleBill, data: [27] },
+      { path: 'new-vehicles-warranty', data: [165], loadComponent: () => import('./components/vehicles/new-vehicles-warranty/new-vehicles-warranty').then(m => m.NewVehiclesWarrantyComponent) },
       // B2B Job Card (JobCardScanner database) - MenuMaster 160
       { path: 'b2bjobcards', component: B2BJobcard, data: [160] },
       { path: 'b2bjobcards/add', component: AddB2BJobcard, data: [160] },

@@ -1,0 +1,15 @@
+.warranty-grid {
+  max-height: calc(100vh - 260px);
+}
+
+.warranty-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.table th,
+.table td {
+  font-size: 0.82rem;
+  padding: 0.45rem 0.6rem;
+}

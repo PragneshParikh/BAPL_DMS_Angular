@@ -1,10 +1,11 @@
 // src\app\components\vehicle-info-update\vehicle-info-update.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgbPaginationModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { FlatpickrDefaults, FlatpickrModule } from 'angularx-flatpickr';
 import { VehicleInfoService } from '../../core/services/vehicle-info-service';
+import { RepoBillingService } from '../../core/services/repo-billing';
 import { ChassisSearchService } from '../../core/services/chassis-search-service';
 import { LedgerMasterService } from '../../core/services/ledger-master';
 import { LedgerMaster } from '../../ViewModels/LedgerMasterViewModel';
@@ -12,6 +13,7 @@ import { StorageService } from '../../core/services/storage';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { Subscription } from 'rxjs';
 @Component({
   selector: 'app-vehicle-info-update',
   imports: [CommonModule, FormsModule, NgbPaginationModule, FlatpickrModule, NgbTooltipModule
@@ -20,7 +22,7 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
   styleUrl: './vehicle-info-update.scss',
   providers: [FlatpickrDefaults, FlatpickrModule],
 })
-export class VehicleInfoUpdate implements OnInit {
+export class VehicleInfoUpdate implements OnInit, OnDestroy {
   readonly SUBMENU_ID = 73;
   canEdit = false;
   searchCriteria = 'chassis';
@@ -31,12 +33,25 @@ export class VehicleInfoUpdate implements OnInit {
   editedVehicle: any = {};
   vehicleList: any[] = [];
   selectedVehicle: any = null;
+  dealerDetailsList: any[] = [];
+  partyDetailsList: any[] = [];
+  filteredSoldChassis: { chassisNo: string }[] = [];
+  showSoldChassisDropdown = false;
+  soldChassisLoading = false;
+  soldChassisLoadFailed = false;
+  hasMoreSoldChassisMatches = false;
+  private soldChassisSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private soldChassisSearchRequestId = 0;
+  private soldChassisPageIndex = 0;
+  private soldChassisSearchTerm = '';
+  private vehicleSearchSubscription?: Subscription;
   insurance: any;
   filteredInsurance: any[];
   insuranceNotFound: boolean;
   showInsuranceDropdown: boolean;
   isSuperAdmin: boolean;
-  constructor(private vehicleInfoService: VehicleInfoService, private chassisService: ChassisSearchService,
+  constructor(private vehicleInfoService: VehicleInfoService, private repoBillingService: RepoBillingService,
+    private chassisService: ChassisSearchService,
     private ledgerService: LedgerMasterService, private storageService: StorageService,
     private loader: LoaderService, private toaster: ToastService,private menuAccess: MenuAccessService
   ) { 
@@ -67,86 +82,205 @@ export class VehicleInfoUpdate implements OnInit {
 
   ngOnInit(): void {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
-    this.getChassisList();
     this.getInsuranceCompanies();
   }
-  getChassisList() {
-    this.chassisService.getAllSoldChassis().subscribe(
-      (res) => {
 
-      }
+  get isSearchValid(): boolean {
+    const value = this.searchValue.trim();
+    return this.searchCriteria === 'chassis' ? value.length === 17 : value.length > 0;
+  }
+
+  ngOnDestroy(): void {
+    if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
+    if (this.vehicleSearchSubscription && !this.vehicleSearchSubscription.closed) {
+      this.vehicleSearchSubscription.unsubscribe();
+      this.loader.hide();
+    }
+  }
+
+  onSearchCriteriaChange(): void {
+    if (this.searchCriteria !== 'chassis') {
+      if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
+      this.soldChassisSearchRequestId++;
+      this.filteredSoldChassis = [];
+      this.showSoldChassisDropdown = false;
+      this.hasMoreSoldChassisMatches = false;
+      this.soldChassisLoading = false;
+    }
+  }
+
+  filterSoldChassis(): void {
+    const term = this.searchValue.trim();
+    if (this.searchCriteria !== 'chassis' || term.length < 2) {
+      if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
+      this.soldChassisSearchRequestId++;
+      this.filteredSoldChassis = [];
+      this.showSoldChassisDropdown = false;
+      this.hasMoreSoldChassisMatches = false;
+      this.soldChassisLoading = false;
+      return;
+    }
+
+    if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
+    this.soldChassisSearchRequestId++;
+    const requestId = this.soldChassisSearchRequestId;
+    this.soldChassisSearchTerm = term;
+    this.soldChassisPageIndex = 0;
+    this.filteredSoldChassis = [];
+    this.hasMoreSoldChassisMatches = false;
+    this.showSoldChassisDropdown = true;
+    this.soldChassisLoading = true;
+    this.soldChassisLoadFailed = false;
+    this.soldChassisSearchTimer = setTimeout(
+      () => this.loadSoldChassisPage(term, 0, requestId, false),
+      250
     );
   }
 
-  searchVehicle() {
-    this.loader.show();
-    const regNo = this.searchCriteria === 'regNo' ? this.searchValue : null;
-    const chassisNo = this.searchCriteria === 'chassis' ? this.searchValue : null;
-    if (!regNo && !chassisNo) {
-      this.toaster.show('Please enter a valid chassis or registration number', {
+  loadMoreSoldChassisMatches(): void {
+    if (!this.hasMoreSoldChassisMatches || this.soldChassisLoading) return;
+    this.soldChassisLoading = true;
+    this.loadSoldChassisPage(
+      this.soldChassisSearchTerm,
+      this.soldChassisPageIndex + 1,
+      this.soldChassisSearchRequestId,
+      true
+    );
+  }
+
+  private loadSoldChassisPage(term: string, pageIndex: number, requestId: number, append: boolean): void {
+    this.chassisService.searchVehicleSalesChassis(term, pageIndex).subscribe({
+      next: result => {
+        if (requestId !== this.soldChassisSearchRequestId || term !== this.soldChassisSearchTerm) return;
+        const page = (result?.chassisNo || []).map(chassisNo => ({ chassisNo }));
+        this.filteredSoldChassis = append ? [...this.filteredSoldChassis, ...page] : page;
+        this.soldChassisPageIndex = pageIndex;
+        this.hasMoreSoldChassisMatches = result?.hasMore ?? false;
+        this.soldChassisLoading = false;
+      },
+      error: error => {
+        if (requestId !== this.soldChassisSearchRequestId) return;
+        this.soldChassisLoading = false;
+        this.soldChassisLoadFailed = true;
+        console.error('Error searching historical vehicle-sale chassis', error);
+      }
+    });
+  }
+
+  selectSoldChassis(item: { chassisNo: string }): void {
+    this.soldChassisSearchRequestId++;
+    if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
+    this.searchValue = item.chassisNo;
+    this.filteredSoldChassis = [];
+    this.showSoldChassisDropdown = false;
+    this.hasMoreSoldChassisMatches = false;
+    this.soldChassisLoading = false;
+  }
+
+  hideSoldChassisDropdown(): void {
+    setTimeout(() => {
+      this.showSoldChassisDropdown = false;
+    }, 150);
+  }
+
+  searchVehicle(): void {
+    const searchValue = this.searchValue.trim();
+    const regNo = this.searchCriteria === 'regNo' ? searchValue : null;
+    const chassisNo = this.searchCriteria === 'chassis' ? searchValue : null;
+    if (!this.isSearchValid) {
+      this.toaster.show(this.searchCriteria === 'chassis'
+        ? 'Enter a 17-character chassis number or select one from the suggestions.'
+        : 'Please enter a valid registration number.', {
         classname: 'bg-danger text-white',
         delay: 5000
       });
-      this.loader.hide();
       return;
     }
-    let dealerCode = '';
-    if (!this.isSuperAdmin) {
-      dealerCode = this.storageService.getDealerCode();
-    }
 
-       this.vehicleInfoService
-      .getVehicleInfo(regNo ?? undefined, chassisNo ?? undefined, dealerCode ?? undefined)
-      .subscribe({
-        next: (response) => {
+    this.showResults = true;
+    this.showVehicleDetails = false;
+    this.dealerDetailsList = [];
+    this.partyDetailsList = [];
+    this.vehicleSearchSubscription?.unsubscribe();
+    this.loader.show();
 
-          const batteries = response.vehicleDetails.batteries || [];
-          const motors = response.vehicleDetails.motors || [];
-          const chargers = response.vehicleDetails.chargers || [];
-          const controllers = response.vehicleDetails.controllers || [];
-          const converters = response.vehicleDetails.converters || [];
+    const request$ = this.repoBillingService.getRepoBillingData(chassisNo, regNo);
 
-          this.vehicle = {
-            ...response.dealerDetails,
-            ...response.partyDetails,
-            ...response.vehicleDetails,
-
-            battery1: batteries.find((x: any) => x.serialNo === 1)?.batteryNo || '',
-            battery2: batteries.find((x: any) => x.serialNo === 2)?.batteryNo || '',
-            battery3: batteries.find((x: any) => x.serialNo === 3)?.batteryNo || '',
-            battery4: batteries.find((x: any) => x.serialNo === 4)?.batteryNo || '',
-
-            batteryCapacity: batteries.find((x: any) => x.serialNo === 1)?.capacity || '',
-            batteryChemical: batteries.find((x: any) => x.serialNo === 1)?.chemicalType || '',
-            batteryMake: batteries.find((x: any) => x.serialNo === 1)?.batteryMake || '',
-
-            motor1: motors.find((x: any) => x.serialNo === 1)?.componentNo || '',
-            motor2: motors.find((x: any) => x.serialNo === 2)?.componentNo || '',
-
-            charger1: chargers.find((x: any) => x.serialNo === 1)?.componentNo || '',
-            charger2: chargers.find((x: any) => x.serialNo === 2)?.componentNo || '',
-
-            controller1: controllers.find((x: any) => x.serialNo === 1)?.componentNo || '',
-            controller2: controllers.find((x: any) => x.serialNo === 2)?.componentNo || '',
-
-            converter1: converters.find((x: any) => x.serialNo === 1)?.componentNo || '',
-            converter2: converters.find((x: any) => x.serialNo === 2)?.componentNo || ''
-          };
-
-          this.editedVehicle = structuredClone(this.vehicle);
-
-          this.showVehicleDetails = true;
-          this.loader.hide();
-          
-
-        },
-        error: (error) => {
-          this.loader.hide();
-          console.error(error);
+    this.vehicleSearchSubscription = request$.subscribe({
+      next: response => {
+        this.loader.hide();
+        const details = response?.vehicleDetails;
+        if (!details) {
           this.vehicle = {};
-          this.showVehicleDetails = false;
+          this.editedVehicle = {};
+          this.toaster.show('No vehicle information was found for this chassis or registration number.', {
+            classname: 'bg-warning text-white',
+            delay: 5000
+          });
+          return;
         }
-      });
+
+        const dealers = Array.isArray(response.dealerDetails) ? response.dealerDetails : [];
+        const parties = Array.isArray(response.partyDetails) ? response.partyDetails : [];
+        const dealer = dealers.length ? dealers[dealers.length - 1] : response.dealerDetails || {};
+        const party = parties.length ? parties[parties.length - 1] : response.partyDetails || {};
+        this.dealerDetailsList = dealers;
+        this.partyDetailsList = parties;
+
+        const batteries = details.batteries || [];
+        const motors = details.motors || [];
+        const chargers = details.chargers || [];
+        const controllers = details.controllers || [];
+        const converters = details.converters || [];
+
+        this.vehicle = {
+          ...details,
+          ...dealer,
+          ...party,
+          insuranceName: details.insuranceCompany || '',
+
+          battery1: batteries.find((x: any) => x.serialNo === 1)?.batteryNo || '',
+          battery2: batteries.find((x: any) => x.serialNo === 2)?.batteryNo || '',
+          battery3: batteries.find((x: any) => x.serialNo === 3)?.batteryNo || '',
+          battery4: batteries.find((x: any) => x.serialNo === 4)?.batteryNo || '',
+
+          batteryCapacity: batteries.find((x: any) => x.serialNo === 1)?.capacity || '',
+          batteryChemical: batteries.find((x: any) => x.serialNo === 1)?.chemicalType || '',
+          batteryMake: batteries.find((x: any) => x.serialNo === 1)?.batteryMake || '',
+
+          motor1: motors.find((x: any) => x.serialNo === 1)?.componentNo || '',
+          motor2: motors.find((x: any) => x.serialNo === 2)?.componentNo || '',
+
+          charger1: chargers.find((x: any) => x.serialNo === 1)?.componentNo || '',
+          charger2: chargers.find((x: any) => x.serialNo === 2)?.componentNo || '',
+
+          controller1: controllers.find((x: any) => x.serialNo === 1)?.componentNo || '',
+          controller2: controllers.find((x: any) => x.serialNo === 2)?.componentNo || '',
+
+          converter1: converters.find((x: any) => x.serialNo === 1)?.componentNo || '',
+          converter2: converters.find((x: any) => x.serialNo === 2)?.componentNo || ''
+        };
+
+        this.editedVehicle = structuredClone(this.vehicle);
+        this.showVehicleDetails = true;
+      },
+      error: error => {
+        this.loader.hide();
+        console.error('Error fetching vehicle information', error);
+        this.vehicle = {};
+        this.editedVehicle = {};
+        this.showVehicleDetails = false;
+        const message = error?.status === 403
+          ? 'Your account is not authorized to view this vehicle.'
+          : error?.status === 404
+            ? 'No vehicle information was found for this chassis or registration number.'
+            : 'Unable to fetch vehicle information. Please try again.';
+        this.toaster.show(message, {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    });
   }
 
   loadVehicle(vehicle: any) {
@@ -241,16 +375,25 @@ export class VehicleInfoUpdate implements OnInit {
       ].filter(x => x.componentNo)
     };
 
+    this.loader.show();
     this.vehicleInfoService.updateVehicleInfo(payload).subscribe({
       next: () => {
         this.loader.hide();
-        this.showVehicleDetails = false;
         this.toaster.show('Succesfully updated Vehicle Information',
           {
             classname: 'bg-success text-white',
             delay: 5000
           }
         );
+        this.searchVehicle();
+      },
+      error: error => {
+        this.loader.hide();
+        console.error('Error updating vehicle information', error);
+        this.toaster.show('Unable to update Vehicle Information. Please try again.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
       }
     });
   }
