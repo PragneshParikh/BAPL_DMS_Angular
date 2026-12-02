@@ -5,7 +5,7 @@ import { LedgerMasterService } from '../../core/services/ledger-master';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
-import { tap } from 'rxjs';
+import { finalize } from 'rxjs';
 import { Gender, LedgerTypes } from '../../constant';
 import { CommonModule } from '@angular/common';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
@@ -306,20 +306,30 @@ export class CustomerLedger {
     this.formData.ledgerVisibility = (isSuperAdmin && !this.isExternalCall) ? 'All' : dealerCode;
     if (!form.valid) return;
     this.loader.show();
+    const { altMobileNumber, ...ledgerData } = this.formData;
+    const payload = {
+      ...ledgerData,
+      city: this.formData.city ? Number(this.formData.city) : null,
+      state: this.formData.state ? Number(this.formData.state) : null,
+      dateOfBirth: this.formData.dateOfBirth || null,
+      alternateMobileNo: altMobileNumber || null
+    };
     const request$ = this.isModify
-      ? this.ledgerService.update(this.formData)
-      : this.ledgerService.insert(this.formData);
+      ? this.ledgerService.update(payload)
+      : this.ledgerService.insert(payload);
 
     request$
       .pipe(
-        tap(() => this.loader.hide())
+        finalize(() => this.loader.hide())
       )
       .subscribe({
         next: (res) => {
+        if (!this.fromRepoBill) {
           this.toaster.show(
             `Ledger details ${this.isModify ? 'updated' : 'added'} successfully!`,
             { classname: 'bg-success text-white', delay: 5000 }
           );
+        }
           const newId = res || this.formData.id;
           if (this.activeModal) {
             this.activeModal.close(newId);

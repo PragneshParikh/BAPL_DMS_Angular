@@ -25,8 +25,11 @@ import { LoaderService } from '../../../core/services/loader';
 import { JobCardService } from '../../../core/services/job-card-service';
 import { LocationMasterService } from '../../../core/services/location-master-service';
 import { ChassisSearchService } from '../../../core/services/chassis-search-service';
+import { VehicleInfoService } from '../../../core/services/vehicle-info-service';
 import { JobcardPhotoService, PendingPhoto } from '../../../core/services/jobcard-photo.service';
 import { B2BJobcardService } from '../services/b2b-jobcard.service';
+import { Form22MasterService } from '../../../core/services/form22masterservice';
+import { ModewiseServiceScheduleService } from '../../../core/services/modewise-servicescheduleservice';
 import {
   B2BComplaint, B2BDealer, B2BHistoryRow, B2BJobCardCreateRequest, B2BJobCardDetail, B2BPhoto, B2BServiceMenuRow,
   B2BStaff, B2BVehicleCard, B2BVehicleSuggestion, B2BWorkshop
@@ -112,6 +115,19 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
   previousOdometer: number | null = null;
   openJobCardNumber = '';
   history: B2BHistoryRow[] = [];
+  serviceSchedules: {
+    srno: number;
+    serviceHead: string;
+    serviceType: string;
+    serviceSeq: number;
+    dueDate: Date | null;
+    graceDate: Date | null;
+    serviceStatus: 'Upcoming' | 'Availed' | 'Lapsed';
+    dealerName: string;
+    jobDate: string | null;
+  }[] = [];
+  serviceScheduleLoading = false;
+  private serviceScheduleRequestId = 0;
   private suggestTimer: any;
   private suggestSeq = 0;
   /** chassis the merged Service Card History belongs to (ignore late answers for an older chassis) */
@@ -164,10 +180,13 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     private jobCardService: JobCardService,
     private locationService: LocationMasterService,
     private chassisSearch: ChassisSearchService,
+    private vehicleInfoService: VehicleInfoService,
     private route: ActivatedRoute,
     private router: Router,
     private modalService: NgbModal,
-    private shLookup: JobcardServiceHistoryLookupService
+    private shLookup: JobcardServiceHistoryLookupService,
+    private form22MasterService: Form22MasterService,
+    private modelwiseServiceScheduleService: ModewiseServiceScheduleService
   ) {}
 
   ngOnInit(): void {
@@ -221,6 +240,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearTimeout(this.suggestTimer);
     clearTimeout(this.globalTimer);
+    this.serviceScheduleRequestId++;
     JobcardPhotoService.release(this.pendingPhotos);
   }
 
@@ -330,6 +350,11 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     const kms = Number(estimate.vehiclekms);
     if (Number.isFinite(kms) && kms > 0) this.f.odometerAtCheckIn = kms;
     this.applyEstimateJobType();
+    if (this.f.chassisNo) this.loadServiceSchedules(this.f.chassisNo);
+  }
+
+  refreshServiceSchedules(): void {
+    if (this.f.chassisNo) this.loadServiceSchedules(this.f.chassisNo);
   }
 
   private applyEstimateJobType(): void {
@@ -488,6 +513,9 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     };
     this.card = null;
     this.history = [];
+    this.serviceSchedules = [];
+    this.serviceScheduleLoading = false;
+    this.serviceScheduleRequestId++;
     this.historyRaw.clear();
     this.historyChassis = '';
     this.previousOdometer = null;
@@ -557,7 +585,8 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
         this.vehicleSource = 'JobCardScanner';
         this.vehicleMessage = own ? 'Vehicle found.' : `Vehicle of dealer ${veh.dealerCode || '-'} - added to this dealer on save.`;
         this.searchTerm = this.f.chassisNo;
-        this.loadSupplementalHistory(this.f.chassisNo);
+        await this.loadSupplementalHistory(this.f.chassisNo);
+        this.loadServiceSchedules(this.f.chassisNo);
         return;
       }
       const sale: any = await firstValueFrom(this.chassisSearch.getGlobalChassisDetails(v)).catch(() => null);
@@ -585,6 +614,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
       }
       this.searchTerm = this.f.chassisNo;
       await this.loadSupplementalHistory(this.f.chassisNo);
+      this.loadServiceSchedules(this.f.chassisNo);
       if (sale) {
         if (!this.f.customerName) this.f.customerName = sale.customerName || null;
         if (!this.f.customerMobile) this.f.customerMobile = sale.mobileNo || null;
@@ -614,7 +644,8 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     const imported$ = this.shLookup.vehicle(chassis, 'all').pipe(catchError(() => of(null)));
     // 27.11.2026 - the DMS sale bill is the source of truth for Sale Date
     const sale$ = this.chassisSearch.getGlobalChassisDetails(chassis).pipe(catchError(() => of(null)));
-    forkJoin([dms$, imported$, sale$]).subscribe({ next: ([dms, imported, sale]: [any, any, any]) => {
+    const currentVehicle$ = this.vehicleInfoService.getVehicleInfo(undefined, chassis).pipe(catchError(() => of(null)));
+    forkJoin([dms$, imported$, sale$, currentVehicle$]).subscribe({ next: ([dms, imported, sale, currentVehicle]: [any, any, any, any]) => {
       if (this.historyChassis !== chassis) { resolve(); return; }
       const extra: B2BHistoryRow[] = [];
       // 27.11.2026 - customer / vehicle details carried by each job, so the form can show the LATEST job card's details
@@ -663,6 +694,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
       const time = (r: B2BHistoryRow) => { const t = new Date(this.utc(r.createdAt) || 0).getTime(); return isNaN(t) ? 0 : t; };
       const scannerRows = this.history.filter(h => h.source === 'B2B (JobCardScanner)' || !h.source);
       this.history = [...scannerRows, ...extra].sort((a, b) => time(b) - time(a));
+      if (this.serviceSchedules.length) this.applyHistoryToServiceSchedules();
       if (this.history.length) this.isOpen['history'] = true;
       // 27.11.2026 - Previous Kms = odometer of the LATEST job (by job date), not the highest reading ever
       // (one wrong entry, e.g. 66677 instead of 6666, used to block every new job card)
@@ -671,6 +703,20 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
       // newest job card that carries a party name (a newest row without one, e.g. a PDI, is skipped)
       const newestWithParty = this.history.find(h => !!String(details.get(h.id)?.['customerName'] || '').trim());
       if (this.history[0] && details.has(this.history[0].id)) this.applyLatestJobDetails(details.get(newestWithParty?.id || this.history[0].id));
+      if (String(sale?.customerName || '').trim()) {
+        this.f.customerName = sale.customerName;
+        this.f.customerMobile = sale.mobileNo || this.f.customerMobile;
+        this.f.customerAddress = sale.address || this.f.customerAddress;
+      }
+      const currentParty = currentVehicle?.partyDetails;
+      if (String(currentParty?.partyName || '').trim()) {
+        this.f.customerName = currentParty.partyName;
+        this.f.customerMobile = currentParty.partyMobile || this.f.customerMobile;
+        this.f.customerEmail = currentParty.email || this.f.customerEmail;
+        this.f.customerAddress = [currentParty.address1, currentParty.address2].filter(Boolean).join(', ') || this.f.customerAddress;
+        this.f.customerCity = currentParty.city || this.f.customerCity;
+        this.f.customerState = currentParty.state || this.f.customerState;
+      }
       // Sale Date: DMS sale bill wins over every job card / vehicle record (they often hold the PDI or job date)
       const dmsVeh = (imported?.vehicles || []).find((x: any) => String(x?.chassisNo || '').trim().toUpperCase() === chassis && x.saleSource === 'DMS');
       const saleDate = String(sale?.saleDate || dmsVeh?.saleDate || '').split('T')[0];
@@ -678,6 +724,138 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
       resolve();
     }, error: () => resolve() });
     });
+  }
+
+  private loadServiceSchedules(chassisNo: string): void {
+    const requestId = ++this.serviceScheduleRequestId;
+    const saleDate = this.f.purchaseDate;
+    const modelName = this.f.model || '';
+    this.serviceSchedules = [];
+
+    if (!chassisNo || !saleDate || !modelName) {
+      this.serviceScheduleLoading = false;
+      return;
+    }
+
+    this.serviceScheduleLoading = true;
+    this.form22MasterService.getOemModelList().subscribe({
+      next: (models: any[]) => {
+        if (requestId !== this.serviceScheduleRequestId || chassisNo !== this.f.chassisNo) return;
+        const vehicleModel = this.normalizeScheduleModel(modelName);
+        const match = (Array.isArray(models) ? models : [])
+          .map(model => ({
+            id: Number(model.oemmodelId ?? model.oemModelId ?? model.id),
+            name: this.normalizeScheduleModel(model.oemModelName ?? model.modelName)
+          }))
+          .filter(model => model.id > 0 && model.name && vehicleModel.startsWith(model.name))
+          .sort((a, b) => b.name.length - a.name.length)[0];
+
+        if (!match) {
+          this.serviceScheduleLoading = false;
+          console.warn('Could not resolve OEM model for B2B service schedule', { modelName, chassisNo });
+          return;
+        }
+
+        this.modelwiseServiceScheduleService.getModelwiseservicescheduleList(match.id).subscribe({
+          next: (result: any[]) => {
+            if (requestId !== this.serviceScheduleRequestId || chassisNo !== this.f.chassisNo) return;
+            const schedules = Array.isArray(result) ? result : [];
+            const effectiveDates = schedules
+              .map(item => this.scheduleDateKey(item.effectiveDate))
+              .filter((date): date is string => !!date)
+              .sort();
+            const latestEffectiveDate = effectiveDates[effectiveDates.length - 1] ?? null;
+            const activeSchedules = schedules
+              .filter(item => !latestEffectiveDate || this.scheduleDateKey(item.effectiveDate) === latestEffectiveDate)
+              .sort((a, b) => Number(a.seqno ?? 0) - Number(b.seqno ?? 0));
+
+            let previousGraceDate: Date | null = null;
+            this.serviceSchedules = activeSchedules.map((item, index) => {
+              const configuredDate = this.addScheduleDays(saleDate, Number(item.daysFrom) || 0);
+              const nextAllowedDate = previousGraceDate ? this.addScheduleDays(previousGraceDate, 1) : null;
+              const dueDate = configuredDate && nextAllowedDate && configuredDate < nextAllowedDate
+                ? nextAllowedDate
+                : configuredDate;
+              const graceDate = dueDate ? this.addScheduleDays(dueDate, 15) : null;
+              previousGraceDate = graceDate;
+              return {
+                srno: Number(item.id) || index + 1,
+                serviceHead: item.serviceHead || item.serviceHeadName || '',
+                serviceType: item.serviceType || item.serviceTypeName || '',
+                serviceSeq: Number(item.seqno) || index + 1,
+                dueDate,
+                graceDate,
+                serviceStatus: graceDate && this.scheduleDay(graceDate).getTime() < this.scheduleDay(new Date()).getTime()
+                  ? 'Lapsed' as const
+                  : 'Upcoming' as const,
+                dealerName: '',
+                jobDate: null
+              };
+            });
+            this.applyHistoryToServiceSchedules();
+            this.serviceScheduleLoading = false;
+          },
+          error: error => {
+            if (requestId !== this.serviceScheduleRequestId) return;
+            this.serviceScheduleLoading = false;
+            console.error('Could not load B2B model service schedules', error);
+            this.toaster.show('Could not load service schedules for this model.', { classname: 'bg-danger text-white', delay: 5000 });
+          }
+        });
+      },
+      error: error => {
+        if (requestId !== this.serviceScheduleRequestId) return;
+        this.serviceScheduleLoading = false;
+        console.error('Could not resolve OEM model for B2B service schedules', error);
+        this.toaster.show('Could not identify the OEM model for this service schedule.', { classname: 'bg-danger text-white', delay: 5000 });
+      }
+    });
+  }
+
+  private applyHistoryToServiceSchedules(): void {
+    if (!this.serviceSchedules.length) return;
+    const knownDealer = this.history.find(row => (row.dealerName || row.dealerCode || '').trim());
+    this.serviceSchedules = this.serviceSchedules.map(schedule => {
+      const serviceType = this.normalizeScheduleModel(schedule.serviceType);
+      const completed = serviceType
+        ? this.history.find(row => {
+          const jobType = this.normalizeScheduleModel(row.jobType);
+          const serviceHead = this.normalizeScheduleModel(row.serviceHead);
+          return jobType === serviceType || serviceHead.includes(serviceType);
+        })
+        : undefined;
+      return {
+        ...schedule,
+        dealerName: completed?.dealerName || completed?.dealerCode || knownDealer?.dealerName || knownDealer?.dealerCode || '',
+        ...(completed ? { serviceStatus: 'Availed' as const, jobDate: completed.createdAt || null } : {})
+      };
+    });
+  }
+
+  private normalizeScheduleModel(value: unknown): string {
+    return String(value ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  private scheduleDateKey(value: unknown): string | null {
+    if (!value) return null;
+    const datePart = String(value).match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+    if (datePart) return datePart;
+    const date = new Date(String(value));
+    if (Number.isNaN(date.getTime())) return null;
+    return this.ymd(date);
+  }
+
+  private addScheduleDays(value: string | Date, days: number): Date | null {
+    const dateKey = typeof value === 'string' ? value.split('T')[0] : this.scheduleDateKey(value);
+    if (!dateKey) return null;
+    const date = new Date(`${dateKey}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return null;
+    date.setDate(date.getDate() + days);
+    return date;
+  }
+
+  private scheduleDay(value: Date): Date {
+    return new Date(value.getFullYear(), value.getMonth(), value.getDate());
   }
 
   /**
@@ -1053,7 +1231,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
           this.api.getVehicle(v.chassisNo, this.isAdmin ? this.dealerCode : null).subscribe({
             next: (card) => {
               this.history = (card?.history || []).filter(h => h.id !== d.id).map(h => ({ ...h, source: 'B2B (JobCardScanner)' }));
-              this.loadSupplementalHistory(v.chassisNo!);
+              void this.loadSupplementalHistory(v.chassisNo!).then(() => this.loadServiceSchedules(v.chassisNo!));
             },
             error: () => (this.history = [])
           });
