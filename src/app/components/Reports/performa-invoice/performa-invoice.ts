@@ -98,6 +98,14 @@ export class PerformaInvoice implements OnInit {
     return this.financiers.find(x => x.id === id)?.ledgerName || '-';
   }
 
+  get dealerAddress(): string {
+    return [this.dealer?.adress1, this.dealer?.adress2]
+      .map(address => String(address || '').trim().replace(/^,+|,+$/g, ''))
+      .filter(Boolean)
+      .join(', ')
+      .replace(/,\s*,+/g, ', ');
+  }
+
   calculateAmounts() {
     const details = this.saleBill?.details || [];
 

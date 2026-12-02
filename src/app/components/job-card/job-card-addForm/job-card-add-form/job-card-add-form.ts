@@ -630,10 +630,15 @@ async searchGlobalChassis() {
     );
 
     try {
-      const [res, hv] = await Promise.all([
+      const [res, hv, currentVehicle] = await Promise.all([
         firstValueFrom(this.chassisSearchService.getGlobalChassisDetails(term)).catch(() => null),
         cleanKey ? this.exactHistory(cleanKey, 'all').catch(() => null) : Promise.resolve(null),
+        firstValueFrom(this.http.get<any>(`${environment.apiUrl}/VehicleInfo`, {
+          params: { chassisNo: term, regNo: term }
+        })).catch(() => null),
       ]);
+      const currentParty = currentVehicle?.partyDetails;
+      const currentVehicleDetails = currentVehicle?.vehicleDetails;
 
       const finalKey = (res?.chassisNo || localMatch?.chassisNumber || cleanKey)
         .toUpperCase()
@@ -644,17 +649,18 @@ async searchGlobalChassis() {
 
       const custJob = historyData ? this.latestCustomerJob(historyData) : null;
 
-      if (!res && !localMatch && !historyData) {
+      if (!res && !localMatch && !historyData && !currentVehicle) {
         this.globalSearchNotFound = true;
         return;
       }
 
       const resolvedPartyName =
-        custJob?.['PartyName'] ||
+        currentParty?.partyName ||
         res?.partyName ||
         res?.customerName ||
         localMatch?.partyName ||
         localMatch?.customerName ||
+        custJob?.['PartyName'] ||
         '';
 
       this.globalSaleData = {
@@ -693,13 +699,22 @@ async searchGlobalChassis() {
         } : {}),
         ...(res || {}),
         chassisNo: res?.chassisNo || localMatch?.chassisNumber || historyData?.chassisNo || term,
-        registerNo: res?.registerNo || localMatch?.registerNo || historyData?.regNo || '',
+        registerNo: res?.registerNo || localMatch?.registerNo || currentVehicleDetails?.regNo || historyData?.regNo || '',
+        customerLedgerId: currentParty?.ledgerId || res?.customerLedgerId || localMatch?.customerLedgerId || 0,
         partyName: resolvedPartyName,
         customerName: resolvedPartyName,
-        mobileNo: res?.mobileNo || localMatch?.customerMobile || custJob?.['MobileNumber'] || '',
-        modelName: res?.modelName || localMatch?.modelName || historyData?.model || '',
+        mobileNo: currentParty?.partyMobile || res?.mobileNo || localMatch?.customerMobile || custJob?.['MobileNumber'] || '',
+        customerAltMobile: currentParty?.partyAltMobile || res?.customerAltMobile || '',
+        customerEmail: currentParty?.email || res?.customerEmail || res?.email || localMatch?.customerEmail || '',
+        address1: currentParty?.address1 || res?.address1 || res?.address || localMatch?.address1 || '',
+        address2: currentParty?.address2 || res?.address2 || localMatch?.address2 || '',
+        city: currentParty?.city || res?.city || localMatch?.city || '',
+        state: currentParty?.state || res?.state || localMatch?.state || '',
+        pin: currentParty?.pin || res?.pin || res?.pincode || localMatch?.pin || '',
+        modelName: res?.modelName || localMatch?.modelName || currentVehicleDetails?.modelName || historyData?.model || '',
+        colourName: res?.colourName || localMatch?.colourName || currentVehicleDetails?.colorName || '',
         saleDate: res?.saleDate || localMatch?.saleDate || historyData?.saleDate || null,
-        dealerCode: res?.dealerCode || localMatch?.dealerCode || this.dealerCode || this.storageService.getDealerCode() || '-'
+        dealerCode: res?.dealerCode || localMatch?.dealerCode || currentVehicle?.dealerDetails?.dealerCode || this.dealerCode || this.storageService.getDealerCode() || '-'
       };
     } catch (err) {
       console.error(err);
@@ -819,14 +834,15 @@ async searchGlobalChassis() {
         // best-effort only — don't block job card creation if this lookup fails
       }
     });
-        // Customer: latest real customer from service history; if there is no history, fall back to the DMS sale bill.
+        // The current DMS chassis ledger takes precedence over older service-history owners.
     const histKey = (this.selectedChassis || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     const useSaleCustomer = () => {
-      if (!this.customerObj.customerName) this.customerObj.customerName = saleCustomerName;
-      if (!this.customerObj.customerMobile) this.customerObj.customerMobile = saleCustomerMobile;
+      if (saleCustomerName) this.customerObj.customerName = saleCustomerName;
+      if (saleCustomerMobile) this.customerObj.customerMobile = saleCustomerMobile;
       if (this.customerObj.saleDate) {
         this.customerObj.saleDate = this.toDisplayDateDDMMYYYY(this.customerObj.saleDate);
       }
+      this.loadCurrentChassisParty(this.selectedChassis, this.activeChassisToken);
     };
     this.exactHistory(histKey, 'all')
       .then(hv => { if (hv) this.fillFromServiceHistory(hv); useSaleCustomer(); })
@@ -1112,9 +1128,24 @@ async searchGlobalChassis() {
   }
 
   private addDaysToDate(value: string | Date, days: number): Date | null {
-    const dateKey = typeof value === 'string' ? value.split('T')[0] : this.toDateKey(value);
-    if (!dateKey) return null;
-    const date = new Date(`${dateKey}T00:00:00`);
+    let date: Date;
+    if (value instanceof Date) {
+      date = new Date(value.getFullYear(), value.getMonth(), value.getDate());
+    } else {
+      const dateValue = String(value ?? '').trim().split('T')[0];
+      const ymd = dateValue.match(/^(\d{4})[-/](\d{2})[-/](\d{2})$/);
+      const dmy = dateValue.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+      if (ymd) {
+        date = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+      } else if (dmy) {
+        date = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      } else {
+        const parsed = new Date(dateValue);
+        if (Number.isNaN(parsed.getTime())) return null;
+        date = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+      }
+    }
+
     if (Number.isNaN(date.getTime())) return null;
     date.setDate(date.getDate() + days);
     return date;
@@ -1665,8 +1696,36 @@ onChassisChange() {
   if (!this.customerObj.customerName) {
     void this.applyPartyNameFromHistory(this.selectedChassis, false, token);
   }
+  this.loadCurrentChassisParty(this.selectedChassis, token);
 }
 
+private loadCurrentChassisParty(chassisNo: string, token: number): void {
+  if (!chassisNo) return;
+
+  this.http.get<any>(`${environment.apiUrl}/VehicleInfo`, {
+    params: { chassisNo }
+  }).subscribe({
+    next: (res) => {
+      if (token !== this.activeChassisToken) return;
+      const party = res?.partyDetails;
+      if (!String(party?.partyName || '').trim()) return;
+
+      this.customerObj.customerLedgerId = party.ledgerId ?? this.customerObj.customerLedgerId;
+      this.customerObj.customerName = party.partyName;
+      this.customerObj.customerMobile = party.partyMobile || this.customerObj.customerMobile;
+      this.customerObj.customerAltMobile = party.partyAltMobile || this.customerObj.customerAltMobile;
+      this.customerObj.customerEmail = party.email || this.customerObj.customerEmail;
+      this.customerObj.address1 = party.address1 || this.customerObj.address1;
+      this.customerObj.address2 = party.address2 || this.customerObj.address2;
+      this.customerObj.city = party.city || this.customerObj.city;
+      this.customerObj.state = party.state || this.customerObj.state;
+      this.customerObj.pin = party.pin || this.customerObj.pin;
+    },
+    error: (err) => {
+      console.error('Could not resolve the current chassis customer from VehicleInfo.', err);
+    }
+  });
+}
 
   private async applyPartyNameFromHistory(
     chassisNo: string,
@@ -1695,7 +1754,7 @@ onChassisChange() {
         latestWithParty?.['PartyName'] ?? hv?.['PartyName'] ?? hv?.['CustomerName'] ?? ''
       ).trim();
 
-      if (dbPartyName) {
+      if (dbPartyName && !String(this.customerObj.customerName || '').trim()) {
         this.customerObj.customerLedgerId = 0;
         this.customerObj.customerName = dbPartyName;
 

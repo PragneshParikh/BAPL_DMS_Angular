@@ -15,7 +15,7 @@
                         <div class="col-md-2">
                             <label class="form-label mb-0 small">Search Criteria</label>
                             <select class="form-select form-select-sm" [(ngModel)]="formData.searchCriteria"
-                                name="searchCriteria" #searchCriteria="ngModel" required>
+                                name="searchCriteria" #searchCriteria="ngModel" (change)="filterSoldChassis()" required>
                                 <!-- <option value="">-- Select --</option> -->
                                 <option value="chassis">Chassis No</option>
                                 <option value="regNo">Reg No</option>
@@ -27,13 +27,38 @@
                             }
                         </div>
 
-                        <div class="col-md-3" *ngIf="formData.searchCriteria === 'chassis'">
+                        <div class="col-md-3 position-relative" *ngIf="formData.searchCriteria === 'chassis'">
                             <label class="form-label mb-0 small"> Chassis Number </label>
                             <input type="text" class="form-control form-control-sm" name="chassisNumber"
                                 #chassisNumber="ngModel" maxlength="17" minlength="17"
-                                [(ngModel)]="formData.chassisNumber" style="text-transform: uppercase;" required>
+                                [(ngModel)]="formData.chassisNumber" (input)="filterSoldChassis()"
+                                (focus)="filterSoldChassis()" (blur)="hideSoldChassisDropdown()"
+                                style="text-transform: uppercase;" autocomplete="off" required>
 
-                            @if (chassisNumber.invalid && chassisNumber.touched )
+                            <div class="dropdown-menu show w-100 repo-chassis-dropdown"
+                                *ngIf="showSoldChassisDropdown">
+                                <div class="dropdown-item text-muted" *ngIf="soldChassisLoading">
+                                    Loading sold chassis...
+                                </div>
+                                <div class="dropdown-item text-danger" *ngIf="soldChassisLoadFailed">
+                                    Sold chassis list could not be loaded.
+                                </div>
+                                <button type="button" class="dropdown-item" *ngFor="let item of filteredSoldChassis"
+                                    (mousedown)="selectSoldChassis(item)">
+                                    <span class="d-block">{{ item.chassisNo }}</span>
+                                </button>
+                                <div class="dropdown-item text-muted"
+                                    *ngIf="!soldChassisLoading && !soldChassisLoadFailed && filteredSoldChassis.length === 0">
+                                    No sold chassis match this search.
+                                </div>
+                                <button type="button" class="dropdown-item text-primary"
+                                    *ngIf="hasMoreSoldChassisMatches && !soldChassisLoading"
+                                    (mousedown)="$event.preventDefault(); loadMoreSoldChassisMatches()">
+                                    Load more chassis
+                                </button>
+                            </div>
+
+                            @if (chassisNumber.errors?.['required'] && chassisNumber.touched )
                             {
                             <small class="text-danger">
                                 Chassis Number is required.
