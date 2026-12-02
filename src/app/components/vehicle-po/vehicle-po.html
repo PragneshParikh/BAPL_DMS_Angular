@@ -264,8 +264,8 @@
                         Save
                     </button>
                     <button class="btn btn-sm btn-primary" (click)="onSubmitToERP()" *ngIf="canEdit"
-                        [disabled]="isSubmitted || !PODetails?.id || PODetails.id <= 0">
-                        Submit To ERP
+                        [disabled]="isSubmitted || submittingErp || !PODetails?.id || PODetails.id <= 0">
+                        {{ submittingErp ? 'Submitting…' : 'Submit To ERP' }}
                     </button>
                     <button class="btn btn-sm btn-danger" (click)="redirectToCreatePOList()">Cancel
                     </button>

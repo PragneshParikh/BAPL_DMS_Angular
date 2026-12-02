@@ -398,3 +398,32 @@ $head: #747CA0;
   .db-kpi-value, .db-card-head .card-title { color: #ced4da; }
   .db-kpi-go { border-top-color: #32383e; }
 }
+
+/* 02.12.2026 - Current / Historical switch in chart card headers, growth badge, dealer bar */
+.db-head-tools { display: flex; align-items: center; gap: .6rem; flex-shrink: 0; }
+.db-src { width: auto; min-width: 150px; height: 30px; padding-top: .2rem; padding-bottom: .2rem; font-size: .78rem; border-radius: 4px; }
+.db-growth {
+  display: inline-flex; align-items: center; gap: .15rem; margin-left: .4rem; padding: .1rem .45rem;
+  border-radius: 999px; font-size: .72rem; font-weight: 600;
+  &.up { background: rgba(10, 179, 156, .12); color: #0ab39c; }
+  &.down { background: rgba(240, 101, 72, .12); color: #f06548; }
+  i { color: inherit !important; font-size: .8rem !important; }
+}
+.db-bar-col { width: 22%; min-width: 90px; }
+.db-bar { height: 6px; border-radius: 3px; background: #eef2f7; overflow: hidden;
+  span { display: block; height: 100%; border-radius: 3px; background: #405189; } }
+@media (max-width: 575.98px) {
+  .db-card-head { flex-wrap: wrap; gap: .5rem; }
+  .db-src { min-width: 0; }
+}
+
+/* 02.12.2026 KPI 1: Historical | Current side by side */
+.db-kpi-split { display: flex; gap: 1rem; margin-bottom: .15rem;
+  > div { display: flex; flex-direction: column; min-width: 0; }
+  > div + div { padding-left: 1rem; border-left: 1px solid #e9ebec; }
+  small { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #878a99; }
+  .db-kpi-value { font-size: clamp(1.1rem, 11cqi, 1.5rem); line-height: 1.2; }
+}
+/* keep the source dropdown on the same line as the title in the narrow cards */
+.db-card-head .card-title { white-space: nowrap; }
+.db-src { min-width: 125px; }

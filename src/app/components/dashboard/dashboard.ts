@@ -1,99 +1,112 @@
 // src\app\components\dashboard\dashboard.ts
 // Landing page after login (route '').
-// Every figure comes from existing Report APIs - nothing is hard-coded.
+// Every figure comes from Report / Dashboard APIs - nothing is hard-coded.
 // Dealer users automatically see only their own data (enforced server-side).
-// Every KPI card, chart and chart bar is clickable and opens the source report.
+// 02.12.2026:
+//  * default period = this month (1st - today); Financial Year starts on "Select"
+//  * KPI cards open their report with the dashboard's dates; the two sales cards ask: Historical or Current sale
+//  * Vehicle Sales (Jan-Dec, this year vs last year), Sale by Model, Top Dealers Selling, Vehicle Type (B2B / B2C)
+//    - each with a Current / Historical switch; Job Card Status removed
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import ApexCharts from 'apexcharts';
+import Swal from 'sweetalert2';
 import { ReportService } from '../../core/services/report.service';
-import { StorageService } from '../../core/services/storage';
-import { TotalSaleReportDealerWiseResponse, TotalSaleReportDealerWiseRow } from '../../ViewModels/models/total-sale-reportModel';
-import { ModelWiseSalePivotResponse } from '../../ViewModels/models/model-wise-sale-countModel';
+import { TotalSaleReportDealerWiseResponse } from '../../ViewModels/models/total-sale-reportModel';
 import { ModelWiseStockPivotResponse } from '../../ViewModels/models/Model wise stock count.model';
-import { JobReportSummaryStats } from '../../ViewModels/models/job-report.model';
 import { ComparisonReportPagedResponse } from '../../ViewModels/models/Comaprision-reportModel';
-import { DashboardFilter } from './dashboard-filter';
-import { DateRange, defaultRange, fmtRange } from './dashboard-kit';
+import {
+  DashboardSalesService, DealerSales, ModelSales, MonthlySales, SaleSource, VehicleTypeSales
+} from '../../core/services/dashboard-sales.service';
+import { DashboardFilter, monthStart } from './dashboard-filter';
+import { DateRange, fmtRange, isoDate } from './dashboard-kit';
 
 /** Report pages each dashboard element drills into (existing routes). */
 export const DASHBOARD_LINKS = {
   totalSale: '/total-sale-dealer-wise',
-  modelSale: '/model-wise-sale-report',
+  vehicleSale: '/vehicle-sale-report',
+  historicalSale: '/Historical_Vehicle_Sale_Report',
   modelStock: '/model-wise-current-stock',
-  jobCards: '/job-card-report',
   proforma: '/comparison-report'
 } as const;
 
 const C = {
-  // 26.11.2026 - DMS theme colours
   blue: '#405189', green: '#0ab39c', amber: '#f7b84b', purple: '#6559cc',
-  pink: '#f672a7', teal: '#299cdb', orange: '#f1963b', sky: '#3577f1',
+  pink: '#f672a7', teal: '#299cdb', orange: '#f1963b', sky: '#3577f1', grey: '#a5b4cb',
   axis: '#64748b', grid: '#eef2f7', font: 'Inter, sans-serif'
 };
 const PALETTE = [C.blue, C.green, C.amber, C.purple, C.pink, C.teal, C.orange, C.sky];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule, DashboardFilter],
+  imports: [CommonModule, FormsModule, RouterModule, DashboardFilter],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss'
 })
 export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
-  @ViewChild('salesChart') salesChartEl?: ElementRef<HTMLDivElement>;
-  @ViewChild('stockChart') stockChartEl?: ElementRef<HTMLDivElement>;
-  @ViewChild('paymentChart') paymentChartEl?: ElementRef<HTMLDivElement>;
-  @ViewChild('jobChart') jobChartEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('trendChart') trendChartEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('modelChart') modelChartEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('typeChart') typeChartEl?: ElementRef<HTMLDivElement>;
 
   readonly links = DASHBOARD_LINKS;
-  /** Selected range (yyyy-MM-dd) - default 01.01.2020 - today. */
-  from = defaultRange().from;
-  to = defaultRange().to;
+  /** Selected range (yyyy-MM-dd) - default this month (1st - today). */
+  from = monthStart();
+  to = isoDate(new Date());
 
   loading = false;
   lastUpdated: Date | null = null;
 
+  // ---- KPI data
   sale: TotalSaleReportDealerWiseResponse | null = null;
-  modelSale: ModelWiseSalePivotResponse | null = null;
-  modelStock: ModelWiseStockPivotResponse | null = null;
-  jobs: JobReportSummaryStats | null = null;
-  /** 26.11.2026 current month (1st - today) sale, independent of the selected range */
   monthSale: TotalSaleReportDealerWiseResponse | null = null;
-  /** 26.11.2026 Performa vs Sale Bill comparison (selected range) */
   proforma: ComparisonReportPagedResponse | null = null;
-  failed = { sale: false, modelSale: false, stock: false, jobs: false, monthSale: false, proforma: false };
+  modelStock: ModelWiseStockPivotResponse | null = null;
+  historicalUnits: number | null = null;
+  failed = { sale: false, monthSale: false, proforma: false, stock: false };
 
-  topDealers: TotalSaleReportDealerWiseRow[] = [];
-  hasSalesChart = false;
-  hasStockChart = false;
-  private salesModels: { m: string; s: number; k: number }[] = [];
-  private stockRows: { m: string; v: number }[] = [];
+  // ---- charts: each with its own Current / Historical switch
+  trendSource: SaleSource = 'current';
+  modelSource: SaleSource = 'current';
+  dealerSource: SaleSource = 'current';
+  typeSource: SaleSource = 'current';
+  readonly sourceOptions: { value: SaleSource; label: string }[] = [
+    { value: 'current', label: 'Current Vehicle Sale' },
+    { value: 'historical', label: 'Historical Vehicle Sale' }
+  ];
 
-  private charts: ApexCharts[] = [];
+  monthly: MonthlySales | null = null;
+  models: ModelSales[] = [];
+  dealers: DealerSales[] = [];
+  vtype: VehicleTypeSales | null = null;
+  chartLoading = { trend: false, model: false, dealer: false, type: false };
+  chartFailed = { trend: false, model: false, dealer: false, type: false };
+
+  private charts: Record<string, ApexCharts | undefined> = {};
   private viewReady = false;
 
   constructor(
     private report: ReportService,
-    private storage: StorageService,
+    private sales: DashboardSalesService,
     private router: Router,
     private zone: NgZone
-  ) {}
+  ) { }
 
-  ngOnInit(): void {
-    this.load();
-  }
+  ngOnInit(): void { this.load(); }
 
   ngAfterViewInit(): void {
     this.viewReady = true;
-    this.renderCharts();
+    this.renderAll();
   }
 
   ngOnDestroy(): void {
-    this.destroyCharts();
+    Object.values(this.charts).forEach(c => c?.destroy());
+    this.charts = {};
   }
 
   // ---------------------------------------------------------------- period
@@ -104,243 +117,233 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get periodLabel(): string { return fmtRange(this.from, this.to); }
+  get rangeParams(): Record<string, string> { return { fromDate: this.from, toDate: this.to }; }
+  /** the trend compares the year of the "To" date with the year before */
+  get trendYear(): number { return Number(this.to.slice(0, 4)) || new Date().getFullYear(); }
 
   // ---------------------------------------------------------------- data
   load(): void {
     this.loading = true;
-    this.failed = { sale: false, modelSale: false, stock: false, jobs: false, monthSale: false, proforma: false };
-    const range = { fromDate: this.from, toDate: this.to };
-    const dealerCode = this.storage.getDealerCode() || '';
+    this.failed = { sale: false, monthSale: false, proforma: false, stock: false };
+    this.sale = this.monthSale = this.proforma = null;
+    this.modelStock = null;
+    this.historicalUnits = null;
     const month = this.monthRange;
+    let pending = 4;
+    const done = () => { if (--pending === 0) { this.loading = false; this.lastUpdated = new Date(); } };
 
-    // 26.11.2026 - the two new KPI cards load on their own, so a slow call never holds back the charts
-    this.monthSale = null;
-    this.proforma = null;
+    this.report.getTotalSaleReportDealerWise({ fromDate: this.from, toDate: this.to })
+      .pipe(catchError(() => { this.failed.sale = true; return of(null); }))
+      .subscribe(r => { this.sale = r; done(); });
     this.report.getTotalSaleReportDealerWise({ fromDate: month.from, toDate: month.to })
       .pipe(catchError(() => { this.failed.monthSale = true; return of(null); }))
-      .subscribe(r => this.monthSale = r);
-    // only the totals are needed - one row keeps it light
+      .subscribe(r => { this.monthSale = r; done(); });
     this.report.getComparisonReport({ fromDate: this.from, toDate: this.to, pageIndex: 1, pageSize: 1 })
       .pipe(catchError(() => { this.failed.proforma = true; return of(null); }))
-      .subscribe(r => this.proforma = r);
+      .subscribe(r => { this.proforma = r; done(); });
+    // 02.12.2026 stock count follows the dashboard dates (vehicles inwarded in the range and not yet invoiced)
+    this.report.getModelWiseStockCountReport({ fromDate: this.from, toDate: this.to })
+      .pipe(catchError(() => { this.failed.stock = true; return of(null); }))
+      .subscribe(r => { this.modelStock = r; done(); });
+    this.sales.historicalCount(this.from, this.to).pipe(catchError(() => of(null)))
+      .subscribe(r => this.historicalUnits = r ? r.units : null);
 
-    forkJoin({
-      sale: this.report.getTotalSaleReportDealerWise(range)
-        .pipe(catchError(() => { this.failed.sale = true; return of(null); })),
-      modelSale: this.report.getModelWiseSaleCountReport(range)
-        .pipe(catchError(() => { this.failed.modelSale = true; return of(null); })),
-      modelStock: this.report.getModelWiseStockCountReport({})          // current stock
-        .pipe(catchError(() => { this.failed.stock = true; return of(null); })),
-      jobs: this.report.getJobReportSummaryStats(dealerCode, new Date(this.from), new Date(this.to + 'T23:59:59'))
-        .pipe(catchError(() => { this.failed.jobs = true; return of(null); }))
-    }).subscribe(res => {
-      this.sale = res.sale;
-      this.modelSale = res.modelSale;
-      this.modelStock = res.modelStock;
-      this.jobs = res.jobs;
-      this.topDealers = [...(this.sale?.rows ?? [])]
-        .sort((a, b) => (b.totalUnitsSold ?? 0) - (a.totalUnitsSold ?? 0))
-        .slice(0, 8);
-      this.buildChartData();
-      this.loading = false;
-      this.lastUpdated = new Date();
-      // wait one tick so @if blocks render their chart containers
-      setTimeout(() => this.renderCharts());
-    });
+    this.loadTrend();
+    this.loadModels();
+    this.loadDealers();
+    this.loadType();
   }
 
-  /** Runs inside Angular's zone so the empty-state flags update the view. */
-  private buildChartData(): void {
-    const sold = this.modelSale?.columnTotals ?? {};
-    const stock = this.modelStock?.columnTotals ?? {};
-    this.salesModels = Array.from(new Set([...Object.keys(sold), ...Object.keys(stock)]))
-      .map(m => ({ m, s: Number(sold[m]) || 0, k: Number(stock[m]) || 0 }))
-      .filter(x => x.s + x.k > 0)
-      .sort((a, b) => b.s - a.s || b.k - a.k)
-      .slice(0, 10);
-    this.stockRows = Object.entries(stock)
-      .map(([m, v]) => ({ m, v: Number(v) || 0 }))
-      .filter(x => x.v > 0)
-      .sort((a, b) => b.v - a.v)
-      .slice(0, 6);
-    this.hasSalesChart = this.salesModels.length > 0;
-    this.hasStockChart = this.stockRows.length > 0;
+  loadTrend(): void {
+    this.chartLoading.trend = true; this.chartFailed.trend = false;
+    this.sales.monthly(this.trendSource, this.trendYear)
+      .pipe(catchError(() => { this.chartFailed.trend = true; return of(null); }))
+      .subscribe(r => { this.monthly = r; this.chartLoading.trend = false; this.later(() => this.renderTrend()); });
   }
+
+  loadModels(): void {
+    this.chartLoading.model = true; this.chartFailed.model = false;
+    this.sales.byModel(this.modelSource, this.from, this.to, 8)
+      .pipe(catchError(() => { this.chartFailed.model = true; return of([] as ModelSales[]); }))
+      .subscribe(r => { this.models = r || []; this.chartLoading.model = false; this.later(() => this.renderModels()); });
+  }
+
+  loadDealers(): void {
+    this.chartLoading.dealer = true; this.chartFailed.dealer = false;
+    this.sales.topDealers(this.dealerSource, this.from, this.to, 8)
+      .pipe(catchError(() => { this.chartFailed.dealer = true; return of([] as DealerSales[]); }))
+      .subscribe(r => { this.dealers = r || []; this.chartLoading.dealer = false; });
+  }
+
+  loadType(): void {
+    this.chartLoading.type = true; this.chartFailed.type = false;
+    this.sales.vehicleType(this.typeSource, this.from, this.to)
+      .pipe(catchError(() => { this.chartFailed.type = true; return of(null); }))
+      .subscribe(r => { this.vtype = r; this.chartLoading.type = false; this.later(() => this.renderType()); });
+  }
+
+  /** wait one tick so @if blocks render their chart containers */
+  private later(fn: () => void): void { setTimeout(() => this.zone.runOutsideAngular(fn)); }
 
   // ---------------------------------------------------------------- KPIs
   get unitsSold(): number | null { return this.sale ? this.sale.grandTotal?.totalUnitsSold ?? 0 : null; }
   get salesValue(): number | null { return this.sale ? this.sale.grandTotal?.totalFinalAmount ?? 0 : null; }
-  get cashCount(): number { return this.sale?.grandTotal?.cashCount ?? 0; }
-  get creditCount(): number { return this.sale?.grandTotal?.creditCount ?? 0; }
   get stockUnits(): number | null { return this.modelStock ? this.modelStock.grandTotal ?? 0 : null; }
   get modelCount(): number { return this.modelStock?.modelNames?.length ?? 0; }
-  get dealerCount(): number { return this.sale?.rows?.length ?? 0; }
 
-  // 26.11.2026 new KPI cards
   /** 1st of this month - today (local dates) */
-  get monthRange(): DateRange {
-    const t = new Date();
-    const f = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return { from: f(new Date(t.getFullYear(), t.getMonth(), 1)), to: f(t) };
-  }
-  get monthLabel(): string {
-    return new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  }
+  get monthRange(): DateRange { return { from: monthStart(), to: isoDate(new Date()) }; }
+  get monthLabel(): string { return new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); }
   get monthUnits(): number | null { return this.monthSale ? this.monthSale.grandTotal?.totalUnitsSold ?? 0 : null; }
   get monthValue(): number | null { return this.monthSale ? this.monthSale.grandTotal?.totalFinalAmount ?? 0 : null; }
   get proformaCount(): number | null { return this.proforma ? this.proforma.totalWithPerforma ?? 0 : null; }
   get proformaBilled(): number { return this.proforma?.totalSaleBillCreated ?? 0; }
   get proformaPending(): number { return Math.max(0, (this.proformaCount ?? 0) - this.proformaBilled); }
-  get proformaParams(): Record<string, string> { return { fromDate: this.from, toDate: this.to, performa: 'yes' }; }
-  get monthParams(): Record<string, string> { return { fromDate: this.monthRange.from, toDate: this.monthRange.to }; }
   get greeting(): string {
     const h = new Date().getHours();
     return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   }
   get today(): Date { return new Date(); }
-  get jobCompletionPct(): number {
-    const t = this.jobs?.totalJobs ?? 0;
-    return t > 0 ? Math.round(((this.jobs?.completedJobs ?? 0) / t) * 100) : 0;
+
+  // ---------------------------------------------------------------- KPI clicks
+  private goTo(path: string, params?: Record<string, string>): void {
+    this.zone.run(() => this.router.navigate([path], params ? { queryParams: params } : undefined));
   }
-  get avgTicket(): number | null {
-    const u = this.unitsSold ?? 0;
-    return u > 0 && this.salesValue !== null ? this.salesValue / u : null;
+
+  /** Units Sold / Current Month cards: Historical sale register or current DMS sale report, with the dashboard dates */
+  private askSaleSource(currentPath: string): void {
+    const hist = this.historicalUnits !== null ? ` (${this.num(this.historicalUnits)})` : '';
+    Swal.fire({
+      title: 'Open vehicle sale data',
+      html: `Period <b>${this.periodLabel}</b>.<br>Which sale data do you want to open?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCancelButton: true,
+      confirmButtonText: `Historical Vehicle Sale${hist}`,
+      denyButtonText: 'Current Vehicle Sale',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: C.purple,
+      denyButtonColor: C.blue
+    }).then(r => {
+      if (r.isConfirmed) this.goTo(this.links.historicalSale, this.rangeParams);
+      else if (r.isDenied) this.goTo(currentPath, this.rangeParams);
+    });
+  }
+
+  openUnitsSold(): void { this.askSaleSource(this.links.vehicleSale); }
+  // 02.12.2026 KPI 2 opens Total Sale (dealer-wise) directly with the dashboard dates - no Historical / Current popup
+  openMonthSold(): void { this.goTo(this.links.totalSale, this.rangeParams); }
+  openProforma(): void { this.goTo(this.links.proforma, { ...this.rangeParams, performa: 'yes' }); }
+  openStock(): void { this.goTo(this.links.modelStock, this.rangeParams); }
+
+  /** report page of a chart's selected source */
+  sourceLink(source: SaleSource): string { return source === 'historical' ? this.links.historicalSale : this.links.vehicleSale; }
+
+  openDealer(d: DealerSales): void {
+    const params = { ...this.rangeParams, dealerCode: d.dealerCode };
+    this.goTo(this.dealerSource === 'historical' ? this.links.historicalSale : this.links.totalSale, params);
   }
 
   // ---------------------------------------------------------------- charts
-  private destroyCharts(): void {
-    this.charts.forEach(c => c.destroy());
-    this.charts = [];
+  private replace(key: string, el: HTMLElement | undefined, options: any | null): void {
+    this.charts[key]?.destroy();
+    this.charts[key] = undefined;
+    if (!el || !options) return;
+    const c = new ApexCharts(el, options);
+    c.render();
+    this.charts[key] = c;
   }
 
-  private go(url: string): void {
-    this.zone.run(() => this.router.navigateByUrl(url));
-  }
-
-  private base(type: 'bar' | 'donut' | 'radialBar', height: number, onClick: (series: number, index: number) => void): any {
+  private chartBase(type: 'bar' | 'donut', height: number, onClick?: (series: number, index: number) => void): any {
     return {
-      type, height,
-      fontFamily: C.font,
-      toolbar: { show: false },
-      zoom: { enabled: false },
+      type, height, fontFamily: C.font,
+      toolbar: { show: false }, zoom: { enabled: false },
       animations: { enabled: true, speed: 400 },
-      events: {
-        dataPointSelection: (_e: any, _c: any, cfg: any) => onClick(cfg.seriesIndex, cfg.dataPointIndex),
-        legendClick: () => false
-      },
+      events: onClick ? { dataPointSelection: (_e: any, _c: any, cfg: any) => onClick(cfg.seriesIndex, cfg.dataPointIndex) } : {},
       parentHeightOffset: 0
     };
   }
 
-  private renderCharts(): void {
+  private renderAll(): void {
     if (!this.viewReady) return;
-    this.destroyCharts();
-    this.zone.runOutsideAngular(() => {
-      this.renderSalesChart();
-      this.renderStockChart();
-      this.renderPaymentChart();
-      this.renderJobChart();
-    });
+    this.zone.runOutsideAngular(() => { this.renderTrend(); this.renderModels(); this.renderType(); });
   }
 
-  /** Grouped bars: units sold (period) vs current stock, per model. */
-  private renderSalesChart(): void {
-    const models = this.salesModels;
-    if (!this.hasSalesChart || !this.salesChartEl) return;
+  get hasTrend(): boolean { return !!this.monthly && [...this.monthly.months, ...this.monthly.previousMonths].some(v => v > 0); }
+  get trendTotal(): number { return this.monthly?.months.reduce((a, b) => a + b, 0) ?? 0; }
+  get trendPrevTotal(): number { return this.monthly?.previousMonths.reduce((a, b) => a + b, 0) ?? 0; }
+  get trendGrowth(): number | null {
+    const p = this.trendPrevTotal;
+    return p > 0 ? Math.round(((this.trendTotal - p) / p) * 1000) / 10 : null;
+  }
 
-    const chart = new ApexCharts(this.salesChartEl.nativeElement, {
-      chart: this.base('bar', 340, s => this.go(s === 0 ? this.links.modelSale : this.links.modelStock)),
+  /** Jan-Dec units: last year vs this year; a bar opens that month in the source report */
+  private renderTrend(): void {
+    if (!this.viewReady) return;
+    const m = this.monthly;
+    this.replace('trend', this.trendChartEl?.nativeElement, !m || !this.hasTrend ? null : {
+      chart: this.chartBase('bar', 330, (s, i) => {
+        const y = s === 0 ? m.previousYear : m.year;
+        this.goTo(this.sourceLink(this.trendSource), { fromDate: isoDate(new Date(y, i, 1)), toDate: isoDate(new Date(y, i + 1, 0)) });
+      }),
       series: [
-        { name: 'Units Sold', data: models.map(x => x.s) },
-        { name: 'In Stock', data: models.map(x => x.k) }
+        { name: String(m.previousYear), data: m.previousMonths },
+        { name: String(m.year), data: m.months }
       ],
-      colors: [C.blue, C.green],
-      plotOptions: { bar: { columnWidth: models.length > 5 ? '45%' : '30%', borderRadius: 5, borderRadiusApplication: 'end' } },
+      colors: [C.grey, C.blue],
+      plotOptions: { bar: { columnWidth: '55%', borderRadius: 4, borderRadiusApplication: 'end' } },
       dataLabels: { enabled: false },
-      stroke: { show: true, width: 3, colors: ['transparent'] },
-      xaxis: {
-        categories: models.map(x => x.m),
-        labels: { style: { colors: C.axis, fontSize: '12px' }, trim: true, hideOverlappingLabels: false },
-        axisBorder: { color: C.grid }, axisTicks: { show: false }
-      },
-      yaxis: { labels: { style: { colors: C.axis }, formatter: (v: number) => this.num(v) }, forceNiceScale: true, min: 0 },
-      grid: { borderColor: C.grid, strokeDashArray: 4, padding: { left: 8, right: 8 } },
+      stroke: { show: true, width: 2, colors: ['transparent'] },
+      xaxis: { categories: MONTHS, labels: { style: { colors: C.axis, fontSize: '12px' } }, axisBorder: { color: C.grid }, axisTicks: { show: false } },
+      yaxis: { labels: { style: { colors: C.axis }, formatter: (v: number) => this.num(v) }, min: 0, forceNiceScale: true },
+      grid: { borderColor: C.grid, strokeDashArray: 4 },
       legend: { position: 'top', horizontalAlign: 'center', fontSize: '13px', markers: { size: 7, shape: 'circle' }, itemMargin: { horizontal: 12 } },
-      tooltip: { shared: true, intersect: false, y: { formatter: (v: number) => `${this.num(v)} units` } },
-      states: { hover: { filter: { type: 'darken', value: 0.9 } } }
+      tooltip: { shared: true, intersect: false, y: { formatter: (v: number) => `${this.num(v)} units` } }
     });
-    chart.render();
-    this.charts.push(chart);
   }
 
-  /** Horizontal coloured bars - current stock by model (Category Performance style). */
-  private renderStockChart(): void {
-    const rows = this.stockRows;
-    if (!this.hasStockChart || !this.stockChartEl) return;
-
-    const chart = new ApexCharts(this.stockChartEl.nativeElement, {
-      chart: this.base('bar', 340, () => this.go(this.links.modelStock)),
-      series: [{ name: 'In Stock', data: rows.map(x => x.v) }],
+  /** horizontal bars: units by model in the period */
+  private renderModels(): void {
+    if (!this.viewReady) return;
+    const rows = this.models;
+    this.replace('model', this.modelChartEl?.nativeElement, !rows.length ? null : {
+      chart: this.chartBase('bar', 330, () => this.goTo(this.sourceLink(this.modelSource), this.rangeParams)),
+      series: [{ name: 'Units Sold', data: rows.map(x => x.units) }],
       colors: PALETTE,
-      plotOptions: { bar: { horizontal: true, distributed: true, barHeight: '52%', borderRadius: 5, borderRadiusApplication: 'end' } },
+      plotOptions: { bar: { horizontal: true, distributed: true, barHeight: '55%', borderRadius: 4, borderRadiusApplication: 'end' } },
       dataLabels: { enabled: true, textAnchor: 'start', offsetX: 6, style: { fontSize: '12px', fontWeight: 600, colors: ['#334155'] },
                     formatter: (v: number) => this.num(v) },
-      xaxis: { categories: rows.map(x => x.m), labels: { style: { colors: C.axis }, formatter: (v: string) => this.num(Number(v)) },
+      xaxis: { categories: rows.map(x => x.model), labels: { style: { colors: C.axis }, formatter: (v: string) => this.num(Number(v)) },
                axisBorder: { show: false }, axisTicks: { show: false } },
-      yaxis: { labels: { style: { colors: C.axis, fontSize: '12px' }, maxWidth: 130 } },
+      yaxis: { labels: { style: { colors: C.axis, fontSize: '12px' }, maxWidth: 140 } },
       grid: { borderColor: C.grid, strokeDashArray: 4, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
       legend: { show: false },
       tooltip: { y: { formatter: (v: number) => `${this.num(v)} units` } }
     });
-    chart.render();
-    this.charts.push(chart);
   }
 
-  /** Donut - cash vs credit units. */
-  private renderPaymentChart(): void {
-    const total = this.cashCount + this.creditCount;
-    if (total <= 0 || !this.paymentChartEl) return;
+  get typeTotal(): number { return (this.vtype?.b2b ?? 0) + (this.vtype?.b2c ?? 0); }
 
-    const chart = new ApexCharts(this.paymentChartEl.nativeElement, {
-      chart: this.base('donut', 260, () => this.go(this.links.totalSale)),
-      series: [this.cashCount, this.creditCount],
-      labels: ['Cash', 'Credit'],
-      colors: [C.blue, C.amber],
+  /** donut: B2B vs B2C units */
+  private renderType(): void {
+    if (!this.viewReady) return;
+    const t = this.vtype;
+    const total = this.typeTotal;
+    this.replace('type', this.typeChartEl?.nativeElement, !t || total <= 0 ? null : {
+      chart: this.chartBase('donut', 270, () => this.goTo(this.sourceLink(this.typeSource), this.rangeParams)),
+      series: [t.b2b, t.b2c],
+      labels: ['B2B', 'B2C'],
+      colors: [C.purple, C.green],
       stroke: { width: 3, colors: ['#fff'] },
-      dataLabels: { enabled: false },
+      dataLabels: { enabled: true, formatter: (v: number) => `${Math.round(v)}%` },
       legend: { position: 'bottom', fontSize: '13px', markers: { size: 7, shape: 'circle' } },
-      plotOptions: { pie: { donut: { size: '72%', labels: {
+      plotOptions: { pie: { donut: { size: '68%', labels: {
         show: true,
         value: { fontSize: '22px', fontWeight: 700, color: '#0f172a', formatter: (v: string) => this.num(Number(v)) },
         total: { show: true, label: 'Units', color: C.axis, formatter: () => this.num(total) }
       } } } },
       tooltip: { y: { formatter: (v: number) => `${this.num(v)} units` } }
     });
-    chart.render();
-    this.charts.push(chart);
-  }
-
-  /** Radial - job card completion %. */
-  private renderJobChart(): void {
-    if (!this.jobs || !this.jobChartEl) return;
-
-    const chart = new ApexCharts(this.jobChartEl.nativeElement, {
-      chart: this.base('radialBar', 260, () => this.go(this.links.jobCards)),
-      series: [this.jobCompletionPct],
-      labels: ['Completed'],
-      colors: [C.green],
-      plotOptions: { radialBar: {
-        hollow: { size: '62%' },
-        track: { background: '#f1f5f9' },
-        dataLabels: {
-          name: { offsetY: 22, color: C.axis, fontSize: '13px' },
-          value: { offsetY: -12, fontSize: '26px', fontWeight: 700, color: '#0f172a', formatter: (v: number) => `${Math.round(v)}%` }
-        }
-      } },
-      stroke: { lineCap: 'round' }
-    });
-    chart.render();
-    this.charts.push(chart);
   }
 
   // ---------------------------------------------------------------- format
@@ -357,11 +360,5 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     return `₹${this.num(v)}`;
   }
 
-  get anyFailed(): boolean {
-    return Object.values(this.failed).some(Boolean);
-  }
-
-  openDealer(d: TotalSaleReportDealerWiseRow): void {
-    this.router.navigate([this.links.totalSale], { queryParams: { dealerCode: d.dealerCode } });
-  }
+  get anyFailed(): boolean { return Object.values(this.failed).some(Boolean); }
 }

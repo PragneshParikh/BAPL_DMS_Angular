@@ -60,6 +60,8 @@ export class VehiclePO implements OnInit {
   remarks: string = '';
   poType: string = 'Vehicle';
   isSubmitted: boolean = false;
+  /** 02.12.2026 - Submit To ERP is running (blocks a second click) */
+  submittingErp = false;
   isSaving: boolean = false;
   partyName: string = 'BGAUSS AUTO PRIVA';
   famell: string = 'Famell It';
@@ -807,6 +809,8 @@ export class VehiclePO implements OnInit {
   }
 
   onSubmitToERP() {
+    if (this.isSubmitted || this.submittingErp) return;
+    this.submittingErp = true;
     this.loader.show();
 
     const dealerCode = this.storageService.getDealerCode();
@@ -838,20 +842,28 @@ export class VehiclePO implements OnInit {
       }))
     };
 
+    // 02.12.2026 - the API now saves the PO as submitted (with the ERP SO no) and refuses a PO that is already
+    // submitted / being submitted, so no second status call and no duplicate in ERP.
     this.purchaseService.sendToERP(soHeader).subscribe({
       next: (res: any) => {
         this.loader.hide();
-        this.toaster.show('Submit to ERP successful!', { classname: 'bg-success text-white', delay: 5000 });
-        this.isSubmitted = res.Succeed; // Disable button after success
-
-        // const match = res?.ConfirmMessage?.match(/SO No\.\s*([A-Za-z0-9/-]+)/);
-        // const salesOrderNo = match ? match[1] : '';
-        const salesOrderNo = res.ReturnValue.SOId;
-
-        this.updatePOStatus(this.orderNo, res.Succeed, salesOrderNo, this.selectedLocation);
+        this.submittingErp = false;
+        if (res?.succeed) {
+          this.isSubmitted = true;
+          this.toaster.show(res.message || 'Submitted to ERP.', { classname: 'bg-success text-white', delay: 5000 });
+          this.redirectToCreatePOList();
+          return;
+        }
+        if (res?.alreadySubmitted) {
+          this.isSubmitted = true;
+          this.toaster.show(res.message || 'This PO is already submitted to ERP.', { classname: 'bg-warning text-dark', delay: 6000 });
+          return;
+        }
+        this.toaster.show(res?.message || 'ERP did not accept the PO.', { classname: 'bg-danger text-white', delay: 7000 });
       },
       error: (err) => {
         this.loader.hide();
+        this.submittingErp = false;
         console.error('Error submitting to ERP:', err);
         this.toaster.show('An error occurred while submitting to ERP: ' + (err.error?.message || err.message), { classname: 'bg-danger text-white', delay: 5000 });
       }

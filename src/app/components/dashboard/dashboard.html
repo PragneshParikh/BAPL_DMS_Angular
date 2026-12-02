@@ -1,5 +1,4 @@
 <!-- src\app\components\dashboard\dashboard.html -->
-<!-- 26.11.2026 header in the same style as the other DMS pages -->
 <div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent db-page-head">
   <div>
     <h4 class="mb-sm-0">Dashboard Overview</h4>
@@ -7,10 +6,11 @@
   </div>
   <div class="db-head-actions">
     <button type="button" class="btn btn-light btn-sm border" (click)="load()" [disabled]="loading"><i class="ri-refresh-line me-1" [class.db-spin]="loading"></i>Refresh</button>
-    <a class="btn btn-primary btn-sm" [routerLink]="links.totalSale"><i class="ri-file-chart-line me-1"></i>Full Report</a>
+    <a class="btn btn-primary btn-sm" [routerLink]="links.totalSale" [queryParams]="rangeParams"><i class="ri-file-chart-line me-1"></i>Full Report</a>
   </div>
 </div>
-<app-db-filter [from]="from" [to]="to" [loading]="loading" (rangeChange)="onRange($event)"></app-db-filter>
+<!-- 02.12.2026 Financial Year starts on "Select"; default period = this month -->
+<app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
 
 @if (anyFailed) {
   <div class="alert alert-warning py-2">
@@ -18,33 +18,36 @@
   </div>
 }
 
-<!-- KPI tiles (26.11.2026): Units Sold (Total) / Current Month Sold Units / Proforma Completed / Vehicles in Stock.
-     Every tile opens its report. -->
+<!-- KPI tiles: every tile opens its report with the dashboard dates; the two sales tiles ask Historical / Current -->
 <div class="row g-4 mb-4">
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-blue" [routerLink]="links.totalSale" title="Open Total Sale Report">
+    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openUnitsSold()" title="Open vehicle sale data for this period">
       <div class="db-kpi-body">
         <span class="db-kpi-label">Units Sold (Total)</span>
-        <span class="db-kpi-value">{{ loading ? '…' : num(unitsSold) }}</span>
+        <!-- 02.12.2026 two separate figures: Historical (DMS_VehicleSales) and Current (DMS sale bills) - not added together -->
+        <div class="db-kpi-split">
+          <div><small>Historical</small><span class="db-kpi-value">{{ historicalUnits !== null ? num(historicalUnits) : '…' }}</span></div>
+          <div><small>Current</small><span class="db-kpi-value">{{ sale || failed.sale ? num(unitsSold) : '…' }}</span></div>
+        </div>
         <span class="db-kpi-sub"><i class="ri-calendar-2-line me-1"></i>{{ periodLabel }}</span>
       </div>
       <span class="db-kpi-icon"><i class="ri-motorbike-line"></i></span>
-      <span class="db-kpi-go">Total Sale Report <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Vehicle Sale <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-green" [routerLink]="links.totalSale" [queryParams]="monthParams" title="Open Total Sale Report for this month">
+    <a class="db-kpi v-green" href="javascript:void(0)" (click)="openMonthSold()" title="Open Total Sale Report (dealer-wise) for this period">
       <div class="db-kpi-body">
         <span class="db-kpi-label">Current Month Sold Units</span>
         <span class="db-kpi-value">{{ monthSale || failed.monthSale ? num(monthUnits) : '…' }}</span>
         <span class="db-kpi-sub"><i class="ri-calendar-check-line me-1"></i>{{ monthLabel }} · {{ inr(monthValue) }}</span>
       </div>
       <span class="db-kpi-icon"><i class="ri-line-chart-line"></i></span>
-      <span class="db-kpi-go">This month <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Total Sale Report <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-purple" [routerLink]="links.proforma" [queryParams]="proformaParams" title="Open Performa vs Sale Bill Comparison Report">
+    <a class="db-kpi v-purple" href="javascript:void(0)" (click)="openProforma()" title="Open Performa vs Sale Bill Comparison Report">
       <div class="db-kpi-body">
         <span class="db-kpi-label">Proforma Completed</span>
         <span class="db-kpi-value">{{ proforma || failed.proforma ? num(proformaCount) : '…' }}</span>
@@ -55,11 +58,11 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-amber" [routerLink]="links.modelStock" title="Open Model-wise Current Stock">
+    <a class="db-kpi v-amber" href="javascript:void(0)" (click)="openStock()" title="Open Model-wise Current Stock">
       <div class="db-kpi-body">
         <span class="db-kpi-label">Vehicles in Stock</span>
-        <span class="db-kpi-value">{{ loading ? '…' : num(stockUnits) }}</span>
-        <span class="db-kpi-sub"><i class="ri-stack-line me-1"></i>Across {{ num(modelCount) }} models</span>
+        <span class="db-kpi-value">{{ modelStock || failed.stock ? num(stockUnits) : '…' }}</span>
+        <span class="db-kpi-sub"><i class="ri-stack-line me-1"></i>{{ periodLabel }} · {{ num(modelCount) }} models</span>
       </div>
       <span class="db-kpi-icon"><i class="ri-store-2-line"></i></span>
       <span class="db-kpi-go">Current Stock <i class="ri-arrow-right-line"></i></span>
@@ -67,18 +70,29 @@
   </div>
 </div>
 
-<!-- Charts row 1 -->
+<!-- Row 1: Vehicle Sales (Jan-Dec, this year vs last year) + Sale by Model -->
 <div class="row g-4 mb-4">
   <div class="col-xl-8">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-bar-chart-grouped-line"></i>Sales vs Stock by Model</h4>
-        <a [routerLink]="links.modelSale" class="db-link">View report <i class="ri-arrow-right-up-line"></i></a>
+        <h4 class="card-title mb-0"><i class="ri-bar-chart-grouped-line"></i>Vehicle Sales
+          @if (monthly && trendGrowth !== null) {
+            <span class="db-growth" [class.up]="trendGrowth >= 0" [class.down]="trendGrowth < 0">
+              <i [class]="trendGrowth >= 0 ? 'ri-arrow-up-line' : 'ri-arrow-down-line'"></i>{{ trendGrowth >= 0 ? '+' : '' }}{{ trendGrowth }}% vs {{ monthly.previousYear }}
+            </span>
+          }
+        </h4>
+        <div class="db-head-tools">
+          <select class="form-select form-select-sm db-src" [(ngModel)]="trendSource" (ngModelChange)="loadTrend()" aria-label="Sale data">
+            @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.label }}</option> }
+          </select>
+          <a [routerLink]="sourceLink(trendSource)" [queryParams]="rangeParams" class="db-link">View report <i class="ri-arrow-right-up-line"></i></a>
+        </div>
       </div>
       <div class="card-body db-chart-body">
-        <div #salesChart class="db-chart" [class.db-clickable]="hasSalesChart"></div>
-        @if (!hasSalesChart) {
-          <div class="db-empty">{{ loading ? 'Loading…' : (failed.modelSale ? 'Sales data unavailable.' : 'No sales or stock for this period.') }}</div>
+        <div #trendChart class="db-chart db-clickable"></div>
+        @if (!hasTrend) {
+          <div class="db-empty">{{ chartLoading.trend ? 'Loading…' : (chartFailed.trend ? 'Sale data unavailable.' : 'No sales in ' + (trendYear - 1) + ' or ' + trendYear + '.') }}</div>
         }
       </div>
     </div>
@@ -86,26 +100,37 @@
   <div class="col-xl-4">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-store-3-line"></i>Stock by Model</h4>
-        <a [routerLink]="links.modelStock" class="db-link">View <i class="ri-arrow-right-up-line"></i></a>
+        <h4 class="card-title mb-0"><i class="ri-motorbike-line"></i>Sale by Model</h4>
+        <div class="db-head-tools">
+          <select class="form-select form-select-sm db-src" [(ngModel)]="modelSource" (ngModelChange)="loadModels()" aria-label="Sale data">
+            @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.value === 'current' ? 'Current Sale' : 'Historical Sale' }}</option> }
+          </select>
+          <a [routerLink]="sourceLink(modelSource)" [queryParams]="rangeParams" class="db-link" title="View report"><i class="ri-arrow-right-up-line"></i></a>
+        </div>
       </div>
       <div class="card-body db-chart-body">
-        <div #stockChart class="db-chart" [class.db-clickable]="hasStockChart"></div>
-        @if (!hasStockChart) {
-          <div class="db-empty">{{ loading ? 'Loading…' : (failed.stock ? 'Stock data unavailable.' : 'No stock on hand.') }}</div>
+        <div #modelChart class="db-chart db-clickable"></div>
+        @if (!models.length) {
+          <div class="db-empty">{{ chartLoading.model ? 'Loading…' : (chartFailed.model ? 'Sale data unavailable.' : 'No sales in this period.') }}</div>
         }
       </div>
     </div>
   </div>
 </div>
 
-<!-- Row 2: dealers + payment + jobs -->
+<!-- Row 2: Top Dealers Selling + Vehicle Type (B2B / B2C) -->
 <div class="row g-4">
-  <div class="col-xl-6">
+  <div class="col-xl-8">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-trophy-line"></i>Top Dealers by Units</h4>
-        <a [routerLink]="links.totalSale" class="db-link">View all <i class="ri-arrow-right-up-line"></i></a>
+        <h4 class="card-title mb-0"><i class="ri-trophy-line"></i>Top Dealers Selling</h4>
+        <div class="db-head-tools">
+          <select class="form-select form-select-sm db-src" [(ngModel)]="dealerSource" (ngModelChange)="loadDealers()" aria-label="Sale data">
+            <option [ngValue]="'current'">Current Dealer Selling</option>
+            <option [ngValue]="'historical'">Historical Dealer Selling</option>
+          </select>
+          <a [routerLink]="dealerSource === 'historical' ? links.historicalSale : links.totalSale" [queryParams]="rangeParams" class="db-link">View all <i class="ri-arrow-right-up-line"></i></a>
+        </div>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">
@@ -114,27 +139,29 @@
               <tr>
                 <th>Dealer</th>
                 <th class="text-end">Units</th>
+                <th class="db-bar-col"></th>
                 <th class="text-end">Sales Value</th>
               </tr>
             </thead>
             <tbody>
-              @for (d of topDealers; track d.dealerCode; let i = $index) {
+              @for (d of dealers; track d.dealerCode; let i = $index) {
                 <tr class="db-clickable" (click)="openDealer(d)">
                   <td>
                     <div class="db-name">
                       <span class="db-rank">{{ i + 1 }}</span>
                       <div>
-                        <span class="db-cell fw-medium" [title]="d.dealerName">{{ d.dealerName }}</span>
+                        <span class="db-cell fw-medium" [title]="d.dealerName || d.dealerCode">{{ d.dealerName || d.dealerCode }}</span>
                         <span class="db-sub">{{ d.dealerCode }}{{ d.dealerCity ? ' · ' + d.dealerCity : '' }}</span>
                       </div>
                     </div>
                   </td>
-                  <td class="text-end fw-semibold">{{ num(d.totalUnitsSold) }}</td>
-                  <td class="text-end">{{ inr(d.totalFinalAmount) }}</td>
+                  <td class="text-end fw-semibold">{{ num(d.units) }}</td>
+                  <td class="db-bar-col"><div class="db-bar"><span [style.width.%]="dealers[0].units ? (d.units / dealers[0].units) * 100 : 0"></span></div></td>
+                  <td class="text-end">{{ inr(d.amount) }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="3" class="text-center text-muted py-5">
-                  {{ loading ? 'Loading…' : (failed.sale ? 'Sales data unavailable.' : 'No sales in this period.') }}
+                <tr><td colspan="4" class="text-center text-muted py-5">
+                  {{ chartLoading.dealer ? 'Loading…' : (chartFailed.dealer ? 'Sale data unavailable.' : 'No sales in this period.') }}
                 </td></tr>
               }
             </tbody>
@@ -144,36 +171,26 @@
     </div>
   </div>
 
-  <div class="col-xl-3 col-md-6">
+  <div class="col-xl-4">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-pie-chart-2-line"></i>Payment Mix</h4>
-        <a [routerLink]="links.totalSale" class="db-link"><i class="ri-arrow-right-up-line"></i></a>
+        <h4 class="card-title mb-0"><i class="ri-pie-chart-2-line"></i>Vehicle Type</h4>
+        <div class="db-head-tools">
+          <select class="form-select form-select-sm db-src" [(ngModel)]="typeSource" (ngModelChange)="loadType()" aria-label="Sale data">
+            @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.value === 'current' ? 'Current Sale' : 'Historical Sale' }}</option> }
+          </select>
+          <a [routerLink]="sourceLink(typeSource)" [queryParams]="rangeParams" class="db-link" title="View report"><i class="ri-arrow-right-up-line"></i></a>
+        </div>
       </div>
       <div class="card-body db-chart-body">
-        <div #paymentChart class="db-chart db-clickable"></div>
-        @if ((cashCount + creditCount) === 0) {
-          <div class="db-empty">{{ loading ? 'Loading…' : 'No sales in this period.' }}</div>
-        }
-      </div>
-    </div>
-  </div>
-
-  <div class="col-xl-3 col-md-6">
-    <div class="card db-card h-100 mb-0">
-      <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-tools-line"></i>Job Card Status</h4>
-        <a [routerLink]="links.jobCards" class="db-link"><i class="ri-arrow-right-up-line"></i></a>
-      </div>
-      <div class="card-body db-chart-body">
-        <div #jobChart class="db-chart db-clickable"></div>
-        @if (jobs) {
+        <div #typeChart class="db-chart db-clickable"></div>
+        @if (typeTotal > 0) {
           <div class="db-mini">
-            <div><span>Pending</span><strong>{{ num(jobs.pendingJobs) }}</strong></div>
-            <div><span>Revenue</span><strong>{{ inr(jobs.totalRevenue) }}</strong></div>
+            <div><span>B2B</span><strong>{{ num(vtype?.b2b) }}</strong></div>
+            <div><span>B2C</span><strong>{{ num(vtype?.b2c) }}</strong></div>
           </div>
         } @else {
-          <div class="db-empty">{{ loading ? 'Loading…' : 'Job card data unavailable.' }}</div>
+          <div class="db-empty">{{ chartLoading.type ? 'Loading…' : (chartFailed.type ? 'Sale data unavailable.' : 'No sales in this period.') }}</div>
         }
       </div>
     </div>
