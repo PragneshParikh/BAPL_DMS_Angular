@@ -23,11 +23,14 @@
                     <!-- API Unique Filter -->
                     <div class="col-lg-3">
                         <div class="mb-3">
-                            <label class="form-label mb-0">API Unique</label>
-                            <select class="form-select form-select-sm mb-3" [(ngModel)]="selectedEndPoint">
+                            <label class="form-label mb-0">API Unique <span class="text-danger">*</span></label>
+                            <select class="form-select form-select-sm" [(ngModel)]="selectedEndPoint"
+                                [class.is-invalid]="apiUniqueRequired" required
+                                (ngModelChange)="apiUniqueRequired = false">
                                 <option value=""> --Select-- </option>
                                 <option *ngFor="let api of apiUniques" [value]="api.value">{{api.name}}</option>
                             </select>
+                            <small *ngIf="apiUniqueRequired" class="text-danger">API Unique is required.</small>
                         </div>
                     </div>
 

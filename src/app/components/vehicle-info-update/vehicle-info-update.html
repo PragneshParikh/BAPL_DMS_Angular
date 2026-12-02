@@ -14,31 +14,67 @@
                 <!-- Search Criteria -->
                 <div class="col-md-2">
                     <label class="form-label mb-0 small">Search Criteria</label>
-                    <select class="form-select form-select-sm" [(ngModel)]="searchCriteria">
+                    <select class="form-select form-select-sm" [(ngModel)]="searchCriteria"
+                        (change)="onSearchCriteriaChange()">
                         <option value="chassis">Chassis No</option>
                         <option value="regNo">Reg No</option>
                     </select>
                 </div>
 
                 <!-- Search Value -->
-                <div class="col-md-3">
+                <div class="col-md-3 position-relative">
                     <label class="form-label mb-0 small">
                         {{ searchCriteria === 'regNo' ? 'Enter Reg No' : 'Enter Chassis No' }}
                     </label>
                     <input type="text" class="form-control form-control-sm" [(ngModel)]="searchValue"
-                        [placeholder]="searchCriteria === 'regNo' ? 'Enter Reg No' : 'Enter Chassis No'">
+                        [placeholder]="searchCriteria === 'regNo' ? 'Enter Reg No' : 'Enter Chassis No'"
+                        (input)="filterSoldChassis()" (focus)="filterSoldChassis()"
+                        (blur)="hideSoldChassisDropdown()" style="text-transform: uppercase;"
+                        [attr.maxlength]="searchCriteria === 'chassis' ? 17 : null"
+                        autocomplete="off">
+
+                    <div class="dropdown-menu show w-100 vehicle-chassis-dropdown"
+                        *ngIf="showSoldChassisDropdown">
+                        <div class="dropdown-item text-muted" *ngIf="soldChassisLoading">
+                            Loading sold chassis...
+                        </div>
+                        <div class="dropdown-item text-danger" *ngIf="soldChassisLoadFailed">
+                            Sold chassis list could not be loaded.
+                        </div>
+                        <button type="button" class="dropdown-item" *ngFor="let item of filteredSoldChassis"
+                            (mousedown)="selectSoldChassis(item)">
+                            {{ item.chassisNo }}
+                        </button>
+                        <div class="dropdown-item text-muted"
+                            *ngIf="!soldChassisLoading && !soldChassisLoadFailed && filteredSoldChassis.length === 0">
+                            No sold chassis match this search.
+                        </div>
+                        <button type="button" class="dropdown-item text-primary"
+                            *ngIf="hasMoreSoldChassisMatches && !soldChassisLoading"
+                            (mousedown)="$event.preventDefault(); loadMoreSoldChassisMatches()">
+                            Load more chassis
+                        </button>
+                    </div>
                 </div>
 
                 <div class="col-md-auto">
-                    <button class="btn btn-primary btn-sm" (click)="searchVehicle()">
+                    <button class="btn btn-primary btn-sm" (click)="searchVehicle()" [disabled]="!isSearchValid">
                         Search
                     </button>
                 </div>
 
             </div>
+            <div class="row g-2"
+                *ngIf="searchCriteria === 'chassis' && searchValue.trim().length > 0 && searchValue.trim().length !== 17">
+                <div class="col-md-3 offset-md-2">
+                    <small class="text-danger">
+                        Chassis number must be 17 characters. Select a suggestion or enter the full number.
+                    </small>
+                </div>
+            </div>
         </div>
     </div>
-    <div *ngIf="!showVehicleDetails" class="alert alert-warning mt-3">
+    <div *ngIf="showResults && !showVehicleDetails" class="alert alert-warning mt-3">
         No Record Found
     </div>
     <!-- Vehicle Update Table -->
@@ -418,6 +454,77 @@
                 </div>
 
             </fieldset>
+        </div>
+    </div>
+
+    <div class="card mt-3" *ngIf="showVehicleDetails">
+        <div class="card-header bg-light">
+            <h6 class="mb-0">Dealer and Owner History</h6>
+        </div>
+        <div class="card-body">
+            <div class="mb-3" *ngIf="dealerDetailsList.length">
+                <h6>Dealer History</h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Order</th>
+                                <th>Dealer Code</th>
+                                <th>Dealer Name</th>
+                                <th>Location</th>
+                                <th>Mobile</th>
+                                <th>City</th>
+                                <th>State</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let dealer of dealerDetailsList">
+                                <td>{{ dealer.dealerOrder }}</td>
+                                <td>{{ dealer.dealerCode }}</td>
+                                <td>{{ dealer.dealerName }}</td>
+                                <td>{{ dealer.dealerLocation }}</td>
+                                <td>{{ dealer.mobileNo }}</td>
+                                <td>{{ dealer.dealerCity }}</td>
+                                <td>{{ dealer.dealerState }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div *ngIf="partyDetailsList.length">
+                <h6>Owner History</h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Order</th>
+                                <th>Owner Name</th>
+                                <th>Mobile</th>
+                                <th>Alternate Mobile</th>
+                                <th>Address</th>
+                                <th>City</th>
+                                <th>State</th>
+                                <th>PIN</th>
+                                <th>Email</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let party of partyDetailsList">
+                                <td>{{ party.ownerOrder }}</td>
+                                <td>{{ party.partyName }}</td>
+                                <td>{{ party.partyMobile }}</td>
+                                <td>{{ party.partyAltMobile }}</td>
+                                <td>{{ party.address1 }} {{ party.address2 }}</td>
+                                <td>{{ party.city }}</td>
+                                <td>{{ party.state }}</td>
+                                <td>{{ party.pin }}</td>
+                                <td>{{ party.email }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </div>
 

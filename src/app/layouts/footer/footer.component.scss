@@ -14,10 +14,10 @@
     min-height: 48px;
     padding: 0 1rem !important;
     overflow: hidden;
-    border-top: 1px solid #1f2937;
-    background: #111827;
-    color: #f8fafc;
-    box-shadow: 0 -5px 18px rgba(2, 6, 23, 0.32);
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    box-shadow: 0 -5px 18px rgba(15, 23, 42, 0.08);
 }
 
 .workspace-footer__bar {
@@ -35,10 +35,10 @@
     flex: 0 0 auto;
     height: 36px;
     padding: 0 0.7rem;
-    border: 1px solid #1f2937;
+    border: 1px solid #d1fae5;
     border-radius: 999px;
-    background: #161e2e;
-    color: #e2e8f0;
+    background: #ecfdf5;
+    color: #475569;
     font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.07em;
@@ -49,8 +49,8 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 9px rgba(52, 211, 153, 0.85);
+    background: #10b981;
+    box-shadow: 0 0 9px rgba(16, 185, 129, 0.55);
 }
 
 .workspace-footer__count {
@@ -61,8 +61,8 @@
     height: 20px;
     padding: 0 0.35rem;
     border-radius: 999px;
-    background: #1e293b;
-    color: #f8fafc;
+    background: #dbeafe;
+    color: #1e40af;
     font-size: 0.7rem;
     letter-spacing: 0;
 }
@@ -86,7 +86,7 @@
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: thin;
-    scrollbar-color: #475569 transparent;
+    scrollbar-color: #cbd5e1 transparent;
 }
 
 .workspace-tab {
@@ -95,27 +95,27 @@
     flex: 0 0 auto;
     max-width: 180px;
     height: 36px;
-    border: 1px solid #1f2937;
+    border: 1px solid #e2e8f0;
     border-radius: 0.65rem 0.65rem 0.3rem 0.3rem;
-    background: #1e293b;
-    color: #cbd5e1;
+    background: #f1f5f9;
+    color: #475569;
     transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
 .workspace-tab:hover {
     transform: translateY(-2px);
-    border-color: #475569;
-    background: #273449;
-    color: #fff;
+    border-color: #cbd5e1;
+    background: #e2e8f0;
+    color: #1e293b;
 }
 
 .workspace-tab--active {
     transform: none;
     border-color: #3b82f6;
     border-top: 2px solid #3b82f6;
-    background: rgba(79, 70, 229, 0.22);
-    color: #fff;
-    box-shadow: inset 0 -2px 0 #2563eb, 0 0 14px rgba(59, 130, 246, 0.17);
+    background: #fff;
+    color: #1e293b;
+    box-shadow: inset 0 -2px 0 #2563eb, 0 0 10px rgba(59, 130, 246, 0.12);
 }
 
 .workspace-tab__select,
@@ -136,11 +136,13 @@
     min-width: 0;
     padding: 0 0.65rem;
     font-size: 0.78rem;
+    font-weight: 600;
     text-align: left;
 }
 
 .workspace-tab--active .workspace-tab__select {
-    color: #fff;
+    color: #1e293b;
+    font-weight: 700;
 }
 
 .workspace-tab__title {
@@ -153,22 +155,22 @@
     width: 28px;
     flex: 0 0 28px;
     border-radius: 0 0.65rem 0.3rem 0;
-    color: #94a3b8;
+    color: #64748b;
     font-size: 1.3rem;
     line-height: 1;
 }
 
 .workspace-tab--active .workspace-tab__close {
-    color: #fff;
+    color: #64748b;
 }
 
 .workspace-tab__close:hover {
-    background: #7f1d1d;
+    background: #dc2626;
     color: #fff;
 }
 
 .workspace-tab--active .workspace-tab__close:hover {
-    background: #7f1d1d;
+    background: #dc2626;
     color: #fff;
 }
 
@@ -197,7 +199,7 @@
     align-items: center;
     justify-content: flex-end;
     flex: 0 0 auto;
-    color: #94a3b8;
+    color: #64748b;
     font-size: 0.75rem;
     line-height: 1;
     white-space: nowrap;
@@ -205,7 +207,7 @@
 
 .workspace-footer__separator {
     padding: 0 0.2rem;
-    color: #64748b;
+    color: #94a3b8;
 }
 
 @media (max-width: 850px) {

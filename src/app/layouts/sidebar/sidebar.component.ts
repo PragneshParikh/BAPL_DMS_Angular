@@ -384,6 +384,7 @@ export class SidebarComponent implements OnInit {
     'reports': 'ri-bar-chart-2-line',
     'services': 'ri-customer-service-2-line',
     'utility': 'ri-tools-line',
+    'vehicles': 'ri-motorbike-line',
     'accounts': 'ri-wallet-3-line',
     'warranty claim': 'ri-shield-check-line',
     'stocks': 'ri-archive-line',
@@ -394,9 +395,11 @@ export class SidebarComponent implements OnInit {
   };
 
   private iconFor(item: MenuItem): string | undefined {
+    const key = (item.label ?? '').toString().trim().toLowerCase();
+    if (key === 'vehicles') return SidebarComponent.MENU_ICONS[key];
+
     const generic = !item.icon || item.icon === 'ri-dashboard-2-line';
     if (!generic || item.isTitle) return item.icon;
-    const key = (item.label ?? '').toString().trim().toLowerCase();
     return SidebarComponent.MENU_ICONS[key] ?? 'ri-apps-2-line';
   }
   
@@ -417,12 +420,15 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
   private filterMenuByModule(module: string) {
     if (!this.menuItems) return;
     const selected = this.moduleKey(module);
+    const isSuperAdmin = (this.storageService.getRole() || '').toLowerCase().trim() === 'superadmin';
 
     const filteredMenu = JSON.parse(JSON.stringify(this.menuItems)) // deep copy
       .map((menu: any) => {
         if (menu.subItems) {
           menu.subItems = menu.subItems.filter((sub: any) => {
-            return !sub.module || this.moduleKey(sub.module) === selected;
+            const subPath = (sub.link || '').split(/[?#]/, 1)[0].replace(/^\/+|\/+$/g, '').toLowerCase();
+            return (isSuperAdmin || subPath !== 'api-tracking') &&
+              (!sub.module || this.moduleKey(sub.module) === selected);
           });
         }
         return menu;
@@ -514,14 +520,11 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
   }
 
   loadRoleWiseMenuRights() {
-    this.loader.show();
     this.roleWiseMenuService.getByRoleId(null).subscribe({
       next: (menuRights: any) => {
         this.storageService.setMenuRights(menuRights);
-        this.loader.hide();
       }, error: (err) => {
         console.error('Something went wrong ', err);
-        this.loader.show();
       }
     });
   }
