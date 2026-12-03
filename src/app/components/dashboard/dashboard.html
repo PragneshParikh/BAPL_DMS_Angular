@@ -91,6 +91,13 @@
       </div>
       <div class="card-body db-chart-body">
         <div #trendChart class="db-chart db-clickable"></div>
+        <!-- 03.12.2026 why the last-year bar can be empty -->
+        @if (monthly && hasTrend && trendPrevTotal === 0) {
+          <p class="db-note-sm"><i class="ri-information-line me-1"></i>No {{ monthly.previousYear }} sales in
+            {{ trendSource === 'current' ? 'Current Vehicle Sale (DMS billing)' : 'Historical Vehicle Sale' }} data, so its bars show 0 (thin grey bar) in every month.
+            @if (trendSource === 'current') { <a href="javascript:void(0)" (click)="trendSource = 'historical'; loadTrend()">Compare with Historical Vehicle Sale</a> }
+          </p>
+        }
         @if (!hasTrend) {
           <div class="db-empty">{{ chartLoading.trend ? 'Loading…' : (chartFailed.trend ? 'Sale data unavailable.' : 'No sales in ' + (trendYear - 1) + ' or ' + trendYear + '.') }}</div>
         }
@@ -174,7 +181,7 @@
   <div class="col-xl-4">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-pie-chart-2-line"></i>Vehicle Type</h4>
+        <h4 class="card-title mb-0"><i class="ri-pie-chart-2-line"></i>Vehicle Type <small class="text-muted fw-normal ms-1">{{ typeSubtitle }}</small></h4>
         <div class="db-head-tools">
           <select class="form-select form-select-sm db-src" [(ngModel)]="typeSource" (ngModelChange)="loadType()" aria-label="Sale data">
             @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.value === 'current' ? 'Current Sale' : 'Historical Sale' }}</option> }
@@ -186,8 +193,9 @@
         <div #typeChart class="db-chart db-clickable"></div>
         @if (typeTotal > 0) {
           <div class="db-mini">
-            <div><span>B2B</span><strong>{{ num(vtype?.b2b) }}</strong></div>
-            <div><span>B2C</span><strong>{{ num(vtype?.b2c) }}</strong></div>
+            @for (gr of typeGroups.slice(0, 4); track gr.label) {
+              <div><span>{{ gr.label }}</span><strong>{{ num(gr.units) }}</strong></div>
+            }
           </div>
         } @else {
           <div class="db-empty">{{ chartLoading.type ? 'Loading…' : (chartFailed.type ? 'Sale data unavailable.' : 'No sales in this period.') }}</div>

@@ -1,5 +1,5 @@
 //src\app\components\bgemployee-master\bgemployee-master-list\bgemployee-master-list.ts
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +13,7 @@ import { RoleService } from '../../../core/services/Deptrole';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { LoaderService } from '../../../core/services/loader';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { DealerService } from '../../../core/services/dealer-service';
 @Component({
   selector: 'app-bgemployee-master-list',
   standalone: true,
@@ -190,16 +191,37 @@ export class BgemployeeMasterList implements OnInit {
   dealerPopupRows: { code: string; name: string }[] = [];
   dealerPopupSearch = '';
 
+  // 03.12.2026 dealer names come from Dealer Master by code (the saved name list does not line up with the
+  // codes - names can contain commas - so every row showed "-")
+  private dealerSvc = inject(DealerService);
+  private dealerNameMap = new Map<string, string>();
+  private dealerNamesLoaded = false;
+
   openDealers(emp: any, ev?: Event): void {
     ev?.stopPropagation();
     const codes = this.getDealerCodes(emp);
     const names = this.getDealerNames(emp);
-    const aligned = names.length === codes.length;   // names are only shown when they line up with the codes
     this.dealerPopupRows = codes.length
-      ? codes.map((code, i) => ({ code, name: aligned ? names[i] : '' }))
+      ? codes.map(code => ({ code, name: this.dealerNameMap.get(code.toUpperCase()) || '' }))
       : names.map(name => ({ code: '', name }));
     this.dealerPopupSearch = '';
     this.dealerPopupEmp = emp;
+    if (!this.dealerNamesLoaded && codes.length) this.loadDealerNames();
+  }
+
+  private loadDealerNames(): void {
+    this.dealerSvc.getDealerDropdown(null).subscribe({
+      next: (res: any) => {
+        const list: any[] = Array.isArray(res) ? res : (res?.data || []);
+        list.forEach(d => {
+          const code = (d.dealerCode || '').toString().trim().toUpperCase();
+          if (code) this.dealerNameMap.set(code, d.dealerName || d.compname || '');
+        });
+        this.dealerNamesLoaded = true;
+        this.dealerPopupRows = this.dealerPopupRows.map(r => ({ ...r, name: r.name || this.dealerNameMap.get(r.code.toUpperCase()) || '' }));
+      },
+      error: () => (this.dealerNamesLoaded = false)
+    });
   }
 
   closeDealers(): void {

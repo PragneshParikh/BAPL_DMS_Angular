@@ -1,2 +1,52 @@
 // src\app\components\dashboard\sales-analytics\sales-analytics.scss
 @use '../dashboard-shared';
+
+/* 03.12.2026 dealer multi-select inside the top filter bar */
+.sa-dealer { display: flex; flex-direction: column; gap: .3rem; flex: 0 1 260px; min-width: 200px; }
+.sa-dealer > label { font-size: .8125rem; font-weight: 500; color: #495057; margin: 0; }
+.sa-dd { position: relative; }
+.sa-dd-toggle {
+  height: 32px; font-size: .8125rem; border-radius: 4px; padding-top: .25rem; padding-bottom: .25rem;
+  span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: .5rem; }
+  &::after { display: none; }   // form-select draws its own arrow
+}
+.sa-dd-menu { width: 340px; max-width: 92vw; padding: .5rem 0; font-size: .8125rem; }
+.sa-dd-list { max-height: 280px; overflow-y: auto; border-top: 1px solid #e9ebec; }
+.sa-dd-item {
+  display: flex; align-items: center; gap: .5rem; padding: .3rem .75rem; margin: 0; cursor: pointer; min-width: 0;
+  &:hover { background: #f3f6f9; }
+  .form-check-input { margin: 0; flex-shrink: 0; }
+}
+.sa-dd-code { font-weight: 600; color: #405189; flex-shrink: 0; }
+.sa-dd-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #495057; }
+
+.sa-kpi-note { margin: -1rem 0 1.25rem; font-size: .78rem; color: #878a99; }
+
+/* second filter bar for the charts */
+.sa-chart-filter {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; margin: 0 0 1.25rem;
+  background: #fff; border-radius: 10px; padding: .75rem 1.1rem; box-shadow: 0 1px 2px rgba(56, 65, 74, .15);
+  .btn { height: 32px; }
+}
+.sa-cf-title { align-self: center; font-weight: 600; color: #212529; font-size: .9rem; margin-right: .5rem; }
+.sa-cf-field { display: flex; flex-direction: column; gap: .3rem; flex: 0 1 170px; min-width: 140px;
+  label { font-size: .8125rem; font-weight: 500; color: #495057; margin: 0; }
+  .form-control { height: 32px; font-size: .8125rem; border-radius: 4px; }
+}
+.sa-cf-range {
+  margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; height: 32px; padding: 0 .75rem;
+  border-radius: 4px; background: rgba(10, 179, 156, .1); color: #0a8f7c; font-size: .8125rem; font-weight: 600; white-space: nowrap;
+}
+
+/* Financed Sales Report */
+.sa-fin-sum { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: .5rem;
+  > div { flex: 1 1 120px; background: #f3f6f9; border-radius: 6px; padding: .45rem .7rem; display: flex; flex-direction: column; }
+  span { font-size: .72rem; color: #878a99; text-transform: uppercase; letter-spacing: .03em; }
+  strong { font-size: 1.05rem; color: #212529; }
+}
+.sa-fin-table { max-height: 220px; overflow-y: auto; margin-top: .5rem; }
+
+@media (max-width: 767.98px) {
+  .sa-dealer, .sa-cf-field { flex: 1 1 100%; }
+  .sa-cf-range { margin-left: 0; flex: 1 1 100%; justify-content: center; }
+}

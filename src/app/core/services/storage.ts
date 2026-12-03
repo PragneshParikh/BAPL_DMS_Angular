@@ -48,10 +48,39 @@ export class StorageService {
     }
 
     getDealerCode(): string {
+        // 03.12.2026 a BG employee is mapped to many dealers (stored as one comma list). Pages put this value
+        // straight into URLs / single-dealer filters, so a 600+ code list broke every page (URL too long,
+        // "dealer not found"). Such a user now works as ONE dealer at a time - the "working dealer" picked in
+        // the profile menu (default: the first mapped dealer). Report dealer dropdowns still offer every mapped dealer.
+        const all = this.getAllDealerCodes();
+        if (all.length > 1) return this.getWorkingDealer();
         // Try explicit dealerCode first, fall back to userName
         return localStorage.getItem('dealerCode')
             ?? this.getUser()?.userName
             ?? '';
+    }
+
+    /** every dealer code this login is mapped to (one for a dealer, many for a BG employee) */
+    getAllDealerCodes(): string[] {
+        const raw = localStorage.getItem('dealerCode') || '';
+        return raw.split(',').map(c => c.trim()).filter(c => !!c);
+    }
+
+    isMultiDealer(): boolean {
+        return this.getAllDealerCodes().length > 1;
+    }
+
+    /** the one dealer a multi-dealer login is currently working as */
+    getWorkingDealer(): string {
+        const all = this.getAllDealerCodes();
+        const picked = (localStorage.getItem('workingDealer') || '').trim();
+        const hit = all.find(c => c.toLowerCase() === picked.toLowerCase());
+        return hit || all[0] || '';
+    }
+
+    setWorkingDealer(code: string): void {
+        if (code) localStorage.setItem('workingDealer', code.trim());
+        else localStorage.removeItem('workingDealer');
     }
 
     setMenuRights(rights: { subMenuId: number; permission: number }[]): void {
@@ -78,6 +107,7 @@ export class StorageService {
         localStorage.removeItem('selectedModule');
         localStorage.removeItem('menuRights');
         localStorage.removeItem('role');
+        localStorage.removeItem('workingDealer');
     }
 
     setRole(role: string) {
@@ -106,4 +136,4 @@ export class StorageService {
 
         return decoded;
     }
-}
+}

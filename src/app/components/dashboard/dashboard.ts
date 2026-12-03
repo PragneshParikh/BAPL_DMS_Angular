@@ -281,24 +281,34 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   private renderTrend(): void {
     if (!this.viewReady) return;
     const m = this.monthly;
-    this.replace('trend', this.trendChartEl?.nativeElement, !m || !this.hasTrend ? null : {
-      chart: this.chartBase('bar', 330, (s, i) => {
+    if (!m || !this.hasTrend) { this.replace('trend', this.trendChartEl?.nativeElement, null); return; }
+    // 03.12.2026 two bars in EVERY month (last year | this year). A month with 0 units gets a thin stub bar so
+    // both bars are always visible; labels and tooltip always show the real figure (0 stays 0).
+    const real = [m.previousMonths, m.months];
+    const max = Math.max(1, ...m.previousMonths, ...m.months);
+    const stub = max * 0.02;
+    const shown = real.map(arr => arr.map(v => (v > 0 ? v : stub)));
+    const realOf = (s: number, i: number) => real[s]?.[i] ?? 0;
+    this.replace('trend', this.trendChartEl?.nativeElement, {
+      chart: this.chartBase('bar', 340, (s, i) => {
         const y = s === 0 ? m.previousYear : m.year;
         this.goTo(this.sourceLink(this.trendSource), { fromDate: isoDate(new Date(y, i, 1)), toDate: isoDate(new Date(y, i + 1, 0)) });
       }),
       series: [
-        { name: String(m.previousYear), data: m.previousMonths },
-        { name: String(m.year), data: m.months }
+        { name: String(m.previousYear), data: shown[0] },
+        { name: String(m.year), data: shown[1] }
       ],
-      colors: [C.grey, C.blue],
-      plotOptions: { bar: { columnWidth: '55%', borderRadius: 4, borderRadiusApplication: 'end' } },
-      dataLabels: { enabled: false },
+      colors: ['#94a3b8', C.blue],
+      plotOptions: { bar: { columnWidth: '78%', borderRadius: 3, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
+      dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '10px', fontWeight: 600, colors: ['#475569'] },
+                    formatter: (_v: number, o: any) => this.num(realOf(o.seriesIndex, o.dataPointIndex)) },
       stroke: { show: true, width: 2, colors: ['transparent'] },
       xaxis: { categories: MONTHS, labels: { style: { colors: C.axis, fontSize: '12px' } }, axisBorder: { color: C.grid }, axisTicks: { show: false } },
       yaxis: { labels: { style: { colors: C.axis }, formatter: (v: number) => this.num(v) }, min: 0, forceNiceScale: true },
       grid: { borderColor: C.grid, strokeDashArray: 4 },
       legend: { position: 'top', horizontalAlign: 'center', fontSize: '13px', markers: { size: 7, shape: 'circle' }, itemMargin: { horizontal: 12 } },
-      tooltip: { shared: true, intersect: false, y: { formatter: (v: number) => `${this.num(v)} units` } }
+      tooltip: { shared: true, intersect: false,
+                 y: { formatter: (_v: number, o: any) => `${this.num(realOf(o.seriesIndex, o.dataPointIndex))} units` } }
     });
   }
 
@@ -322,18 +332,26 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  get typeTotal(): number { return (this.vtype?.b2b ?? 0) + (this.vtype?.b2c ?? 0); }
+  /** 03.12.2026 current = B2B / B2C; historical = Sale Type split (historical sales have no B2B / B2C) */
+  get typeGroups(): { label: string; units: number }[] {
+    const t = this.vtype;
+    if (!t) return [];
+    if (t.groups?.length) return t.groups.filter(g => g.units > 0);
+    return [{ label: 'B2B', units: t.b2b ?? 0 }, { label: 'B2C', units: t.b2c ?? 0 }].filter(g => g.units > 0);
+  }
+  get typeTotal(): number { return this.typeGroups.reduce((s, g) => s + g.units, 0); }
+  get typeSubtitle(): string { return this.typeSource === 'historical' ? 'Sale Type' : 'B2B / B2C'; }
 
   /** donut: B2B vs B2C units */
   private renderType(): void {
     if (!this.viewReady) return;
-    const t = this.vtype;
+    const g = this.typeGroups;
     const total = this.typeTotal;
-    this.replace('type', this.typeChartEl?.nativeElement, !t || total <= 0 ? null : {
+    this.replace('type', this.typeChartEl?.nativeElement, total <= 0 ? null : {
       chart: this.chartBase('donut', 270, () => this.goTo(this.sourceLink(this.typeSource), this.rangeParams)),
-      series: [t.b2b, t.b2c],
-      labels: ['B2B', 'B2C'],
-      colors: [C.purple, C.green],
+      series: g.map(x => x.units),
+      labels: g.map(x => x.label),
+      colors: [C.purple, C.green, C.amber, C.teal, C.pink, C.orange, C.sky],
       stroke: { width: 3, colors: ['#fff'] },
       dataLabels: { enabled: true, formatter: (v: number) => `${Math.round(v)}%` },
       legend: { position: 'bottom', fontSize: '13px', markers: { size: 7, shape: 'circle' } },

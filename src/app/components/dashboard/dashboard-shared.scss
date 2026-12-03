@@ -427,3 +427,6 @@ $head: #747CA0;
 /* keep the source dropdown on the same line as the title in the narrow cards */
 .db-card-head .card-title { white-space: nowrap; }
 .db-src { min-width: 125px; }
+
+/* 03.12.2026 note under the Vehicle Sales chart */
+.db-note-sm { margin: .25rem 0 0; font-size: .78rem; color: #878a99; a { font-weight: 500; } }
