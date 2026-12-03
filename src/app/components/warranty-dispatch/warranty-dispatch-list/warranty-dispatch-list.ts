@@ -46,8 +46,35 @@ export class WarrantyDispatchList implements OnInit {
     this.searchDispatches();
   }
 
+  // searchDispatches(): void {
+  //   const dealerCode = this.storageService.getDealerCode();
+  //   const filter = {
+  //     dealerCode: dealerCode,
+  //     dateFrom: this.dateFrom,
+  //     dateTo: this.dateTo,
+  //     slipNo: this.slipNo,
+  //     pageNumber: 1,
+  //     pageSize: 100
+  //   };
+
+
+  //   this.dispatchService.searchWarrantyDispatch(filter).subscribe({
+  //     next: (res: any) => {
+  //       this.dispatchList = res.items || res.Items || (Array.isArray(res) ? res : []);
+  //     },
+  //     error: (err) => {
+  //       console.error('Error fetching dispatch list:', err);
+  //       this.toaster.show('Failed to load dispatch list.', { classname: 'bg-danger text-white', delay: 3000 });
+  //     }
+  //   });
+  // }
+
+
   searchDispatches(): void {
-    const dealerCode = this.storageService.getDealerCode();
+    const role = (this.storageService.getRole() || '').toLowerCase();
+    const isAdminUser = role === 'admin' || role === 'superadmin';
+    const dealerCode = isAdminUser ? null : this.storageService.getDealerCode();
+
     const filter = {
       dealerCode: dealerCode,
       dateFrom: this.dateFrom,
@@ -56,7 +83,6 @@ export class WarrantyDispatchList implements OnInit {
       pageNumber: 1,
       pageSize: 100
     };
-
 
     this.dispatchService.searchWarrantyDispatch(filter).subscribe({
       next: (res: any) => {

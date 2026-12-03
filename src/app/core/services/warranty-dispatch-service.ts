@@ -23,8 +23,8 @@ export class WarrantyDispatchService {
  }
 
  getWarrantyDispatchById(id: any): Observable<any> {
-    return this.httpClient.get(`${this.baseUrl}/WarrantyDispatch/GetWarrantyDispatchById?id=${id}`);
-  }
+  return this.httpClient.get(`${this.baseUrl}/WarrantyDispatch/GetWarrantyDispatchById?id=${id}`);
+}
 
   searchWarrantyDispatch(filter: any): Observable<any> {
     return this.httpClient.post(`${this.baseUrl}/WarrantyDispatch/SearchWarrantyDispatch`, filter);
