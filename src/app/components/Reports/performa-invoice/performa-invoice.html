@@ -1,6 +1,6 @@
 <!-- src\app\components\Reports\performa-invoice\performa-invoice.html -->
 <div class="a4-page mx-auto bg-white p-3">
-  <div class="d-flex justify-content-end align-items-end gap-1">
+  <div class="invoice-actions d-flex justify-content-end align-items-end gap-1">
     <button type="button" class="btn btn-sm btn-primary" (click)="goBack()"> Back </button>
     <button type="button" class="btn btn-sm btn-primary" (click)="printInvoice()">
       Print
@@ -8,44 +8,32 @@
   </div>
   <div id="reportContent">
     <!-- HEADER -->
-    <div class="d-flex justify-content-between align-items-start border-bottom pb-1">
-
-      <!-- Company Details -->
-      <div class="text-center flex-grow-1">
-        <h6 class="mb-0 fw-bold text-uppercase">{{ dealer?.compname }}</h6>
-
+    <div class="invoice-header">
+      <div class="invoice-logo">
+        <img src="assets/images/BGaussLightLogo.png" alt="BGauss Logo">
+      </div>
+      <div class="invoice-company-details">
+        <h5 class="mb-1 fw-bold text-uppercase">{{ dealer?.compname }}</h5>
         <div class="small">
-          {{ dealer?.adress1 }} {{ dealer?.adress2 }}<br>
-
-          {{ dealer?.city }} - {{ dealer?.pin }} - {{ dealer?.state }}
-          - Phone No.: {{ dealer?.mobile }}<br>
-
-          Email: {{ dealer?.email }}<br>
-
-          GSTIN No.: {{ dealer?.compgstinNo }}<br>
-
-          PAN No.: {{ dealer?.pan }}<br>
-
-          Trade Certificate No.: {{ dealer?.tradCert }}
+          <div class="invoice-dealer-address">{{ dealerAddress }}</div>
+          <div>{{ dealer?.city }} - {{ dealer?.pin }} - {{ dealer?.state }} - Phone No.: {{ dealer?.mobile }}</div>
+          <div>Email: {{ dealer?.email }}</div>
+          <div>GSTIN No.: {{ dealer?.compgstinNo || '-' }}</div>
+          <div>PAN No.: {{ dealer?.pan || '-' }}</div>
+          <div>Trade Certificate No.: {{ dealer?.tradCert || dealer?.tradeCert || '-' }}</div>
         </div>
       </div>
-
-      <!-- Logo -->
-      <div class="ms-3 mt-5">
-        <img src="assets/images/BGaussLightLogo.png" alt="BGauss Logo" height="40">
-      </div>
-
     </div>
 
-    <div class="text-center border-bottom pb-1">
+    <div class="invoice-title text-center">
       <h6 class="mb-0 fw-bold text-uppercase">
         {{ isInvoiced ? 'TAX INVOICE' : 'PROFORMA INVOICE' }}
       </h6>
     </div>
     <!-- CUSTOMER DETAILS -->
-    <table class="w-100 small custom-table mt-1">
+    <table class="w-100 small custom-table customer-details-table mt-2">
       <tr>
-        <td colspan="4"><b>Customer Details</b></td>
+        <td colspan="4" class="customer-details-heading"><b>Customer Details</b></td>
       </tr>
 
       <tr>
@@ -107,7 +95,7 @@
     </table>
 
     <!-- VEHICLE TABLE -->
-    <table class="table table-bordered small mt-2">
+    <table class="table table-bordered small mt-2 invoice-table vehicle-invoice-table">
       <thead>
         <tr>
           <th>S.No.</th>
@@ -138,7 +126,7 @@
     <div class="dashed"></div>
 
     <!-- TAX -->
-    <table class="small w-100">
+    <table class="small w-100 invoice-amount-table">
 
       <tr *ngIf="invoiceType !== 'ex' && amounts.preGstDiscount > 0">
         <td>Pre GST Discount</td>
@@ -180,7 +168,7 @@
     <div class="dashed"></div>
 
     <!-- TOTAL -->
-    <table class="small w-100">
+    <table class="small w-100 invoice-amount-table">
       <!-- <tr>
         <td><b>Ex-Showroom Price</b></td>
         <td class="text-end"><b>{{ amounts.exShowroom | number:'1.2-2' }}</b></td>
@@ -240,7 +228,7 @@
 
     </table>
     <!-- EXTRA CHARGES -->
-    <table class="table table-bordered small mt-2"
+    <table class="table table-bordered small mt-2 invoice-table"
       *ngIf="(saleBill?.hpamount || saleBill?.handlingCharges || saleBill?.noPlateAmount || saleBill?.accessoryAmount) && invoiceType === 'onroad'">
 
       <thead>
@@ -283,7 +271,7 @@
     <div class="dashed"></div>
 
     <!-- AMOUNT IN WORDS -->
-    <table class="small w-100">
+    <table class="small w-100 invoice-amount-table">
       <tr>
 
         <td>
@@ -327,7 +315,7 @@
     <div class="dashed"></div>
 
     <!-- BATTERY DETAILS -->
-    <table class="table table-bordered small">
+    <table class="table table-bordered small invoice-table">
       <thead>
         <tr>
           <th>Battery Sr. No.</th>
@@ -349,7 +337,7 @@
     </table>
 
     <!-- CHARGER DETAILS -->
-    <table class="table table-bordered small">
+    <table class="table table-bordered small invoice-table">
       <thead>
         <tr>
           <th>Charger No.</th>

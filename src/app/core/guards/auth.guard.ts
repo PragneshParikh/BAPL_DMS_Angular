@@ -24,20 +24,25 @@ export class AuthGuard {
         }
 
         const requestedUrl = state.url;
+        const requestedPath = requestedUrl.split(/[?#]/, 1)[0];
 
         if (requestedUrl === '/' || requestedUrl === '') {
             return true;
         }
 
+        const role = (this.storageService.getRole() || '').toLowerCase().trim();
+        if (requestedPath === '/api-tracking' && role !== 'superadmin') {
+            this.router.navigate(['/']);
+            return false;
+        }
+
         // SuperAdmin / Admin can open every page - same rule the API applies
         // to the sidebar (/api/menu), so menu and page access stay consistent.
-        const role = (this.storageService.getRole() || '').toLowerCase().trim();
         if (role === 'superadmin' || role === 'admin') {
             return true;
         }
 
         const normalizedRole = role.replace(/[^a-z]/g, '');
-        const requestedPath = requestedUrl.split(/[?#]/, 1)[0];
         if (requestedPath === '/ffir-report'
             && (normalizedRole === 'dealer' || normalizedRole === 'bgemployee')) {
             return true;

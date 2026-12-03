@@ -9,6 +9,7 @@ import { DealerDropdownItem } from '../../../ViewModels/models/UnifiedSaleReport
 import { ModelWiseStockPivotRow, ModelWiseStockCountFilter } from '../../../ViewModels/models/Model wise stock count.model';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { ActivatedRoute } from '@angular/router';
 @Component({
   selector: 'app-model-wise-current-stock',
   standalone: true,
@@ -21,6 +22,7 @@ export class ModelWiseCurrentStockComponent implements OnInit {
 
   private reportService = inject(ReportService);
   private fb            = inject(FormBuilder);
+  private route         = inject(ActivatedRoute);
 
   filterForm!: FormGroup;
   dealerList: DealerDropdownItem[] = [];
@@ -63,6 +65,7 @@ export class ModelWiseCurrentStockComponent implements OnInit {
     });
 
     this.initDates();
+    this.applyQueryParams();
     this.loadDealers();
     this.loadReport();
   }
@@ -76,7 +79,21 @@ export class ModelWiseCurrentStockComponent implements OnInit {
     });
   }
 
-  toISO(d: Date): string { return d.toISOString().split('T')[0]; }
+  // 02.12.2026 local date - toISOString() is UTC, so in IST the 1st of the month became the last day of the previous month
+  toISO(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // 02.12.2026 dashboard drill-down: ?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd&dealerCode=X override the defaults
+  private applyQueryParams(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const ok = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const patch: Record<string, string> = {};
+    if (ok(q.get('fromDate'))) patch['fromDate'] = q.get('fromDate')!;
+    if (ok(q.get('toDate')))   patch['toDate']   = q.get('toDate')!;
+    if (q.get('dealerCode'))   patch['dealerCode'] = q.get('dealerCode')!;
+    if (Object.keys(patch).length) this.filterForm.patchValue(patch);
+  }
 
   loadDealers(): void {
     this.reportService.getDealerDropdown().subscribe({

@@ -13,6 +13,7 @@ import { ReportService } from '../../../core/services/report.service';
 import { LedgerMasterService } from '../../../core/services/ledger-master';
 import { LedgerMaster } from '../../../ViewModels/LedgerMasterViewModel';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { ActivatedRoute } from '@angular/router';
 import {
   DealerDropdownItem,
   UnifiedSaleReportViewModel,
@@ -36,6 +37,7 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
   private ledgerMasterService = inject(LedgerMasterService);
   private fb                  = inject(FormBuilder);
   private storage             = inject(StorageService);
+  private route               = inject(ActivatedRoute);
   private autoSub?: Subscription;
   /** a newer load was started - drop the older response (auto search fires often) */
   private loadSeq = 0;
@@ -92,6 +94,7 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
 
     this.initDates();
+    this.applyQueryParams();
 
     if (this.isSuperAdmin) {
       this.loadDealers();
@@ -131,6 +134,17 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
     // the exact-case check hid the Dealer filter for SuperAdmin. Same check as the other pages.
     const role = (this.storage.getRole() || '').toLowerCase();
     return role === 'superadmin' || role === 'admin';   // the API shows all dealers to both
+  }
+
+  // 02.12.2026 dashboard drill-down: ?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd&dealerCode=X override the defaults
+  private applyQueryParams(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const ok = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const patch: Record<string, string> = {};
+    if (ok(q.get('fromDate'))) patch['fromDate'] = q.get('fromDate')!;
+    if (ok(q.get('toDate')))   patch['toDate']   = q.get('toDate')!;
+    if (q.get('dealerCode'))   patch['dealerCode'] = q.get('dealerCode')!;
+    if (Object.keys(patch).length) this.filterForm.patchValue(patch, { emitEvent: false });
   }
 
   initDates(): void {

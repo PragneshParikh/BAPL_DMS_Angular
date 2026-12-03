@@ -4,13 +4,51 @@
   <div class="card-header d-flex justify-content-between align-items-center">
 
     <div class="d-flex align-items-center gap-2">
-      <!-- Service Card History dropdown (JobCardScanner job cards of this chassis, every dealer) -->
+      <!-- Model service schedule for the selected chassis -->
       <div ngbDropdown class="d-inline-block">
         <button class="btn btn-primary btn-sm" ngbDropdownToggle [disabled]="!f.chassisNo">
-          Service History ({{ history.length }})
+          Service Schedule
         </button>
         <div ngbDropdownMenu class="p-2 shadow-lg b2b-dd">
-          <ng-container *ngTemplateOutlet="historyTable"></ng-container>
+          <div class="table-responsive service-history-table">
+            <table class="table table-bordered table-sm mb-0 text-nowrap">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th>Sr.No</th><th>Service Head</th><th>Service Type</th><th>Service Seq</th>
+                  <th>Service Date</th><th>Grace Date</th><th>Status</th><th>Dealer Name</th><th>Job Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngIf="serviceScheduleLoading">
+                  <td colspan="9" class="text-center text-muted">Loading model service schedule...</td>
+                </tr>
+                <tr *ngFor="let item of serviceSchedules; let i = index">
+                  <td>{{ i + 1 }}</td>
+                  <td>{{ item.serviceHead }}</td>
+                  <td>{{ item.serviceType }}</td>
+                  <td>{{ item.serviceSeq }}</td>
+                  <td>{{ item.dueDate | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ item.graceDate | date:'dd/MM/yyyy' }}</td>
+                  <td>
+                    <span class="badge" [ngClass]="{
+                      'bg-primary': item.serviceStatus === 'Upcoming',
+                      'bg-success': item.serviceStatus === 'Availed',
+                      'bg-danger': item.serviceStatus === 'Lapsed'
+                    }">{{ item.serviceStatus }}</span>
+                  </td>
+                  <td>{{ item.dealerName }}</td>
+                  <td>{{ item.jobDate | date:'dd/MM/yyyy' }}</td>
+                </tr>
+                <tr *ngIf="!serviceScheduleLoading && !serviceSchedules.length">
+                  <td colspan="9" class="text-center text-muted">
+                    {{ f.chassisNo && f.model && f.purchaseDate
+                      ? 'No service schedules are configured for this OEM model.'
+                      : 'Select a chassis with a model and sale date to view its service schedule.' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
       <button class="btn btn-primary btn-sm mb-0" type="button"
@@ -268,7 +306,7 @@
               </div>
               <div class="col-md-4">
                 <label>Model Name <span class="text-danger" *ngIf="!vehicleLocked && !ro">*</span></label>
-                <input class="form-control form-control-sm" [(ngModel)]="f.model" [readonly]="ro || vehicleLocked"
+                <input class="form-control form-control-sm" [(ngModel)]="f.model" (ngModelChange)="refreshServiceSchedules()" [readonly]="ro || vehicleLocked"
                   [class.bg-light]="ro || vehicleLocked" [class.is-invalid]="submitted && !vehicleLocked && !f.model">
               </div>
               <div class="col-md-4">
@@ -287,7 +325,7 @@
               </div>
               <div class="col-md-4">
                 <label>Sale Date</label>
-                <input type="date" class="form-control form-control-sm" [(ngModel)]="f.purchaseDate" [readonly]="ro || (vehicleLocked && !!card?.vehicle?.purchaseDate)"
+                <input type="date" class="form-control form-control-sm" [(ngModel)]="f.purchaseDate" (ngModelChange)="refreshServiceSchedules()" [readonly]="ro || (vehicleLocked && !!card?.vehicle?.purchaseDate)"
                   [class.bg-light]="ro || (vehicleLocked && !!card?.vehicle?.purchaseDate)">
               </div>
               <div class="col-md-4">

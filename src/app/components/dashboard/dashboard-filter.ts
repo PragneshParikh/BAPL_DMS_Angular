@@ -7,6 +7,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DateRange, FyOption, defaultRange, fmtRange, fyOptions, isoDate } from './dashboard-kit';
 
+/** 1st of this month (yyyy-MM-dd) */
+export function monthStart(today = new Date()): string { return isoDate(new Date(today.getFullYear(), today.getMonth(), 1)); }
+
 @Component({
   selector: 'app-db-filter',
   standalone: true,
@@ -16,6 +19,7 @@ import { DateRange, FyOption, defaultRange, fmtRange, fyOptions, isoDate } from 
       <div class="dbf-field dbf-fy">
         <label for="dbf-fy">Financial Year</label>
         <select id="dbf-fy" class="form-select" [ngModel]="fy" (ngModelChange)="pickFy($event)" [disabled]="loading">
+          @if (showSelect) { <option value="select">Select</option> }
           <option value="all">All years (from 01.01.2020)</option>
           @for (f of fys; track f.key) { <option [value]="f.key">{{ f.label }}</option> }
           <option value="custom" disabled>Custom range</option>
@@ -63,6 +67,8 @@ export class DashboardFilter implements OnChanges {
   @Input() from = defaultRange().from;
   @Input() to = defaultRange().to;
   @Input() loading = false;
+  /** 02.12.2026 - overview: first option "Select" = no financial year picked (the dates are this month by default) */
+  @Input() showSelect = false;
   @Output() rangeChange = new EventEmitter<DateRange>();
 
   readonly fys: FyOption[] = fyOptions();
@@ -75,6 +81,7 @@ export class DashboardFilter implements OnChanges {
 
   pickFy(key: string): void {
     this.fy = key;
+    if (key === 'select') { this.emit(monthStart(), this.today); return; }
     const r = key === 'all' ? defaultRange() : this.fys.find(f => f.key === key);
     if (r) this.emit(r.from, r.to);
   }
@@ -98,6 +105,6 @@ export class DashboardFilter implements OnChanges {
   private matchFy(from: string, to: string): string {
     const d = defaultRange();
     if (from === d.from && to === d.to) return 'all';
-    return this.fys.find(f => f.from === from && f.to === to)?.key ?? 'custom';
+    return this.fys.find(f => f.from === from && f.to === to)?.key ?? (this.showSelect ? 'select' : 'custom');
   }
 }

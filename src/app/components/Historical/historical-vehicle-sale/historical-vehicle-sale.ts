@@ -6,7 +6,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgbDropdownModule, NgbModal, NgbModalModule } from '@ng-bootstrap/ng-bootstrap';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { ReportService } from '../../../core/services/report.service';
 import { StorageService } from '../../../core/services/storage';
@@ -58,13 +58,15 @@ export class HistoricalVehicleSale implements OnInit, OnDestroy {
     private api: HistoricalVehicleSaleService,
     private reportService: ReportService,
     private storage: StorageService,
-    private modal: NgbModal
+    private modal: NgbModal,
+    private route: ActivatedRoute
   ) { }
 
   ngOnInit(): void {
     const role = (this.storage.getRole() || '').trim().toLowerCase();
     this.isAdmin = ['superadmin', 'admin', 'administrator'].includes(role);
     this.setDefaultDates();
+    this.applyQueryParams();
     this.loadDealers();
     this.load();
   }
@@ -86,13 +88,23 @@ export class HistoricalVehicleSale implements OnInit, OnDestroy {
     this.toDate = this.ymd(now);
   }
 
+  /** 02.12.2026 dashboard drill-down: ?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd&dealerCode=A,B override the defaults */
+  private applyQueryParams(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const ok = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    if (ok(q.get('fromDate'))) this.fromDate = q.get('fromDate')!;
+    if (ok(q.get('toDate'))) this.toDate = q.get('toDate')!;
+    const dc = q.get('dealerCode');
+    if (dc) this.dealerCodes = dc.split(',').map(c => c.trim()).filter(Boolean);
+  }
+
   /** the API already limits the dropdown to the user's own (mapped) dealers */
   private loadDealers(): void {
     this.reportService.getDealerDropdown().pipe(takeUntil(this.destroy$)).subscribe({
       next: (list: any[]) => {
         this.dealerOptions = (list || []).map(d => ({ value: d.dealerCode, label: d.dealerName || d.dealerCode }));
         // a single-dealer login: preselect it
-        if (!this.isAdmin && this.dealerOptions.length === 1) this.dealerCodes = [this.dealerOptions[0].value];
+        if (!this.isAdmin && this.dealerOptions.length === 1 && !this.dealerCodes.length) this.dealerCodes = [this.dealerOptions[0].value];
       },
       error: () => (this.dealerOptions = [])
     });

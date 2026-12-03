@@ -1,0 +1,10 @@
+.repo-chassis-dropdown {
+  display: block;
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 1050;
+}
+
+.repo-chassis-dropdown .dropdown-item {
+  white-space: normal;
+}
