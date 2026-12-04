@@ -84,6 +84,17 @@ export class ReceiptEntryService {
     );
   }
 
+  sendLeadEmailOtp(leadId: number, email: string) {
+    return this.http.post<{ message: string }>(`${this.apiUrl}/ReceiptEntry/sendLeadEmailOtp`, { leadId, email });
+  }
+
+  verifyLeadEmailOtp(leadId: number, email: string, otp: string) {
+    return this.http.post<{ verified: boolean }>(
+      `${this.apiUrl}/ReceiptEntry/verifyLeadEmailOtp`,
+      { leadId, email, otp }
+    );
+  }
+
   downloadReceiptExcel() {
     return this.http.get(
       `${this.apiUrl}/ReceiptEntry/download`,

@@ -63,10 +63,10 @@ export class ChassisSearchService {
     return this.httpClient.get<any[]>(`${this.baseUrl}/chassis-details/soldChassis`);
   }
 
-   searchVehicleSalesChassis(searchText: string, pageIndex: number) {
-     return this.httpClient.get<{ chassisNo: string[]; hasMore: boolean }>(
+   searchVehicleSalesChassis(searchText: string, pageIndex: number, searchCriteria = 'chassis') {
+     return this.httpClient.get<{ chassisNo: string[]; regNo: string[]; hasMore: boolean }>(
        `${this.baseUrl}/JobCard/SearchVehicleSalesChassis`,
-       { params: { searchText, pageIndex } }
+       { params: { searchText, pageIndex, searchCriteria } }
      );
    }
 
