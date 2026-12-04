@@ -44,6 +44,7 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
   private soldChassisSearchRequestId = 0;
   private soldChassisPageIndex = 0;
   private soldChassisSearchTerm = '';
+  private soldChassisSearchCriteria = 'chassis';
   private vehicleSearchSubscription?: Subscription;
   insurance: any;
   filteredInsurance: any[];
@@ -99,19 +100,18 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
   }
 
   onSearchCriteriaChange(): void {
-    if (this.searchCriteria !== 'chassis') {
-      if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
-      this.soldChassisSearchRequestId++;
-      this.filteredSoldChassis = [];
-      this.showSoldChassisDropdown = false;
-      this.hasMoreSoldChassisMatches = false;
-      this.soldChassisLoading = false;
-    }
+    if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
+    this.soldChassisSearchRequestId++;
+    this.filteredSoldChassis = [];
+    this.showSoldChassisDropdown = false;
+    this.hasMoreSoldChassisMatches = false;
+    this.soldChassisLoading = false;
+    this.filterSoldChassis();
   }
 
   filterSoldChassis(): void {
     const term = this.searchValue.trim();
-    if (this.searchCriteria !== 'chassis' || term.length < 2) {
+    if (term.length < 2) {
       if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
       this.soldChassisSearchRequestId++;
       this.filteredSoldChassis = [];
@@ -125,6 +125,7 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
     this.soldChassisSearchRequestId++;
     const requestId = this.soldChassisSearchRequestId;
     this.soldChassisSearchTerm = term;
+    this.soldChassisSearchCriteria = this.searchCriteria;
     this.soldChassisPageIndex = 0;
     this.filteredSoldChassis = [];
     this.hasMoreSoldChassisMatches = false;
@@ -149,10 +150,11 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
   }
 
   private loadSoldChassisPage(term: string, pageIndex: number, requestId: number, append: boolean): void {
-    this.chassisService.searchVehicleSalesChassis(term, pageIndex).subscribe({
+    this.chassisService.searchVehicleSalesChassis(term, pageIndex, this.soldChassisSearchCriteria).subscribe({
       next: result => {
         if (requestId !== this.soldChassisSearchRequestId || term !== this.soldChassisSearchTerm) return;
-        const page = (result?.chassisNo || []).map(chassisNo => ({ chassisNo }));
+        const values = this.soldChassisSearchCriteria === 'regNo' ? result?.regNo : result?.chassisNo;
+        const page = (values || []).map(value => ({ chassisNo: value }));
         this.filteredSoldChassis = append ? [...this.filteredSoldChassis, ...page] : page;
         this.soldChassisPageIndex = pageIndex;
         this.hasMoreSoldChassisMatches = result?.hasMore ?? false;

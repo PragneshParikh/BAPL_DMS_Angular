@@ -514,7 +514,7 @@
             </div>
             <div class="col-md-6">
                 <label>Search Text</label>
-                <input type="text" class="form-control" [(ngModel)]="searchText" (input)="onSearchInput($event)"
+                <input type="text" class="form-control" [(ngModel)]="searchText" name="leadSearchText" (input)="onSearchInput($event)"
                     [class.is-invalid]="searchType === 'Mobile No' && isSearchMobileInvalid" />
                 <div *ngIf="searchType === 'Mobile No' && isSearchMobileInvalid" class="text-danger mt-1">
                     Enter valid 10-digit mobile number
@@ -529,51 +529,121 @@
             <div class="row mb-2">
                 <div class="col-md-4">
                     <label>Party Name</label>
-                    <input type="text" class="form-control" [value]="leadResult.name" readonly>
+                    <input type="text" class="form-control" [(ngModel)]="leadResult.name" name="leadPartyName">
                 </div>
                 <div class="col-md-4">
                     <label>Contact Person</label>
-                    <input type="text" class="form-control" [value]="leadResult.name" readonly>
+                    <input type="text" class="form-control" [(ngModel)]="leadResult.name" name="leadContactPerson">
                 </div>
                 <div class="col-md-4">
                     <label>Address-1</label>
-                    <input type="text" class="form-control" [value]="leadResult.brancharea" readonly>
+                    <input type="text" class="form-control" [(ngModel)]="leadResult.brancharea" name="leadAddress1">
                 </div>
             </div>
             <div class="row mb-2">
                 <div class="col-md-4">
                     <label>Address-2</label>
-                    <input type="text" class="form-control" [value]="leadResult.area" readonly>
+                    <input type="text" class="form-control" [(ngModel)]="leadResult.area" name="leadAddress2">
                 </div>
                 <div class="col-md-4">
                     <label>State Name</label>
-                    <input type="text" class="form-control" [value]="leadResult.state" readonly>
+                    <input type="text" class="form-control" [(ngModel)]="leadResult.state" name="leadState">
                 </div>
                 <div class="col-md-4">
                     <label>City Name</label>
-                    <input type="text" class="form-control" [value]="leadResult.city" readonly>
+                    <input type="text" class="form-control" [(ngModel)]="leadResult.city" name="leadCity">
                 </div>
             </div>
             <div class="row mb-2">
                 <div class="col-md-4">
                     <label>Mobile No</label>
-                    <input type="text" class="form-control" [value]="leadResult.mobile" readonly>
+                    <input type="text" class="form-control" [value]="leadResult.mobile" name="leadMobile" readonly>
                 </div>
                 <div class="col-md-4">
                     <label>Email</label>
-                    <input type="text" class="form-control" [value]="leadResult.email" readonly>
+                    <div class="lead-email-control">
+                        <input type="email" class="form-control" [(ngModel)]="leadResult.email" name="leadEmail"
+                            (ngModelChange)="onLeadEmailChange($event)"
+                            [disabled]="leadEmailVerified"
+                            [class.is-invalid]="!!leadResult.email && !isValidLeadEmail(leadResult.email)">
+                        <span *ngIf="leadEmailVerified" class="lead-email-verified" aria-live="polite">
+                            <span aria-hidden="true">✓</span> Verified
+                        </span>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary w-100 mt-2"
+                        (click)="sendLeadEmailOtp()"
+                        [disabled]="leadEmailVerified || sendingLeadEmailOtp || !isValidLeadEmail(leadResult.email)">
+                        {{ sendingLeadEmailOtp ? 'Sending code...' : 'Send verification code' }}
+                    </button>
+                    <small *ngIf="leadResult.email && !isValidLeadEmail(leadResult.email)" class="text-danger">
+                        Enter a valid email address.
+                    </small>
                 </div>
                 <div class="col-md-4">
                     <label>PinCode</label>
-                    <input type="text" class="form-control" [value]="leadResult.pincode" readonly>
+                    <input type="text" class="form-control" [(ngModel)]="leadResult.pincode" name="leadPinCode">
                 </div>
             </div>
             <div class="row mt-3 text-end">
                 <div class="col-md-12">
                     <button class="btn btn-light btn-sm ms-2" (click)="modal.dismiss()">Close</button>
-                    <button class="btn btn-primary btn-sm" (click)="approveLead(modal)">Accept</button>
+                    <button class="btn btn-primary btn-sm" (click)="approveLead(modal)"
+                        [disabled]="!leadEmailVerified || !isValidLeadEmail(leadResult.email)">Accept</button>
                 </div>
             </div>
         </div>
+    </div>
+</ng-template>
+
+<ng-template #LeadEmailOtpModal let-modal>
+    <div class="modal-header lead-otp-header">
+        <div>
+            <div class="lead-otp-eyebrow">EMAIL SECURITY</div>
+            <h5 class="modal-title mb-0">Verify your email</h5>
+        </div>
+        <button type="button" class="btn-close btn-close-white" aria-label="Close" (click)="modal.dismiss()"></button>
+    </div>
+    <div class="modal-body lead-otp-body">
+        <div class="lead-otp-mail-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4.5 6.75h15A1.75 1.75 0 0 1 21.25 8.5v9a1.75 1.75 0 0 1-1.75 1.75h-15A1.75 1.75 0 0 1 2.75 17.5v-9A1.75 1.75 0 0 1 4.5 6.75Z"
+                    stroke="currentColor" stroke-width="1.7" />
+                <path d="m3.5 8 8.5 6 8.5-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                    stroke-linejoin="round" />
+            </svg>
+        </div>
+        <p class="lead-otp-intro">We sent a 6-digit verification code to</p>
+        <div class="lead-otp-email">{{ leadOtpEmail }}</div>
+        <p class="lead-otp-hint" *ngIf="otpSecondsRemaining > 0">
+            Enter the code below. It expires in {{ formatLeadOtpCountdown(otpSecondsRemaining) }}.
+        </p>
+        <p class="lead-otp-hint text-danger" *ngIf="otpSecondsRemaining === 0">
+            The code has expired. Request a new code to continue.
+        </p>
+        <p class="lead-otp-hint text-warning" *ngIf="leadOtpNeedsResend && otpSecondsRemaining > 0">
+            For security, request a new code to continue.
+        </p>
+        <div class="lead-otp-digits" role="group" aria-label="6-digit email verification code">
+            <input *ngFor="let digit of leadOtpDigits; let i = index" [id]="'leadOtpDigit' + i"
+                class="lead-otp-digit" type="text" inputmode="numeric" [attr.maxlength]="i === 0 ? 6 : 1"
+                [attr.autocomplete]="i === 0 ? 'one-time-code' : 'off'"
+                [attr.aria-label]="'Digit ' + (i + 1)" [value]="digit"
+                (input)="onLeadOtpDigitInput($event, i)" (paste)="onLeadOtpPaste($event, i)"
+                (keydown)="onLeadOtpKeydown($event, i)">
+        </div>
+    </div>
+    <div class="modal-footer lead-otp-footer">
+        <button type="button" class="btn btn-outline-primary" (click)="resendLeadEmailOtp()"
+            [disabled]="sendingLeadEmailOtp || otpResendCooldownRemaining > 0">
+            <ng-container *ngIf="sendingLeadEmailOtp">Sending...</ng-container>
+            <ng-container *ngIf="!sendingLeadEmailOtp && otpResendCooldownRemaining > 0">
+                Resend OTP ({{ formatLeadOtpCountdown(otpResendCooldownRemaining) }})
+            </ng-container>
+            <ng-container *ngIf="!sendingLeadEmailOtp && otpResendCooldownRemaining === 0">Resend OTP</ng-container>
+        </button>
+        <button type="button" class="btn btn-primary px-4" (click)="verifyLeadEmailOtp(modal)"
+            [disabled]="verifyingLeadEmailOtp || !isLeadOtpValid() || otpSecondsRemaining === 0 || leadOtpNeedsResend">
+            {{ verifyingLeadEmailOtp ? 'Verifying...' : 'Verify email' }}
+        </button>
     </div>
 </ng-template>

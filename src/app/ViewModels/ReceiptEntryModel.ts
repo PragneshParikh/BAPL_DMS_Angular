@@ -65,6 +65,8 @@ export interface ReceiptEntryAddViewModel {
   receiptNo: string;
   saleType?: string;
   bookingId?: string;
+  leadId?: number;
+  leadEmail?: string;
   partyName?: string;
   financier?: string;
   productCode: string;

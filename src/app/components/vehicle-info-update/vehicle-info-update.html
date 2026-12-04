@@ -36,10 +36,10 @@
                     <div class="dropdown-menu show w-100 vehicle-chassis-dropdown"
                         *ngIf="showSoldChassisDropdown">
                         <div class="dropdown-item text-muted" *ngIf="soldChassisLoading">
-                            Loading sold chassis...
+                            Loading matches...
                         </div>
                         <div class="dropdown-item text-danger" *ngIf="soldChassisLoadFailed">
-                            Sold chassis list could not be loaded.
+                            Suggestions could not be loaded.
                         </div>
                         <button type="button" class="dropdown-item" *ngFor="let item of filteredSoldChassis"
                             (mousedown)="selectSoldChassis(item)">
@@ -47,12 +47,12 @@
                         </button>
                         <div class="dropdown-item text-muted"
                             *ngIf="!soldChassisLoading && !soldChassisLoadFailed && filteredSoldChassis.length === 0">
-                            No sold chassis match this search.
+                            No matches found.
                         </div>
                         <button type="button" class="dropdown-item text-primary"
                             *ngIf="hasMoreSoldChassisMatches && !soldChassisLoading"
                             (mousedown)="$event.preventDefault(); loadMoreSoldChassisMatches()">
-                            Load more chassis
+                            Load more
                         </button>
                     </div>
                 </div>
