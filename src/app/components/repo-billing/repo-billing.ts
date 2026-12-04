@@ -32,6 +32,7 @@ export class RepoBilling {
   private soldChassisSearchRequestId = 0;
   private soldChassisPageIndex = 0;
   private soldChassisSearchTerm = '';
+  private soldChassisSearchCriteria = 'chassis';
 
   vehicleDetails: any = this.createEmptyVehicleDetails();
   // dealerDetails: any = {
@@ -112,7 +113,7 @@ export class RepoBilling {
 
   filterSoldChassis(): void {
     const term = String(this.formData.chassisNumber || '').trim();
-    if (this.formData.searchCriteria !== 'chassis' || term.length < 2) {
+    if (term.length < 2) {
       if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
       this.soldChassisSearchRequestId++;
       this.filteredSoldChassis = [];
@@ -126,6 +127,7 @@ export class RepoBilling {
     this.soldChassisSearchRequestId++;
     const requestId = this.soldChassisSearchRequestId;
     this.soldChassisSearchTerm = term;
+    this.soldChassisSearchCriteria = this.formData.searchCriteria;
     this.soldChassisPageIndex = 0;
     this.filteredSoldChassis = [];
     this.hasMoreSoldChassisMatches = false;
@@ -151,10 +153,11 @@ export class RepoBilling {
   }
 
   private loadSoldChassisPage(term: string, pageIndex: number, requestId: number, append: boolean): void {
-    this.chassisSearchService.searchVehicleSalesChassis(term, pageIndex).subscribe({
+    this.chassisSearchService.searchVehicleSalesChassis(term, pageIndex, this.soldChassisSearchCriteria).subscribe({
       next: result => {
         if (requestId !== this.soldChassisSearchRequestId || term !== this.soldChassisSearchTerm) return;
-        const page = (result?.chassisNo || []).map(chassisNo => ({ chassisNo }));
+        const values = this.soldChassisSearchCriteria === 'regNo' ? result?.regNo : result?.chassisNo;
+        const page = (values || []).map(value => ({ chassisNo: value }));
         this.filteredSoldChassis = append ? [...this.filteredSoldChassis, ...page] : page;
         this.soldChassisPageIndex = pageIndex;
         this.hasMoreSoldChassisMatches = result?.hasMore ?? false;

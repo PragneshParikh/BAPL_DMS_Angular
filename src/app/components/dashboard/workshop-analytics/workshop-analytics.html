@@ -8,7 +8,7 @@
     <a class="btn btn-primary btn-sm" [routerLink]="links.jobCards"><i class="ri-file-chart-line me-1"></i>Full Report</a>
   </div>
 </div>
-<app-db-filter [from]="from" [to]="to" [loading]="loading" (rangeChange)="onRange($event)"></app-db-filter>
+<app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
 
 @if (failed) {
   <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Job card data could not be loaded. Try again or open the full report.</div>
@@ -16,7 +16,7 @@
 
 <div class="row g-4 mb-4">
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-blue" [routerLink]="links.jobCards">
+    <a class="db-kpi v-blue" [routerLink]="links.jobCards" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Job Cards</span><span class="db-kpi-value">{{ loading ? '…' : num(totalJobs) }}</span>
         <span class="db-kpi-sub">{{ num(activeDealers) }} dealers with jobs</span></div>
       <span class="db-kpi-icon"><i class="ri-tools-line"></i></span>
@@ -24,7 +24,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-green" [routerLink]="links.jobCards">
+    <a class="db-kpi v-green" [routerLink]="links.jobCards" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Closed Jobs</span><span class="db-kpi-value">{{ loading ? '…' : num(completed) }}</span>
         <span class="db-kpi-sub">{{ closurePct }}% closure rate</span></div>
       <span class="db-kpi-icon"><i class="ri-checkbox-circle-line"></i></span>
@@ -32,7 +32,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-amber" [routerLink]="links.jobCards">
+    <a class="db-kpi v-amber" [routerLink]="links.jobCards" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Open Jobs</span><span class="db-kpi-value">{{ loading ? '…' : num(pending) }}</span>
         <span class="db-kpi-sub">Pending closure</span></div>
       <span class="db-kpi-icon"><i class="ri-time-line"></i></span>
@@ -40,7 +40,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-purple" [routerLink]="links.jobCards">
+    <a class="db-kpi v-purple" [routerLink]="links.jobCards" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Service Revenue</span><span class="db-kpi-value">{{ loading ? '…' : inr(revenue) }}</span>
         <span class="db-kpi-sub">Avg. {{ inr(avgJobValue) }} per job</span></div>
       <span class="db-kpi-icon"><i class="ri-money-rupee-circle-line"></i></span>

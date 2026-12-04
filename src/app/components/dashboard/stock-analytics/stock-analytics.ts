@@ -1,13 +1,15 @@
 // src\app\components\dashboard\stock-analytics\stock-analytics.ts
 // Stock Analytics - unsold vehicle stock from GET Report/model-wise-stock-count (dealer x model pivot),
-// for vehicles inwarded (invoice date) in the selected range. Default 01.01.2020 - today = all stock.
+// for vehicles inwarded (invoice date) in the selected range.
+// 04.12.2026: default = this month (Financial Year "Select"); KPI cards open the report with these dates;
+// Model Share removed; Stock by Model has its own Financial Year dropdown ("Select" = the page dates).
 import { AfterViewInit, Component, ElementRef, NgZone, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { ReportService } from '../../../core/services/report.service';
 import { ModelWiseStockPivotResponse, ModelWiseStockPivotRow } from '../../../ViewModels/models/Model wise stock count.model';
-import { DashboardBase, barChart, hBarChart, donutChart, COLORS, pct } from '../dashboard-kit';
+import { DashboardBase, barChart, hBarChart, COLORS, pct, fyOptions, FyOption, defaultRange, fmtRange } from '../dashboard-kit';
 import { DashboardFilter } from '../dashboard-filter';
 
 @Component({
@@ -20,15 +22,21 @@ import { DashboardFilter } from '../dashboard-filter';
 export class StockAnalytics extends DashboardBase implements OnInit, AfterViewInit {
   @ViewChild('byModel') modelEl?: ElementRef<HTMLDivElement>;
   @ViewChild('byDealer') dealerEl?: ElementRef<HTMLDivElement>;
-  @ViewChild('share') shareEl?: ElementRef<HTMLDivElement>;
 
   loading = false;
   failed = false;
   data: ModelWiseStockPivotResponse | null = null;
   search = '';
   hasData = false;
+  hasModelData = false;
   lastUpdated: Date | null = null;
   private viewReady = false;
+
+  // ---- Stock by Model: own Financial Year ('select' = same dates as the page)
+  readonly fys: FyOption[] = fyOptions();
+  modelFy = 'select';
+  modelData: ModelWiseStockPivotResponse | null = null;
+  modelLoading = false;
 
   constructor(private report: ReportService, zone: NgZone, router: Router) {
     super(zone, router);
@@ -41,9 +49,33 @@ export class StockAnalytics extends DashboardBase implements OnInit, AfterViewIn
     this.loading = true;
     this.failed = false;
     this.report.getModelWiseStockCountReport({ fromDate: this.from, toDate: this.to } as any).subscribe({
-      next: d => { this.data = d; this.loading = false; this.lastUpdated = new Date(); setTimeout(() => this.render()); },
+      next: d => { this.data = d; this.loading = false; this.lastUpdated = new Date(); if (this.modelFy === 'select') this.modelData = null; setTimeout(() => this.render()); },
       error: () => { this.data = null; this.failed = true; this.loading = false; setTimeout(() => this.render()); }
     });
+  }
+
+  /** range the Stock by Model chart uses */
+  get modelRange(): { from: string; to: string } {
+    if (this.modelFy === 'all') return defaultRange();
+    const f = this.fys.find(x => x.key === this.modelFy);
+    return f ? { from: f.from, to: f.to } : { from: this.from, to: this.to };
+  }
+  get modelRangeLabel(): string { const r = this.modelRange; return fmtRange(r.from, r.to); }
+
+  pickModelFy(key: string): void {
+    this.modelFy = key;
+    if (key === 'select') { this.modelData = null; setTimeout(() => this.render()); return; }
+    const r = this.modelRange;
+    this.modelLoading = true;
+    this.report.getModelWiseStockCountReport({ fromDate: r.from, toDate: r.to } as any).subscribe({
+      next: d => { this.modelData = d; this.modelLoading = false; setTimeout(() => this.render()); },
+      error: () => { this.modelData = null; this.modelLoading = false; setTimeout(() => this.render()); }
+    });
+  }
+
+  openModelStock(): void {
+    const r = this.modelRange;
+    this.go(this.links.modelStock, { fromDate: r.from, toDate: r.to });
   }
 
   // ---------------------------------------------------------------- KPIs
@@ -75,31 +107,31 @@ export class StockAnalytics extends DashboardBase implements OnInit, AfterViewIn
       .join(', ') || '—';
   }
   sharePct(r: ModelWiseStockPivotRow): number { return pct(r.total ?? 0, this.totalStock); }
-  open(): void { this.go(this.links.modelStock); }
+  open(): void { this.go(this.links.modelStock, this.rangeParams); }
 
   // ---------------------------------------------------------------- charts
   private render(): void {
     if (!this.viewReady) return;
     this.resetCharts();
-    const models = Object.entries(this.data?.columnTotals ?? {})
+    const toModels = (d: ModelWiseStockPivotResponse | null) => Object.entries(d?.columnTotals ?? {})
       .map(([label, v]) => ({ label, value: Number(v) || 0 }))
       .filter(m => m.value > 0)
       .sort((a, b) => b.value - a.value);
+    const models = toModels(this.data);
+    const chartModels = this.modelFy === 'select' ? models : toModels(this.modelData);
     this.hasData = models.length > 0;
-    if (!this.hasData) return;
+    this.hasModelData = chartModels.length > 0;
 
-    const top = models.slice(0, 8);
-    this.draw(this.modelEl?.nativeElement, barChart(top.map(m => m.label), [{ name: 'In Stock', data: top.map(m => m.value) }],
-      { distributed: true, unit: 'units', height: 320, onClick: () => this.open() }));
+    if (this.hasModelData) {
+      const top = chartModels.slice(0, 12);
+      this.draw(this.modelEl?.nativeElement, barChart(top.map(m => m.label), [{ name: 'In Stock', data: top.map(m => m.value) }],
+        { distributed: true, unit: 'units', height: 330, onClick: () => this.openModelStock() }));
+    }
+    if (!this.hasData) return;
 
     const dealers = this.stockedDealers.sort((a, b) => (b.total ?? 0) - (a.total ?? 0)).slice(0, 8);
     this.draw(this.dealerEl?.nativeElement, hBarChart(dealers.map(d => d.dealerName || d.dealerCode), dealers.map(d => d.total ?? 0),
       { name: 'In Stock', unit: 'units', height: 320, color: COLORS.indigo, onClick: () => this.open() }));
 
-    const share = models.slice(0, 5);
-    const others = models.slice(5).reduce((s, m) => s + m.value, 0);
-    if (others > 0) share.push({ label: 'Others', value: others });
-    this.draw(this.shareEl?.nativeElement, donutChart(share.map(s => s.label), share.map(s => s.value),
-      { centreLabel: 'Units', height: 300, onClick: () => this.open() }));
   }
 }

@@ -98,6 +98,13 @@
 
           </div>
         </form>
+        <!-- 03.12.2026 dealer list sent by a dashboard card -->
+        <div class="alert alert-info py-1 px-2 mt-2 mb-0 small d-flex align-items-center gap-2" *ngIf="dashboardDealers.length">
+          <i class="ri-filter-3-line"></i>
+          <span>Dealer filter from dashboard: <b>{{ dashboardDealers.length }} dealers</b>
+            <span class="text-muted">({{ dashboardDealers.slice(0, 5).join(', ') }}{{ dashboardDealers.length > 5 ? ' …' : '' }})</span></span>
+          <a href="javascript:void(0)" class="ms-auto" (click)="clearDashboardDealers()">Show all dealers</a>
+        </div>
       </div>
     </div>
 
@@ -335,4 +342,4 @@
     </div>
 
   </div>
-</div>
+</div>

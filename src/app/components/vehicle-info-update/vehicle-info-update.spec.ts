@@ -26,6 +26,7 @@ describe('VehicleInfoUpdate', () => {
     chassisSearchService = jasmine.createSpyObj('ChassisSearchService', ['searchVehicleSalesChassis']);
     chassisSearchService.searchVehicleSalesChassis.and.returnValue(of({
       chassisNo: ['P6CHASSIS001'],
+      regNo: [],
       hasMore: false
     }));
     const ledgerMasterService = jasmine.createSpyObj('LedgerMasterService', ['getLedgerByType']);
@@ -121,7 +122,25 @@ describe('VehicleInfoUpdate', () => {
     component.filterSoldChassis();
     tick(250);
 
-    expect(chassisSearchService.searchVehicleSalesChassis).toHaveBeenCalledWith('P6', 0);
+    expect(chassisSearchService.searchVehicleSalesChassis).toHaveBeenCalledWith('P6', 0, 'chassis');
     expect(component.filteredSoldChassis).toEqual([{ chassisNo: 'P6CHASSIS001' }]);
+  }));
+
+  it('shows matching registration number suggestions', fakeAsync(() => {
+    storageService.getRole.and.returnValue('Dealer');
+    chassisSearchService.searchVehicleSalesChassis.and.returnValue(of({
+      chassisNo: [],
+      regNo: ['KA01AB1234'],
+      hasMore: false
+    }));
+    fixture.detectChanges();
+
+    component.searchCriteria = 'regNo';
+    component.searchValue = 'KA';
+    component.filterSoldChassis();
+    tick(250);
+
+    expect(chassisSearchService.searchVehicleSalesChassis).toHaveBeenCalledWith('KA', 0, 'regNo');
+    expect(component.filteredSoldChassis).toEqual([{ chassisNo: 'KA01AB1234' }]);
   }));
 });

@@ -35,6 +35,8 @@ export function monthStart(today = new Date()): string { return isoDate(new Date
         <input id="dbf-to" type="date" class="form-control" [ngModel]="to" (change)="pickDate('to', $any($event.target).value)"
                [min]="from" [max]="today" [disabled]="loading">
       </div>
+      <!-- 03.12.2026 extra filters (e.g. Sales Analytics dealer dropdown) sit after the dates -->
+      <ng-content select="[dbfExtra]"></ng-content>
       <div class="dbf-range" [title]="label"><i class="ri-calendar-line"></i><span>{{ label }}</span></div>
     </div>
   `,
@@ -69,6 +71,8 @@ export class DashboardFilter implements OnChanges {
   @Input() loading = false;
   /** 02.12.2026 - overview: first option "Select" = no financial year picked (the dates are this month by default) */
   @Input() showSelect = false;
+  /** 03.12.2026 start date "Select" goes back to (default: 1st of this month). Sales Analytics uses yesterday. */
+  @Input() selectFrom: string | null = null;
   @Output() rangeChange = new EventEmitter<DateRange>();
 
   readonly fys: FyOption[] = fyOptions();
@@ -81,7 +85,7 @@ export class DashboardFilter implements OnChanges {
 
   pickFy(key: string): void {
     this.fy = key;
-    if (key === 'select') { this.emit(monthStart(), this.today); return; }
+    if (key === 'select') { this.emit(this.selectFrom || monthStart(), this.today); return; }
     const r = key === 'all' ? defaultRange() : this.fys.find(f => f.key === key);
     if (r) this.emit(r.from, r.to);
   }

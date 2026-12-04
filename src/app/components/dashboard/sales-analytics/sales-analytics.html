@@ -1,91 +1,159 @@
 <!-- src\app\components\dashboard\sales-analytics\sales-analytics.html -->
-<!-- 26.11.2026 header in the same style as the other DMS pages -->
 <div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent db-page-head">
   <div>
     <h4 class="mb-sm-0">Sales Analytics</h4>
   </div>
   <div class="db-head-actions">
-    <button type="button" class="btn btn-light btn-sm border" (click)="load()" [disabled]="loading"><i class="ri-refresh-line me-1" [class.db-spin]="loading"></i>Refresh</button>
-    <a class="btn btn-primary btn-sm" [routerLink]="links.vehicleSale"><i class="ri-file-chart-line me-1"></i>Full Report</a>
+    <button type="button" class="btn btn-light btn-sm border" (click)="load()" [disabled]="kpiLoading || loading"><i class="ri-refresh-line me-1" [class.db-spin]="kpiLoading || loading"></i>Refresh</button>
+    <a class="btn btn-primary btn-sm" href="javascript:void(0)" (click)="openSaleReport()"><i class="ri-file-chart-line me-1"></i>Full Report</a>
   </div>
 </div>
-<app-db-filter [from]="from" [to]="to" [loading]="loading" (rangeChange)="onRange($event)"></app-db-filter>
 
-@if (failed) {
-  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Sales data could not be loaded. Try again or open the full report.</div>
+<!-- 03.12.2026 KPI filter: Financial Year (Select = yesterday to today) / From / To / Dealer. Applies to the 4 cards only. -->
+<app-db-filter [from]="from" [to]="to" [loading]="kpiLoading" [showSelect]="true" [selectFrom]="yesterday" (rangeChange)="onRange($event)">
+  <div dbfExtra class="sa-dealer">
+    <label>Dealer</label>
+    <div ngbDropdown autoClose="outside" class="sa-dd">
+      <button type="button" class="form-select text-start sa-dd-toggle" ngbDropdownToggle [disabled]="kpiLoading" [title]="dealerLabel">
+        <span>{{ dealerLabel }}</span>
+      </button>
+      <div ngbDropdownMenu class="sa-dd-menu">
+        <div class="px-2 pb-2">
+          <input type="text" class="form-control form-control-sm" placeholder="Dealer code or name..." [(ngModel)]="dealerSearch">
+        </div>
+        <label class="sa-dd-item fw-semibold">
+          <input type="checkbox" class="form-check-input" [checked]="!dealerCodes.length" (change)="pickAllDealers()"> All
+        </label>
+        <div class="sa-dd-list">
+          @for (d of dealerShown; track d.value) {
+            <label class="sa-dd-item">
+              <input type="checkbox" class="form-check-input" [checked]="isDealerPicked(d.value)" (change)="toggleDealer(d.value)">
+              <span class="sa-dd-code">{{ d.value }}</span><span class="sa-dd-name" [title]="d.label">{{ d.label }}</span>
+            </label>
+          } @empty {
+            <div class="text-muted small px-2 py-1">No dealer matches.</div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</app-db-filter>
+
+@if (kpiFailed) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Some card figures could not be loaded. Click Refresh to retry.</div>
 }
 
+<!-- KPI cards: same source and filters as /vehicle-sale-report; a click opens it with these filters -->
 <div class="row g-4 mb-4">
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-blue" [routerLink]="links.vehicleSale">
-      <div class="db-kpi-body"><span class="db-kpi-label">Vehicles Billed</span><span class="db-kpi-value">{{ loading ? '…' : num(units) }}</span>
-        <span class="db-kpi-sub">{{ num(modelsSold) }} models · {{ num(dealersBilling) }} dealers</span></div>
+    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openBilled()" title="Open Vehicle Sale Report with these filters">
+      <div class="db-kpi-body"><span class="db-kpi-label">Vehicles Billed</span>
+        <span class="db-kpi-value">{{ kpiLoading ? '…' : num(billed) }}</span>
+        <span class="db-kpi-sub"><i class="ri-calendar-2-line me-1"></i>{{ kpiPeriod }}</span></div>
       <span class="db-kpi-icon"><i class="ri-motorbike-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Vehicle Sale Report <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-green" [routerLink]="links.totalSale">
-      <div class="db-kpi-body"><span class="db-kpi-label">Sales Value</span><span class="db-kpi-value">{{ loading ? '…' : inr(revenue) }}</span>
-        <span class="db-kpi-sub">Final billed amount</span></div>
+    <a class="db-kpi v-green" href="javascript:void(0)" (click)="openValue()" title="Open Vehicle Sale Report with these filters">
+      <div class="db-kpi-body"><span class="db-kpi-label">Sales Value</span>
+        <span class="db-kpi-value">{{ kpiLoading ? '…' : inr(salesValue) }}</span>
+        <span class="db-kpi-sub"><i class="ri-calendar-2-line me-1"></i>{{ kpiPeriod }}</span></div>
       <span class="db-kpi-icon"><i class="ri-money-rupee-circle-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Vehicle Sale Report <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-amber" [routerLink]="links.vehicleSale">
-      <div class="db-kpi-body"><span class="db-kpi-label">Avg. Ticket Size</span><span class="db-kpi-value">{{ loading ? '…' : inr(avgTicket) }}</span>
-        <span class="db-kpi-sub">Per vehicle</span></div>
-      <span class="db-kpi-icon"><i class="ri-price-tag-3-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+    <a class="db-kpi v-amber" href="javascript:void(0)" (click)="openCash()" title="Open Vehicle Sale Report - Sale Type Cash">
+      <div class="db-kpi-body"><span class="db-kpi-label">Cash Sales</span>
+        <span class="db-kpi-value">{{ kpiLoading ? '…' : num(cashCount) }}</span>
+        <span class="db-kpi-sub">{{ cashPct }}% of billed · {{ inr(cashValue) }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-wallet-3-line"></i></span>
+      <span class="db-kpi-go">Sale Type: Cash <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-purple" [routerLink]="links.vehicleSale">
-      <div class="db-kpi-body"><span class="db-kpi-label">Financed Sales</span><span class="db-kpi-value">{{ loading ? '…' : financedPct + '%' }}</span>
-        <span class="db-kpi-sub">{{ num(financedCount) }} of {{ num(units) }} vehicles</span></div>
+    <a class="db-kpi v-purple" href="javascript:void(0)" (click)="openFinanced()" title="Open Vehicle Sale Report - Sale Type Credit (financed)">
+      <div class="db-kpi-body"><span class="db-kpi-label">Financed Sales</span>
+        <span class="db-kpi-value">{{ kpiLoading ? '…' : num(financedCount) }}</span>
+        <span class="db-kpi-sub">{{ financedPct }}% of billed · {{ inr(financedValue) }}</span></div>
       <span class="db-kpi-icon"><i class="ri-bank-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Sale Type: Credit <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
 </div>
+<p class="sa-kpi-note"><i class="ri-information-line me-1"></i>Cards: {{ kpiPeriod }} · {{ kpiDealerText }}</p>
 
-<div class="row g-4 mb-4">
-  <div class="col-xl-8">
-    <div class="card db-card h-100 mb-0">
-      <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-line-chart-line"></i>Sales Trend</h4>
-        <a [routerLink]="links.vehicleSale" class="db-link">View report <i class="ri-arrow-right-up-line"></i></a>
-      </div>
-      <div class="card-body db-chart-body">
-        <div #trend class="db-chart db-clickable"></div>
-        @if (!hasData) { <div class="db-empty">{{ loading ? 'Loading…' : 'No sales in this period.' }}</div> }
-      </div>
-    </div>
+<!-- 03.12.2026 chart filter (default this month) -->
+<div class="sa-chart-filter">
+  <div class="sa-cf-title"><i class="ri-bar-chart-2-line me-1"></i>Charts</div>
+  <div class="sa-cf-field">
+    <label for="sa-cf-from">From</label>
+    <input id="sa-cf-from" type="date" class="form-control" [ngModel]="chartFrom" (change)="pickChartDate('from', $any($event.target).value)"
+           [max]="chartTo" [disabled]="loading">
   </div>
-  <div class="col-xl-4">
-    <div class="card db-card h-100 mb-0">
-      <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-bank-card-line"></i>Payment / Finance Mix</h4>
-      </div>
-      <div class="card-body db-chart-body">
-        <div #finance class="db-chart db-clickable"></div>
-        @if (!hasData) { <div class="db-empty">{{ loading ? 'Loading…' : 'No sales in this period.' }}</div> }
-      </div>
-    </div>
+  <div class="sa-cf-field">
+    <label for="sa-cf-to">To</label>
+    <input id="sa-cf-to" type="date" class="form-control" [ngModel]="chartTo" (change)="pickChartDate('to', $any($event.target).value)"
+           [min]="chartFrom" [max]="today" [disabled]="loading">
+  </div>
+  <button type="button" class="btn btn-light btn-sm border" (click)="resetChartDates()" [disabled]="loading">This month</button>
+  <div class="sa-cf-range"><i class="ri-calendar-line"></i><span>{{ chartPeriod }}</span></div>
+</div>
+
+@if (failed) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Chart data could not be loaded. Try again or open the full report.</div>
+}
+
+<!-- Row 1: Sales Trend (full width) -->
+<div class="card db-card mb-4">
+  <div class="card-header db-card-head">
+    <h4 class="card-title mb-0"><i class="ri-line-chart-line"></i>Sales Trend</h4>
+    <a href="javascript:void(0)" (click)="openChartReport()" class="db-link">View report <i class="ri-arrow-right-up-line"></i></a>
+  </div>
+  <div class="card-body db-chart-body">
+    <div #trend class="db-chart db-clickable"></div>
+    @if (!hasData) { <div class="db-empty">{{ loading ? 'Loading…' : 'No sales in this period.' }}</div> }
   </div>
 </div>
 
+<!-- Row 2: Financed Sales Report + Sales by State -->
 <div class="row g-4 mb-4">
   <div class="col-xl-6">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-apps-2-line"></i>Sales by Model</h4>
-        <a [routerLink]="links.modelSale" class="db-link">View <i class="ri-arrow-right-up-line"></i></a>
+        <h4 class="card-title mb-0"><i class="ri-bank-line"></i>Financed Sales Report</h4>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-success btn-sm" (click)="downloadFinanced()" [disabled]="!financedRows.length">
+            <i class="ri-file-excel-2-line me-1"></i>Download
+          </button>
+          <a href="javascript:void(0)" (click)="openChartReport('Credit')" class="db-link">View <i class="ri-arrow-right-up-line"></i></a>
+        </div>
       </div>
       <div class="card-body db-chart-body">
-        <div #byModel class="db-chart db-clickable"></div>
-        @if (!hasData) { <div class="db-empty">{{ loading ? 'Loading…' : 'No sales in this period.' }}</div> }
+        @if (financedRows.length) {
+          <div class="sa-fin-sum">
+            <div><span>Financed units</span><strong>{{ num(financedRows.length) }}</strong></div>
+            <div><span>Financed value</span><strong>{{ inr(financedTotalValue) }}</strong></div>
+            <div><span>Financiers</span><strong>{{ num(financiers.length) }}</strong></div>
+          </div>
+        }
+        <div #finance class="db-chart db-clickable"></div>
+        @if (financedRows.length) {
+          <div class="table-responsive sa-fin-table">
+            <table class="table table-sm align-middle mb-0 db-table db-table-sm">
+              <thead><tr><th>Financier</th><th class="text-end">Units</th><th class="text-end">Value</th><th class="text-end">Share</th></tr></thead>
+              <tbody>
+                @for (f of financiers; track f.name) {
+                  <tr class="db-clickable" (click)="openFinancier(f.name)" title="Open Vehicle Sale Report for {{ f.name }}"><td><span class="db-cell" [title]="f.name">{{ f.name }}</span></td>
+                    <td class="text-end fw-semibold">{{ num(f.units) }}</td><td class="text-end">{{ inr(f.value) }}</td><td class="text-end">{{ f.share }}%</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="db-empty">{{ loading ? 'Loading…' : 'No financed (credit) sales in this period.' }}</div>
+        }
       </div>
     </div>
   </div>
@@ -93,7 +161,7 @@
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
         <h4 class="card-title mb-0"><i class="ri-map-pin-line"></i>Sales by State</h4>
-        <a [routerLink]="links.totalSale" class="db-link">View <i class="ri-arrow-right-up-line"></i></a>
+        <a [routerLink]="links.totalSale" [queryParams]="{ fromDate: chartFrom, toDate: chartTo }" class="db-link">View <i class="ri-arrow-right-up-line"></i></a>
       </div>
       <div class="card-body db-chart-body">
         <div #byState class="db-chart db-clickable"></div>
@@ -103,6 +171,7 @@
   </div>
 </div>
 
+<!-- Row 3: Top Sales -->
 <div class="card db-card">
   <div class="card-header db-card-head">
     <h4 class="card-title mb-0"><i class="ri-table-line"></i>Top Sales</h4>
@@ -118,7 +187,7 @@
         </thead>
         <tbody>
           @for (r of topSales; track $index) {
-            <tr class="db-clickable" (click)="openReport()">
+            <tr class="db-clickable" (click)="openChartReport()">
               <td>{{ saleDate(r) }}</td>
               <td><span class="db-cell db-cell-sm fw-medium" [title]="r.invoiceNo || r.saleBillNo || ''">{{ r.invoiceNo || r.saleBillNo || '—' }}</span></td>
               <td>

@@ -9,7 +9,9 @@ export type SaleSource = 'current' | 'historical';
 export interface MonthlySales { source: SaleSource; year: number; months: number[]; previousYear: number; previousMonths: number[]; }
 export interface ModelSales { model: string; units: number; }
 export interface DealerSales { dealerCode: string; dealerName: string | null; dealerCity: string | null; units: number; amount: number; }
-export interface VehicleTypeSales { source: SaleSource; b2b: number; b2c: number; }
+/** 03.12.2026 groups: current = B2B / B2C, historical = Sale Type (historical sales have no B2B / B2C) */
+export interface VehicleTypeGroup { label: string; units: number; }
+export interface VehicleTypeSales { source: SaleSource; b2b: number; b2c: number; groups?: VehicleTypeGroup[]; }
 
 @Injectable({ providedIn: 'root' })
 export class DashboardSalesService {

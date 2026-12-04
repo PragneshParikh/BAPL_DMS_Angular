@@ -6,10 +6,10 @@
   </div>
   <div class="db-head-actions">
     <button type="button" class="btn btn-light btn-sm border" (click)="load()" [disabled]="loading"><i class="ri-refresh-line me-1" [class.db-spin]="loading"></i>Refresh</button>
-    <a class="btn btn-primary btn-sm" [routerLink]="links.modelStock"><i class="ri-file-chart-line me-1"></i>Full Report</a>
+    <a class="btn btn-primary btn-sm" [routerLink]="links.modelStock" [queryParams]="rangeParams"><i class="ri-file-chart-line me-1"></i>Full Report</a>
   </div>
 </div>
-<app-db-filter [from]="from" [to]="to" [loading]="loading" (rangeChange)="onRange($event)"></app-db-filter>
+<app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
 <p class="db-note"><i class="ri-information-line me-1"></i>Unsold stock of vehicles inwarded (invoice date) in the selected range{{ lastUpdated ? ' · updated ' + (lastUpdated | date: 'dd.MM.yyyy, HH:mm') : '' }}</p>
 
 @if (failed) {
@@ -18,15 +18,15 @@
 
 <div class="row g-4 mb-4">
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-blue" [routerLink]="links.modelStock">
+    <a class="db-kpi v-blue" [routerLink]="links.modelStock" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Vehicles in Stock</span><span class="db-kpi-value">{{ loading ? '…' : num(totalStock) }}</span>
-        <span class="db-kpi-sub">All dealers, all models</span></div>
+        <span class="db-kpi-sub">All dealers, all models · {{ periodLabel }}</span></div>
       <span class="db-kpi-icon"><i class="ri-store-2-line"></i></span>
       <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-green" [routerLink]="links.modelStock">
+    <a class="db-kpi v-green" [routerLink]="links.modelStock" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Models in Stock</span><span class="db-kpi-value">{{ loading ? '…' : num(modelCount) }}</span>
         <span class="db-kpi-sub">Top: {{ topModel?.label || '—' }} ({{ topModelPct }}%)</span></div>
       <span class="db-kpi-icon"><i class="ri-apps-2-line"></i></span>
@@ -34,7 +34,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-amber" [routerLink]="links.modelStock">
+    <a class="db-kpi v-amber" [routerLink]="links.modelStock" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Dealers Holding Stock</span><span class="db-kpi-value">{{ loading ? '…' : num(dealerCount) }}</span>
         <span class="db-kpi-sub">With at least one vehicle</span></div>
       <span class="db-kpi-icon"><i class="ri-building-2-line"></i></span>
@@ -42,7 +42,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-purple" [routerLink]="links.modelStock">
+    <a class="db-kpi v-purple" [routerLink]="links.modelStock" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Avg. Stock / Dealer</span><span class="db-kpi-value">{{ loading ? '…' : num(avgPerDealer) }}</span>
         <span class="db-kpi-sub">Vehicles per stocking dealer</span></div>
       <span class="db-kpi-icon"><i class="ri-bar-chart-box-line"></i></span>
@@ -51,27 +51,22 @@
   </div>
 </div>
 
-<div class="row g-4 mb-4">
-  <div class="col-xl-8">
-    <div class="card db-card h-100 mb-0">
-      <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-apps-2-line"></i>Stock by Model</h4>
-        <a [routerLink]="links.modelStock" class="db-link">View report <i class="ri-arrow-right-up-line"></i></a>
-      </div>
-      <div class="card-body db-chart-body">
-        <div #byModel class="db-chart db-clickable"></div>
-        @if (!hasData) { <div class="db-empty">{{ loading ? 'Loading…' : 'No stock on hand.' }}</div> }
-      </div>
+<!-- 04.12.2026 Stock by Model full width (Model Share removed), with its own Financial Year -->
+<div class="card db-card mb-4">
+  <div class="card-header db-card-head">
+    <h4 class="card-title mb-0"><i class="ri-apps-2-line"></i>Stock by Model <small class="text-muted fw-normal ms-1">{{ modelRangeLabel }}</small></h4>
+    <div class="db-head-tools">
+      <select class="form-select form-select-sm db-src" [ngModel]="modelFy" (ngModelChange)="pickModelFy($event)" [disabled]="modelLoading" aria-label="Financial Year">
+        <option value="select">Select (page dates)</option>
+        <option value="all">All years (from 01.01.2020)</option>
+        @for (f of fys; track f.key) { <option [value]="f.key">{{ f.label }}</option> }
+      </select>
+      <a href="javascript:void(0)" (click)="openModelStock()" class="db-link">View report <i class="ri-arrow-right-up-line"></i></a>
     </div>
   </div>
-  <div class="col-xl-4">
-    <div class="card db-card h-100 mb-0">
-      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-pie-chart-2-line"></i>Model Share</h4></div>
-      <div class="card-body db-chart-body">
-        <div #share class="db-chart db-clickable"></div>
-        @if (!hasData) { <div class="db-empty">{{ loading ? 'Loading…' : 'No stock on hand.' }}</div> }
-      </div>
-    </div>
+  <div class="card-body db-chart-body">
+    <div #byModel class="db-chart db-clickable"></div>
+    @if (!hasModelData) { <div class="db-empty">{{ loading || modelLoading ? 'Loading…' : 'No stock on hand for this period.' }}</div> }
   </div>
 </div>
 

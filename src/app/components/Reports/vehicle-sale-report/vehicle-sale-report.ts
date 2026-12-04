@@ -144,7 +144,24 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
     if (ok(q.get('fromDate'))) patch['fromDate'] = q.get('fromDate')!;
     if (ok(q.get('toDate')))   patch['toDate']   = q.get('toDate')!;
     if (q.get('dealerCode'))   patch['dealerCode'] = q.get('dealerCode')!;
+    // 03.12.2026 Sales Analytics "Cash Sales" / "Financed Sales" cards open with their Sale Type
+    const st = (q.get('saleType') || '').trim();
+    const stHit = this.saleTypeList.find(x => x.toLowerCase() === st.toLowerCase());
+    if (stHit) patch['saleType'] = stHit;
+    // 03.12.2026 Sales Analytics "Financed Sales Report": a financier opens the report for that financier only
+    const fin = (q.get('financier') || '').trim();
+    if (fin) patch['financier'] = fin;
     if (Object.keys(patch).length) this.filterForm.patchValue(patch, { emitEvent: false });
+  }
+
+  /** 03.12.2026 several dealers sent from a dashboard (the dealer box only shows one) */
+  get dashboardDealers(): string[] {
+    const v = (this.filterForm?.value?.dealerCode || '').toString();
+    return v.includes(',') ? v.split(',').map((c: string) => c.trim()).filter(Boolean) : [];
+  }
+
+  clearDashboardDealers(): void {
+    this.filterForm.patchValue({ dealerCode: '' });
   }
 
   initDates(): void {

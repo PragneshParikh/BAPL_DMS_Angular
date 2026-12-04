@@ -1,0 +1,20 @@
+.reminder-file {
+  max-width: 17rem;
+}
+
+.reminder-chassis-dropdown {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.table {
+  min-width: 1800px;
+}
+
+.reminder-address {
+  max-width: 18rem;
+  min-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

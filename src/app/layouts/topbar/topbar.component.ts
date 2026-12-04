@@ -126,6 +126,16 @@ export class TopbarComponent implements OnInit {
     this.router.navigate(['/']);
   }
 
+  /** 03.12.2026 the one dealer a multi-dealer login is working as (StorageService.getDealerCode returns it) */
+  get workingDealer(): string { return this.storageService.getWorkingDealer(); }
+
+  useWorkingDealer(code: string): void {
+    this.storageService.setWorkingDealer(code);
+    this.mappedDealersOpen = false;
+    // every open page / cached dealer value must pick up the new dealer
+    location.reload();
+  }
+
   closeMappedDealers(): void {
     this.mappedDealersOpen = false;
   }
@@ -156,8 +166,8 @@ export class TopbarComponent implements OnInit {
   }
   get profileSub(): string {
     const codes = this.profileCodes;
-    if (this.userData?.employeeCode) return codes.length > 1 ? `${this.userData.employeeCode} · ${codes.length} dealers` : this.userData.employeeCode;
-    if (codes.length > 1) return `${codes.length} dealers`;
+    if (this.userData?.employeeCode) return codes.length > 1 ? `${this.userData.employeeCode} · ${this.workingDealer}` : this.userData.employeeCode;
+    if (codes.length > 1) return `${this.workingDealer} · ${codes.length} dealers`;
     return codes[0] || (this.userData?.role || '');
   }
   get profileRole(): string {
@@ -705,4 +715,4 @@ export class TopbarComponent implements OnInit {
 
     this.router.navigate(['/parts-inward/d2d', d2dBillNo]);
   }
-}
+}

@@ -1,5 +1,5 @@
 // src\app\components\receipt-entry\add-receipt-entry\add-receipt-entry.ts
-import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ReceiptEntryService } from '../../../core/services/receipt-entry-service';
 import { LocationName, ReceiptEntryAddViewModel, ReceiptEntryEditModel } from '../../../ViewModels/ReceiptEntryModel';
@@ -33,7 +33,7 @@ import { MenuAccessService } from '../../../core/services/menu-access.service';
     NgbTooltip
   ],
 })
-export class AddReceiptEntry implements OnInit {
+export class AddReceiptEntry implements OnInit, OnDestroy {
   readonly SUBMENU_ID = 19;
   canCreate = false;
   canEdit = false;
@@ -41,6 +41,7 @@ export class AddReceiptEntry implements OnInit {
   today = new Date().toISOString().split('T')[0];
   disableSave: boolean;
   @ViewChild('ReceiptEntryModal') ReceiptEntryModal!: TemplateRef<any>;
+  @ViewChild('LeadEmailOtpModal') LeadEmailOtpModal!: TemplateRef<any>;
   selectedLead: LmsleadMaster | null = null;
   locations: LocationName[] = [];
   nextReceiptNo: string = '';
@@ -96,6 +97,19 @@ export class AddReceiptEntry implements OnInit {
   selectedParty: string;
   isSearchMobileInvalid: boolean;
   showPartyDropdown: boolean;
+  leadEmailVerified = false;
+  leadAccepted = false;
+  leadEmailOtp = '';
+  leadOtpDigits = ['', '', '', '', '', ''];
+  leadOtpEmail = '';
+  sendingLeadEmailOtp = false;
+  verifyingLeadEmailOtp = false;
+  leadOtpNeedsResend = false;
+  otpSecondsRemaining = 0;
+  otpResendCooldownRemaining = 0;
+  private leadOtpExpiresAt = 0;
+  private leadOtpResendAvailableAt = 0;
+  private leadOtpTimerId: number | null = null;
   constructor(
     private router: ActivatedRoute,
     private receiptEntryService: ReceiptEntryService,
@@ -129,6 +143,10 @@ export class AddReceiptEntry implements OnInit {
       this.formData.receiptDate = this.today;
     }
     this.loader.hide();
+  }
+
+  ngOnDestroy(): void {
+    this.clearLeadOtpTimer();
   }
 
 
@@ -168,6 +186,220 @@ export class AddReceiptEntry implements OnInit {
           resolve(false);
         }
       });
+    });
+
+  }
+
+  isValidLeadEmail(email: string | null | undefined): boolean {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((email ?? '').trim());
+  }
+
+  isLeadOtpValid(): boolean {
+    return /^\d{6}$/.test(this.leadEmailOtp);
+  }
+
+  onLeadOtpDigitInput(event: Event, index: number): void {
+    const input = event.target as HTMLInputElement;
+    const digits = input.value.replace(/\D/g, '').slice(0, 6 - index);
+
+    if (!digits) {
+      this.leadOtpDigits[index] = '';
+    } else {
+      [...digits].forEach((digit, offset) => {
+        this.leadOtpDigits[index + offset] = digit;
+      });
+    }
+
+    input.value = this.leadOtpDigits[index];
+    this.leadEmailOtp = this.leadOtpDigits.join('');
+
+    if (digits) {
+      this.focusLeadOtp(Math.min(index + digits.length, this.leadOtpDigits.length - 1));
+    }
+  }
+
+  onLeadOtpPaste(event: ClipboardEvent, index: number): void {
+    event.preventDefault();
+    const digits = event.clipboardData?.getData('text').replace(/\D/g, '').slice(0, 6 - index) ?? '';
+    if (!digits) {
+      return;
+    }
+
+    [...digits].forEach((digit, offset) => {
+      this.leadOtpDigits[index + offset] = digit;
+    });
+    this.leadEmailOtp = this.leadOtpDigits.join('');
+    this.focusLeadOtp(Math.min(index + digits.length, this.leadOtpDigits.length - 1));
+  }
+
+  onLeadOtpKeydown(event: KeyboardEvent, index: number): void {
+    if (/^\d$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      this.leadOtpDigits[index] = event.key;
+      this.leadEmailOtp = this.leadOtpDigits.join('');
+      this.focusLeadOtp(Math.min(index + 1, this.leadOtpDigits.length - 1));
+    } else if (event.key === 'Backspace') {
+      event.preventDefault();
+      if (this.leadOtpDigits[index]) {
+        this.leadOtpDigits[index] = '';
+      } else if (index > 0) {
+        this.leadOtpDigits[index - 1] = '';
+        this.focusLeadOtp(index - 1);
+      }
+      this.leadEmailOtp = this.leadOtpDigits.join('');
+    } else if (event.key === 'Delete') {
+      event.preventDefault();
+      this.leadOtpDigits[index] = '';
+      this.leadEmailOtp = this.leadOtpDigits.join('');
+    } else if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault();
+      this.focusLeadOtp(index - 1);
+    } else if (event.key === 'ArrowRight' && index < this.leadOtpDigits.length - 1) {
+      event.preventDefault();
+      this.focusLeadOtp(index + 1);
+    }
+  }
+
+  private focusLeadOtp(index: number): void {
+    setTimeout(() => document.getElementById(`leadOtpDigit${index}`)?.focus());
+  }
+
+  onLeadEmailChange(email: string): void {
+    if (email.trim().toLowerCase() !== this.leadOtpEmail.toLowerCase()) {
+      this.leadEmailVerified = false;
+      this.leadAccepted = false;
+    }
+  }
+
+  sendLeadEmailOtp(): void {
+    this.requestLeadEmailOtp(false);
+  }
+
+  resendLeadEmailOtp(): void {
+    if (this.otpResendCooldownRemaining > 0) {
+      return;
+    }
+
+    this.requestLeadEmailOtp(true);
+  }
+
+  formatLeadOtpCountdown(totalSeconds: number): string {
+    const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+    const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+    return `${minutes}:${seconds}`;
+  }
+
+  private requestLeadEmailOtp(isResend: boolean): void {
+    const email = this.leadResult?.email?.trim() ?? '';
+    if (!this.leadResult || !this.isValidLeadEmail(email)) {
+      this.toaster.show('Enter a valid email address first.', {
+        classname: 'bg-warning text-white',
+        delay: 5000
+      });
+      return;
+    }
+
+    this.sendingLeadEmailOtp = true;
+    this.receiptEntryService.sendLeadEmailOtp(this.leadResult.leadid, email).subscribe({
+      next: () => {
+        this.sendingLeadEmailOtp = false;
+        this.leadEmailVerified = false;
+        this.leadOtpEmail = email;
+        this.leadEmailOtp = '';
+        this.leadOtpDigits = ['', '', '', '', '', ''];
+        this.leadOtpNeedsResend = false;
+        this.startLeadOtpTimer();
+        if (!isResend) {
+          const modal = this.modalService.open(this.LeadEmailOtpModal, {
+            centered: true,
+            backdrop: 'static',
+            size: 'sm'
+          });
+          modal.closed.subscribe(() => this.clearLeadOtpTimer());
+          modal.dismissed.subscribe(() => this.clearLeadOtpTimer());
+        }
+        this.focusLeadOtp(0);
+      },
+      error: (err) => {
+        this.sendingLeadEmailOtp = false;
+        this.toaster.show(err?.error?.message || 'Unable to send the verification code. Try again.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    });
+  }
+
+  private startLeadOtpTimer(): void {
+    this.clearLeadOtpTimer();
+    const now = Date.now();
+    this.leadOtpExpiresAt = now + 10 * 60 * 1000;
+    this.leadOtpResendAvailableAt = now + 60 * 1000;
+    this.updateLeadOtpTimer();
+    this.leadOtpTimerId = window.setInterval(() => this.updateLeadOtpTimer(), 1000);
+  }
+
+  private updateLeadOtpTimer(): void {
+    this.otpSecondsRemaining = Math.max(0, Math.ceil((this.leadOtpExpiresAt - Date.now()) / 1000));
+    this.otpResendCooldownRemaining = Math.max(0, Math.ceil((this.leadOtpResendAvailableAt - Date.now()) / 1000));
+    if (this.otpSecondsRemaining === 0 && this.otpResendCooldownRemaining === 0) {
+      this.clearLeadOtpTimer();
+    }
+  }
+
+  private clearLeadOtpTimer(): void {
+    if (this.leadOtpTimerId !== null) {
+      window.clearInterval(this.leadOtpTimerId);
+      this.leadOtpTimerId = null;
+    }
+  }
+
+  verifyLeadEmailOtp(modal: any): void {
+    const otp = this.leadEmailOtp.trim();
+    if (!this.isLeadOtpValid() || !this.leadResult) {
+      this.toaster.show('Enter the 6-digit code sent to your email.', {
+        classname: 'bg-warning text-white',
+        delay: 5000
+      });
+      return;
+    }
+
+    this.verifyingLeadEmailOtp = true;
+    this.receiptEntryService.verifyLeadEmailOtp(this.leadResult!.leadid, this.leadOtpEmail, otp).subscribe({
+      next: () => {
+        this.verifyingLeadEmailOtp = false;
+        this.leadEmailVerified = this.leadResult?.email?.trim().toLowerCase() === this.leadOtpEmail.toLowerCase();
+        this.clearLeadOtpTimer();
+        modal.close();
+        if (this.leadEmailVerified) {
+          this.toaster.show('Email verified successfully.', {
+            classname: 'bg-success text-white',
+            delay: 5000
+          });
+        } else {
+          this.toaster.show('The email changed. Send a new verification code.', {
+            classname: 'bg-warning text-white',
+            delay: 5000
+          });
+        }
+      },
+      error: (err) => {
+        this.verifyingLeadEmailOtp = false;
+        const errorMessage = err?.error?.message ?? '';
+        const needsNewCode = err?.status === 429 || /expired|request a new one/i.test(errorMessage);
+        if (needsNewCode) {
+          this.leadOtpNeedsResend = true;
+        }
+        this.toaster.show(
+          needsNewCode
+            ? 'This code can no longer be used. Resend a code to continue.'
+            : errorMessage || 'The verification code is invalid or expired.',
+          {
+            classname: 'bg-danger text-white',
+            delay: 5000
+          }
+        );
+      }
     });
   }
 
@@ -312,6 +544,9 @@ export class AddReceiptEntry implements OnInit {
 
   onSaleTypeChange() {
     if (this.formData.saleType === 'Against Lead') {
+      this.leadAccepted = false;
+      this.leadEmailVerified = false;
+      this.leadResult = null;
       if (!this.isEditMode) {
         this.formData.customerType = 'b2c';
       }
@@ -323,6 +558,10 @@ export class AddReceiptEntry implements OnInit {
       this.formData.partyName = '';
       this.formData.bookingId = '';
       this.leadResult = null;
+      this.formData.email = '';
+      this.leadOtpEmail = '';
+      this.leadAccepted = false;
+      this.leadEmailVerified = false;
     }
   }
 
@@ -366,6 +605,9 @@ export class AddReceiptEntry implements OnInit {
     }
 
     const bookingIdNumber = bookingId ? Number(bookingId) : null;
+    this.leadResult = null;
+    this.leadEmailVerified = false;
+    this.leadAccepted = false;
     const dealerCode = this.storageService.getDealerCode();
     this.loader.show();
     // Check duplicate receipt
@@ -391,6 +633,9 @@ export class AddReceiptEntry implements OnInit {
               this.loader.hide();
 
               this.leadResult = res?.lead || null;
+              this.leadEmailVerified = false;
+              this.leadAccepted = false;
+              this.leadEmailOtp = '';
 
               if (!res?.lead) {
                 this.toaster.show('No record found for the given Mobile No / Booking ID!', {
@@ -400,7 +645,6 @@ export class AddReceiptEntry implements OnInit {
                 return;
               }
 
-              //OPEN CUSTOMER LEDGER IF NEW
               if (res.isNew) {
                 this.formData.partyName = res.lead?.name || '';
                 this.formData.mobileNo = res.lead?.mobile || res.lead?.mobileNumber || '';
@@ -408,16 +652,6 @@ export class AddReceiptEntry implements OnInit {
                   classname: 'bg-success text-white',
                   delay: 5000
                 });
-
-                this.modalService.dismissAll(); // close lead search modal
-
-                const modalRef = this.modalService.open(CustomerLedger, {
-                  size: 'lg',
-                  backdrop: 'static'
-                });
-
-                modalRef.componentInstance.defaultLedgerType = 'Party';
-                modalRef.componentInstance.leadData = res.lead;
               }
             },
             error: () => {
@@ -451,12 +685,20 @@ export class AddReceiptEntry implements OnInit {
         delay: 5000
       }); return;
     }
+    if (!this.leadEmailVerified || !this.isValidLeadEmail(this.leadResult.email)) {
+      this.toaster.show('Verify a valid email address before accepting this lead.', {
+        classname: 'bg-warning text-white',
+        delay: 5000
+      });
+      return;
+    }
     this.formData.bookingId = this.leadResult.leadid?.toString() || '';
     this.formData.partyName = this.leadResult.name || '';
     this.formData.mobileNo = this.leadResult.mobile || '';
     this.formData.email = this.leadResult.email || '';
     this.formData.pinCode = this.leadResult.pincode ?? null;
     this.model = this.leadResult.model || '';
+    this.leadAccepted = true;
     modal.close();
 
     // Open Customer Ledger
@@ -512,12 +754,20 @@ export class AddReceiptEntry implements OnInit {
 
 
   onSubmit(receiptForm: any) {
+    if (this.formData.saleType === 'Against Lead' && !this.leadAccepted) {
+      this.toaster.show('Verify the lead email and accept the lead before saving this receipt.', {
+        classname: 'bg-warning text-white',
+        delay: 5000
+      });
+      return;
+    }
     this.disableSave = true;
     this.loader.show();
     if (!receiptForm.valid) {
       Object.keys(receiptForm.controls).forEach(field => {
         receiptForm.controls[field].markAsTouched({ onlySelf: true });
       });
+      this.disableSave = false;
       this.loader.hide();
       return;
     }
@@ -528,6 +778,8 @@ export class AddReceiptEntry implements OnInit {
       receiptNo: this.formData.receiptNo || this.nextReceiptNo,
       saleType: this.formData.saleType,
       bookingId: this.formData.bookingId,
+      leadId: this.formData.saleType === 'Against Lead' ? this.leadResult?.leadid : undefined,
+      leadEmail: this.formData.saleType === 'Against Lead' ? this.formData.email : undefined,
       partyName: this.formData.partyName,
       financier: this.formData.financier,
       productCode: this.formData.productName || '',
@@ -582,8 +834,9 @@ export class AddReceiptEntry implements OnInit {
         },
         error: (err) => {
           this.loader.hide();
+          this.disableSave = false;
           console.error(err);
-          this.toaster.show('Failed to add receipt!', {
+          this.toaster.show(err?.error?.message || 'Failed to add receipt!', {
             classname: 'bg-danger text-white',
             delay: 5000
           });

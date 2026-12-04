@@ -1,5 +1,6 @@
 // src\app\components\Reports\job-report\job-report.ts
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { ReportService } from '../../../core/services/report.service';
 import {
   JobReportViewModel,
@@ -104,6 +105,7 @@ export class JobReportComponent implements OnInit, OnDestroy {
     // Every user gets the full dealer dropdown, defaulting to "All Dealers";
     // the report returns every dealer's data unless one is explicitly picked.
     this.initializeFormWithDefaultDates();
+    this.applyQueryParams();
     this.loadDealerDropdown();
     this.loadChassisList();
     this.loadReport();
@@ -141,8 +143,20 @@ export class JobReportComponent implements OnInit, OnDestroy {
     }, { emitEvent: false }); // initial setup — not a user-driven change
   }
 
+  // 04.12.2026 local date - toISOString() is UTC, so in IST the 1st of the month became the last day of the previous month
   private formatDateForInput(date: Date): string {
-    return date.toISOString().split('T')[0];
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  // 04.12.2026 dashboard drill-down: ?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd override the defaults
+  private route = inject(ActivatedRoute);
+  private applyQueryParams(): void {
+    const q = this.route.snapshot.queryParamMap;
+    const ok = (v: string | null) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    const patch: Record<string, string> = {};
+    if (ok(q.get('fromDate'))) patch['fromDate'] = q.get('fromDate')!;
+    if (ok(q.get('toDate'))) patch['toDate'] = q.get('toDate')!;
+    if (Object.keys(patch).length) this.filterForm.patchValue(patch, { emitEvent: false });
   }
 
   loadReport(): void {

@@ -345,6 +345,8 @@ export const routes: Routes = [
       { path: 'historical-vehicle-warranty', data: [155], loadComponent: () => import('./components/Historical/vehicle-warranty/vehicle-warranty').then(m => m.VehicleWarrantyComponent) },
       {path: 'new-free-service-claim-report',data: [169],loadComponent: () =>import('./components/Reports/new-free-service-claim-report/new-free-service-claim-report').then(m => m.NewFreeServiceClaimReport)},
       {path: 'historical-dealer-invoice-report',data: [171],loadComponent: () =>import('./components/Historical/historical-dealer-invoice-report/historical-dealer-invoice-report').then(m => m.HistoricalDealerInvoiceReportComponent)},
+      { path: 'old-service-reminder', data: [167], loadComponent: () => import('./components/Historical/service-reminder/service-reminder').then(m => m.ServiceReminder) },
+      { path: 'service-reminder', data: [170], loadComponent: () => import('./components/Historical/service-reminder/service-reminder').then(m => m.ServiceReminder) },
       // 30.11.2026 - Historical > Vehicle Sale (dbo.DMS_VehicleSales). data [0] = any logged-in user can open it (the API
       // limits the data to the user's own dealers). After adding the page in Menu Master, put its SubMenuId here instead of 0.
       { path: 'Historical_Vehicle_Sale_Report', data: [163], loadComponent: () => import('./components/Historical/historical-vehicle-sale/historical-vehicle-sale').then(m => m.HistoricalVehicleSale) },
