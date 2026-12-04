@@ -1,0 +1,189 @@
+<div class="card shadow-sm">
+  <div class="card-header bg-primary bg-gradient text-white py-2">
+    <div class="d-flex justify-content-between align-items-center">
+      <h6 class="mb-0 text-white">
+        <i class="ri-file-list-3-line me-1"></i>
+        New Free Service Claim Report
+      </h6>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <form #reportFilterForm="ngForm" (ngSubmit)="onSearch()">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-2">
+          <label class="form-label small mb-1">From Date (Claim Date)</label>
+          <input type="date" class="form-control form-control-sm"
+            [(ngModel)]="filterFormData.fromDate" name="fromDate">
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">To Date (Claim Date)</label>
+          <input type="date" class="form-control form-control-sm"
+            [(ngModel)]="filterFormData.toDate" name="toDate">
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Location</label>
+          <select class="form-select form-select-sm"
+            [(ngModel)]="filterFormData.locationCode" name="locationCode">
+            <option value="">-- All --</option>
+            <option *ngFor="let loc of locationList" [value]="loc.loccode">
+              {{ loc.locname }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Claim No</label>
+          <input type="text" class="form-control form-control-sm"
+            placeholder="Claim Prefix / No"
+            [(ngModel)]="filterFormData.claimNo" name="claimNo">
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm"
+            [(ngModel)]="filterFormData.status" name="status">
+            <option value="">-- All --</option>
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+
+        <div class="col-md-2 d-flex gap-1" >
+          <button type="submit" class="btn btn-primary btn-sm ">
+            <i class="ri-search-line me-1"></i> Search
+          </button>
+          <button type="button" class="btn btn-success btn-sm"
+            (click)="exportExcel()" [disabled]="exporting || collectionSize === 0">
+            <i class="ri-file-excel-2-line me-1"></i> {{ exporting ? 'Exporting...' : 'Excel' }}
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <hr>
+
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover table-sm align-middle mb-0 text-nowrap">
+        <thead class="table-light">
+          <tr>
+            <th>Sr. No</th>
+            <th>Claim Prefix / No</th>
+            <th>Claim Date</th>
+            <th>Dealer / Location</th>
+            <th>Approval Status</th>
+            <th>Remark</th>
+            <th>Job No / Date</th>
+            <th>Rbill No / Date</th>
+            <th>Reg No / Chassis No</th>
+            <th>Motor No / KMS</th>
+            <th>Party Name / Mobile</th>
+            <th>Sale Date / Days</th>
+            <th>Supervisor / Technician</th>
+            <th>Model Name</th>
+            <th>Copn No</th>
+            <th>Service Head / Type</th>
+            <th class="text-end">Rate / GST</th>
+            <th>Invoice No / Date</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let row of dataSource; let i = index">
+            <td>{{ (page - 1) * pageSize + i + 1 }}</td>
+            <td>
+              <span class="fw-semibold">{{ row?.claimPrefix || '-' }}</span><br>
+              <small class="text-muted">{{ row?.claimNo || '-' }}</small>
+            </td>
+            <td>{{ row?.claimDate ? (row.claimDate | date:'dd-MM-yyyy') : '-' }}</td>
+            <td>
+              {{ row?.dealerCode || '-' }}<br>
+              <small class="text-muted">{{ getLocationName(row?.locationCode) }}</small>
+            </td>
+            <td>
+              <span class="badge"
+                [ngClass]="row?.isApproved === true ? 'bg-success'
+                         : row?.isApproved === false ? 'bg-danger'
+                         : 'bg-warning text-dark'">
+                {{ row?.isApproved === true ? 'Approved'
+                 : row?.isApproved === false ? 'Rejected'
+                 : 'Pending' }}
+              </span>
+            </td>
+            <td>
+              <span *ngIf="row?.isApproved === false" class="text-danger">
+                {{ row?.rejectReason || '-' }}
+              </span>
+              <span *ngIf="row?.isApproved !== false">
+                {{ row?.headerRemarks || '-' }}
+              </span>
+            </td>
+            <td>
+              {{ row?.jobNo ?? '-' }}<br>
+              <small class="text-muted">{{ row?.jobDate ? (row.jobDate | date:'dd-MM-yyyy') : '-' }}</small>
+            </td>
+            <td>
+              {{ row?.repairBillNo ?? '-' }}<br>
+              <small class="text-muted">{{ row?.repairBillDate ? (row.repairBillDate | date:'dd-MM-yyyy') : '-' }}</small>
+            </td>
+            <td>
+              {{ row?.registrationNo || '-' }}<br>
+              <small class="text-muted">{{ row?.chassisNo || '-' }}</small>
+            </td>
+            <td>
+              {{ row?.motorNo || '-' }}<br>
+              <small class="text-muted">{{ row?.vehicleKMs ?? '-' }} km</small>
+            </td>
+            <td>
+              {{ row?.partyName || '-' }}<br>
+              <small class="text-muted">{{ row?.mobileNo || '-' }}</small>
+            </td>
+            <td>
+              {{ row?.saleDate ? (row.saleDate | date:'dd-MM-yyyy') : '-' }}<br>
+              <small class="text-muted">{{ row?.days ?? 0 }} days</small>
+            </td>
+            <td>
+              {{ row?.supervisor || '-' }}<br>
+              <small class="text-muted">{{ row?.technician || '-' }}</small>
+            </td>
+            <td>{{ row?.modelName || '-' }}</td>
+            <td>{{ row?.couponNo || '-' }}</td>
+            <td>
+              {{ row?.serviceHead || '-' }}<br>
+              <small class="text-muted">{{ row?.serviceType || '-' }}</small>
+            </td>
+            <td class="text-end">
+              {{ row?.rate != null ? (row.rate | number:'1.2-2') : '0.00' }}<br>
+              <small class="text-muted">{{ row?.gstAmount != null ? (row.gstAmount | number:'1.2-2') : '0.00' }}</small>
+            </td>
+            <td>
+              {{ row?.invoiceNo || '-' }}<br>
+              <small class="text-muted">{{ row?.invoiceDate ? (row.invoiceDate | date:'dd-MM-yyyy') : '-' }}</small>
+            </td>
+          </tr>
+
+          <tr *ngIf="!dataSource || dataSource.length === 0">
+            <td colspan="18" class="text-center text-muted py-3">
+              No Data Available
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-2">
+      <small class="text-muted">Total Records: {{ collectionSize | number }}</small>
+      <ngb-pagination
+        [collectionSize]="collectionSize"
+        [(page)]="page"
+        [pageSize]="pageSize"
+        (pageChange)="onPageChange($event)"
+        [maxSize]="5"
+        [boundaryLinks]="true">
+      </ngb-pagination>
+    </div>
+  </div>
+</div>
