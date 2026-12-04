@@ -9,7 +9,7 @@
     <a class="btn btn-primary btn-sm" [routerLink]="acc.receipts"><i class="ri-file-list-3-line me-1"></i>Receipt Entry</a>
   </div>
 </div>
-<app-db-filter [from]="from" [to]="to" [loading]="loading" (rangeChange)="onRange($event)"></app-db-filter>
+<app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
 
 @if (anyFailed) {
   <div class="alert alert-warning py-2">
@@ -19,7 +19,7 @@
 
 <div class="row g-4 mb-4">
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-green" [routerLink]="acc.receipts">
+    <a class="db-kpi v-green" [routerLink]="acc.receipts" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Receipts Collected</span><span class="db-kpi-value">{{ loading ? '…' : inr(receiptValue) }}</span>
         <span class="db-kpi-sub">{{ num(receiptCount) }} receipts · {{ num(partyCount) }} parties</span></div>
       <span class="db-kpi-icon"><i class="ri-hand-coin-line"></i></span>
@@ -27,7 +27,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-blue" [routerLink]="acc.receipts">
+    <a class="db-kpi v-blue" [routerLink]="acc.receipts" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Avg. Receipt</span><span class="db-kpi-value">{{ loading ? '…' : inr(avgReceipt) }}</span>
         <span class="db-kpi-sub">{{ num(financedReceipts) }} receipts with financier</span></div>
       <span class="db-kpi-icon"><i class="ri-receipt-line"></i></span>
@@ -35,7 +35,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-amber" [routerLink]="acc.vehicleSale">
+    <a class="db-kpi v-amber" [routerLink]="acc.vehicleSale" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Vehicle Sales Billed</span><span class="db-kpi-value">{{ loading ? '…' : inr(billedValue) }}</span>
         <span class="db-kpi-sub">{{ num(billedUnits) }} vehicles billed</span></div>
       <span class="db-kpi-icon"><i class="ri-file-text-line"></i></span>
@@ -43,7 +43,7 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-purple" [routerLink]="acc.ledger">
+    <a class="db-kpi v-purple" [routerLink]="acc.ledger" [queryParams]="rangeParams">
       <div class="db-kpi-body"><span class="db-kpi-label">Receipts vs Billed</span><span class="db-kpi-value">{{ loading ? '…' : receiptToBilledPct + '%' }}</span>
         <span class="db-kpi-sub">Receipt value as % of billed value</span></div>
       <span class="db-kpi-icon"><i class="ri-scales-3-line"></i></span>

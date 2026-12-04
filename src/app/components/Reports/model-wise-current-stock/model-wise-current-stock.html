@@ -37,9 +37,28 @@
 
             <div class="col-xl-3 col-md-4" *ngIf="!isDealerUser">
               <label class="form-label">Dealer</label>
-              <app-search-select [options]="dealerOptions" [value]="filterForm.get('dealerCode')?.value || null"
-                allLabel="All Dealers" placeholder="Dealer code or name..."
-                (valueChange)="filterForm.get('dealerCode')?.setValue($event || '')"></app-search-select>
+              <!-- 04.12.2026 tick one or more dealers; none ticked = All -->
+              <div ngbDropdown autoClose="outside" class="mw-dd">
+                <button type="button" class="form-select form-select-sm text-start mw-dd-toggle" ngbDropdownToggle [title]="dealerLabel">
+                  <span>{{ dealerLabel }}</span>
+                </button>
+                <div ngbDropdownMenu class="mw-dd-menu">
+                  <div class="px-2 pb-2">
+                    <input type="text" class="form-control form-control-sm" placeholder="Dealer code or name..."
+                      [(ngModel)]="dealerSearch" [ngModelOptions]="{ standalone: true }">
+                  </div>
+                  <label class="mw-dd-item fw-semibold">
+                    <input type="checkbox" class="form-check-input" [checked]="!dealerCodes.length" (change)="pickAllDealers()"> All
+                  </label>
+                  <div class="mw-dd-list">
+                    <label class="mw-dd-item" *ngFor="let d of dealerShown">
+                      <input type="checkbox" class="form-check-input" [checked]="isDealerPicked(d.value)" (change)="toggleDealer(d.value)">
+                      <span class="mw-dd-code">{{ d.value }}</span><span class="mw-dd-name" [title]="d.label">{{ d.label }}</span>
+                    </label>
+                    <div class="text-muted small px-2 py-1" *ngIf="!dealerShown.length">No dealer matches.</div>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div class="col-xl-3 col-md-4">
@@ -68,24 +87,38 @@
       </div>
     </div>
 
-    <!-- TOTALS CARDS -->
-    <div *ngIf="!isLoading && rows.length > 0" class="row g-2 mb-2">
-      <div class="col-6 col-md-3">
-        <div class="card card-body py-2 px-3">
-          <p class="text-muted mb-1" style="font-size:11px">Dealers</p>
-          <h6 class="mb-0 fw-semibold">{{ rows.length }}</h6>
+    <!-- 04.12.2026 KPI cards (same as the Stock Analytics dashboard) -->
+    <div class="row g-3 mb-3">
+      <div class="col-xl-3 col-md-6">
+        <div class="mw-kpi v-blue">
+          <span class="mw-kpi-label">Vehicles in Stock</span>
+          <span class="mw-kpi-value">{{ isLoading ? '…' : grandTotal }}</span>
+          <span class="mw-kpi-sub">{{ dealerText }}, all models · {{ periodText }}</span>
+          <i class="ri-store-2-line mw-kpi-icon"></i>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <div class="card card-body py-2 px-3">
-          <p class="text-muted mb-1" style="font-size:11px">Models</p>
-          <h6 class="mb-0">{{ modelNames.length }}</h6>
+      <div class="col-xl-3 col-md-6">
+        <div class="mw-kpi v-green">
+          <span class="mw-kpi-label">Models in Stock</span>
+          <span class="mw-kpi-value">{{ isLoading ? '…' : stockedModels.length }}</span>
+          <span class="mw-kpi-sub">Top: {{ stockedModels[0]?.name || '—' }} ({{ topModelPct }}%)</span>
+          <i class="ri-apps-2-line mw-kpi-icon"></i>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <div class="card card-body py-2 px-3">
-          <p class="text-muted mb-1" style="font-size:11px">Total Stock</p>
-          <h6 class="mb-0 text-primary">{{ grandTotal }}</h6>
+      <div class="col-xl-3 col-md-6">
+        <div class="mw-kpi v-amber">
+          <span class="mw-kpi-label">Dealers Holding Stock</span>
+          <span class="mw-kpi-value">{{ isLoading ? '…' : stockedDealerCount }}</span>
+          <span class="mw-kpi-sub">With at least one vehicle</span>
+          <i class="ri-building-2-line mw-kpi-icon"></i>
+        </div>
+      </div>
+      <div class="col-xl-3 col-md-6">
+        <div class="mw-kpi v-purple">
+          <span class="mw-kpi-label">Avg. Stock / Dealer</span>
+          <span class="mw-kpi-value">{{ isLoading ? '…' : avgPerDealer }}</span>
+          <span class="mw-kpi-sub">Vehicles per stocking dealer</span>
+          <i class="ri-bar-chart-box-line mw-kpi-icon"></i>
         </div>
       </div>
     </div>

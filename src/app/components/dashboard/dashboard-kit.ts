@@ -276,9 +276,9 @@ export function radialChart(value: number, label: string, opts: { height?: numbe
 export abstract class DashboardBase implements OnDestroy {
   readonly periods = PERIODS;
   readonly links = REPORT_LINKS;
-  /** Selected date range (yyyy-MM-dd); default 01.01.2020 - today. */
-  from = defaultRange().from;
-  to = defaultRange().to;
+  /** Selected date range (yyyy-MM-dd). 04.12.2026: default = this month (1st - today) on every dashboard. */
+  from = isoDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  to = isoDate(new Date());
   readonly num = num;
   readonly inr = inr;
   private charts: ApexCharts[] = [];
@@ -304,6 +304,9 @@ export abstract class DashboardBase implements OnDestroy {
   }
 
   get periodLabel(): string { return fmtRange(this.from, this.to); }
+
+  /** 04.12.2026 the dashboard dates, passed to the report a KPI card / link opens */
+  get rangeParams(): Record<string, string> { return { fromDate: this.from, toDate: this.to }; }
 
   /** Called by <app-db-filter> when the FY or dates change. */
   onRange(r: DateRange): void {

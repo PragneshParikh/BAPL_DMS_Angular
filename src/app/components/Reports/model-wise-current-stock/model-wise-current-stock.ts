@@ -2,7 +2,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
-import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDropdownModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 import { ReportService } from '../../../core/services/report.service';
 import { DealerDropdownItem } from '../../../ViewModels/models/UnifiedSaleReportViewModel';
@@ -13,8 +13,9 @@ import { ActivatedRoute } from '@angular/router';
 @Component({
   selector: 'app-model-wise-current-stock',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule, SearchSelect],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule, NgbDropdownModule],
   templateUrl: './model-wise-current-stock.html',
+  styleUrl: './model-wise-current-stock.scss',
   providers: [ReportService]
 })
 export class ModelWiseCurrentStockComponent implements OnInit {
@@ -156,6 +157,55 @@ export class ModelWiseCurrentStockComponent implements OnInit {
   }
 
   onSearch(): void { this.loadReport(); }
+
+  // ---------- 04.12.2026 dealer dropdown with checkboxes (several dealers; none ticked = all) ----------
+  dealerSearch = '';
+  get dealerCodes(): string[] {
+    return (this.filterForm?.get('dealerCode')?.value || '').toString().split(',').map((c: string) => c.trim()).filter(Boolean);
+  }
+  private setDealerCodes(codes: string[]): void {
+    this.filterForm.get('dealerCode')?.setValue(codes.join(','));
+    this.loadReport();
+  }
+  get dealerShown(): SearchSelectOption[] {
+    const q = this.dealerSearch.trim().toLowerCase();
+    return q ? this.dealerOptions.filter(d => `${d.value} ${d.label}`.toLowerCase().includes(q)) : this.dealerOptions;
+  }
+  get dealerLabel(): string {
+    const codes = this.dealerCodes;
+    if (!codes.length) return 'All Dealers';
+    if (codes.length === 1) {
+      const d = this.dealerOptions.find(x => x.value === codes[0]);
+      return d ? `${d.value} - ${d.label}` : codes[0];
+    }
+    return `${codes.length} dealers selected`;
+  }
+  isDealerPicked(code: string): boolean { return this.dealerCodes.includes(code); }
+  toggleDealer(code: string): void {
+    const codes = this.dealerCodes;
+    this.setDealerCodes(codes.includes(code) ? codes.filter(c => c !== code) : [...codes, code]);
+  }
+  pickAllDealers(): void { if (this.dealerCodes.length) this.setDealerCodes([]); }
+
+  // ---------- 04.12.2026 KPI cards (same figures as the Stock Analytics dashboard) ----------
+  get stockedDealerCount(): number { return this.rows.filter(r => (r.total ?? 0) > 0).length; }
+  get stockedModels(): { name: string; units: number }[] {
+    return this.modelNames
+      .map(m => ({ name: m, units: this.columnTotal(m) }))
+      .filter(m => m.units > 0)
+      .sort((a, b) => b.units - a.units);
+  }
+  get topModelPct(): number {
+    const top = this.stockedModels[0];
+    return top && this.grandTotal ? Math.round((top.units / this.grandTotal) * 100) : 0;
+  }
+  get avgPerDealer(): number { return this.stockedDealerCount ? Math.round(this.grandTotal / this.stockedDealerCount) : 0; }
+  get periodText(): string {
+    const f = (s: string) => (s || '').split('-').reverse().join('.');
+    const v = this.filterForm?.value || {};
+    return v.fromDate && v.toDate ? `${f(v.fromDate)} – ${f(v.toDate)}` : 'All dates';
+  }
+  get dealerText(): string { return this.dealerCodes.length ? this.dealerLabel : 'All dealers'; }
 
   onReset(): void {
     this.filterForm.reset({ dealerCode: '', fromDate: '', toDate: '' });
