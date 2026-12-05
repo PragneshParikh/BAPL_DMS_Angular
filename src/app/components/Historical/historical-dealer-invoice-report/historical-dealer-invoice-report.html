@@ -1,0 +1,257 @@
+<div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h5 class="mb-0 fw-semibold">Dealer Invoice Report</h5>
+
+    <div class="d-flex gap-2">
+      <label class="btn btn-primary btn-sm mb-0" [class.disabled]="importing">
+        {{ importing ? 'Importing...' : 'Import Excel' }}
+        <input type="file" accept=".xlsx,.xls,.csv" hidden (change)="onFileSelected($event)" [disabled]="importing" />
+      </label>
+
+      <button type="button" class="btn btn-success btn-sm" (click)="exportExcel()" [disabled]="loading || totalRecords === 0">
+        Export Excel
+      </button>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-1">
+          <label class="form-label small mb-1">Date From</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="fromDate" />
+        </div>
+
+        <div class="col-md-1">
+          <label class="form-label small mb-1">Date To</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="toDate" />
+        </div>
+
+        <div class="col-md-2" *ngIf="isAdmin">
+          <label class="form-label small mb-1">Dealer Name</label>
+          <select class="form-select form-select-sm" [(ngModel)]="dealerCode">
+            <option value="">All Dealers</option>
+            <option *ngFor="let d of dealers" [value]="d.dealerCode">
+              {{ d.dealerCode }} - {{ d.dealerName }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Location Name</label>
+          <select class="form-select form-select-sm" [(ngModel)]="locationCode">
+            <option value="">All Locations</option>
+            <option *ngFor="let loc of locations" [value]="loc.loccode">
+              {{ loc.locname }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Report Type</label>
+          <select class="form-select form-select-sm" [(ngModel)]="reportType" (change)="onReportTypeChange()">
+            <option value="">-- select --</option>
+            <option value="Job Bill">Job Bill</option>
+            <option value="Counter Bill">Counter Bill</option>
+          </select>
+        </div>
+
+        <div class="col-md-1">
+          <label class="form-label small mb-1">{{ searchLabel }}</label>
+          <input
+            type="text"
+            class="form-control form-control-sm"
+            [(ngModel)]="searchText"
+            [placeholder]="searchPlaceholder"
+            [disabled]="!reportType"
+            (keyup.enter)="search(true)"
+          />
+        </div>
+
+        <div class="col-md-2 d-flex gap-1">
+          <button type="button" class="btn btn-primary btn-sm" (click)="search(true)" [disabled]="loading">
+            {{ loading ? 'Loading...' : 'Search' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <!-- COUNTER BILL TABLE -->
+      <table *ngIf="reportType === 'Counter Bill'" class="table table-bordered table-hover table-sm align-middle mb-0 text-nowrap">
+        <thead class="table-light">
+          <tr>
+            <th>Dealer Code</th>
+            <th>Dealer Name</th>
+            <th>Dealer State</th>
+            <th>Location</th>
+            <th>Loc Code</th>
+            <th>Date</th>
+            <th>Bill_No</th>
+            <th>Type</th>
+            <th>Party Name</th>
+            <th>Item</th>
+            <th>Item Desc</th>
+            <th>Item Type</th>
+            <th class="text-end">Qty</th>
+            <th class="text-end">Rate</th>
+            <th class="text-end">TxblTotal</th>
+            <th class="text-end">CGST%</th>
+            <th class="text-end">CGST Amt</th>
+            <th class="text-end">SGST%</th>
+            <th class="text-end">SGST Amt</th>
+            <th class="text-end">IGST%</th>
+            <th class="text-end">IGST Amt</th>
+            <th class="text-end">Discount</th>
+            <th class="text-end">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="23" class="text-center py-4">Loading records...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="23" class="text-center py-4 text-muted">No records found.</td>
+          </tr>
+          <tr *ngFor="let r of rows">
+            <td>{{ r.dealerCode || '-' }}</td>
+            <td>{{ r.dealerName || '-' }}</td>
+            <td>{{ r.dealerState || '-' }}</td>
+            <td>{{ r.location || '-' }}</td>
+            <td>{{ r.locationCode || r.locCode || '-' }}</td>
+            <td>{{ r.date ? (r.date | date:'dd-MM-yyyy') : '-' }}</td>
+            <td class="fw-semibold">{{ r.billNo || '-' }}</td>
+            <td>{{ r.type || '-' }}</td>
+            <td>{{ r.partyName || '-' }}</td>
+            <td>{{ r.item || '-' }}</td>
+            <td>{{ r.itemDesc || r.description || '-' }}</td>
+            <td>{{ r.itemType || '-' }}</td>
+            <td class="text-end">{{ r.qty != null ? (r.qty | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.rate != null ? (r.rate | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.txblTotal != null ? (r.txblTotal | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.cgstPercent != null ? (r.cgstPercent | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.cgstAmt != null ? (r.cgstAmt | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.sgstPercent != null ? (r.sgstPercent | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.sgstAmt != null ? (r.sgstAmt | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.igstPercent != null ? (r.igstPercent | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.igstAmt != null ? (r.igstAmt | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.discount != null ? (r.discount | number:'1.2-2') : '-' }}</td>
+            <td class="text-end fw-semibold">{{ r.total != null ? (r.total | number:'1.2-2') : '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- JOB BILL TABLE -->
+      <table *ngIf="reportType === 'Job Bill'" class="table table-bordered table-hover table-sm align-middle mb-0 text-nowrap">
+        <thead class="table-light">
+          <tr>
+            <th>Dealer Code</th>
+            <th>Dealer State</th>
+            <th>Date</th>
+            <th>Bill_No</th>
+            <th>Type</th>
+            <th>Party Name</th>
+            <th>Job Number</th>
+            <th>Job Date</th>
+            <th>JOB Type</th>
+            <th>Service Head</th>
+            <th>Service Type</th>
+            <th>Job Source</th>
+            <th>Insurance Party</th>
+            <th>Model Name</th>
+            <th>Brand Classification</th>
+            <th>Chassis No</th>
+            <th class="text-end">ODO Reading</th>
+            <th>Reg. No.</th>
+            <th>Vehicle Type</th>
+            <th>Location</th>
+            <th>Location Code</th>
+            <th>Item</th>
+            <th>Description</th>
+            <th>Item Type</th>
+            <th>Item Group</th>
+            <th>Issue Type</th>
+            <th class="text-end">Qty</th>
+            <th class="text-end">Rate</th>
+            <th class="text-end">TxblTotal</th>
+            <th class="text-end">CGST%</th>
+            <th class="text-end">CGST Amt</th>
+            <th class="text-end">SGST%</th>
+            <th class="text-end">SGST Amt</th>
+            <th class="text-end">IGST%</th>
+            <th class="text-end">IGST Amt</th>
+            <th class="text-end">Discount</th>
+            <th class="text-end">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="37" class="text-center py-4">Loading records...</td>
+          </tr>
+          <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="37" class="text-center py-4 text-muted">No records found.</td>
+          </tr>
+          <tr *ngFor="let r of rows">
+            <td>{{ r.dealerCode || '-' }}</td>
+            <td>{{ r.dealerState || '-' }}</td>
+            <td>{{ r.date ? (r.date | date:'dd-MM-yyyy') : '-' }}</td>
+            <td class="fw-semibold">{{ r.billNo || '-' }}</td>
+            <td>{{ r.type || '-' }}</td>
+            <td>{{ r.partyName || '-' }}</td>
+            <td>{{ r.jobNumber || '-' }}</td>
+            <td>{{ r.jobDate ? (r.jobDate | date:'dd-MM-yyyy') : '-' }}</td>
+            <td>{{ r.jobType || '-' }}</td>
+            <td>{{ r.serviceHead || '-' }}</td>
+            <td>{{ r.serviceType || '-' }}</td>
+            <td>{{ r.jobSource || '-' }}</td>
+            <td>{{ r.insuranceParty || '-' }}</td>
+            <td>{{ r.modelName || '-' }}</td>
+            <td>{{ r.brandClassification || '-' }}</td>
+            <td>{{ r.chassisNo || '-' }}</td>
+            <td class="text-end">{{ r.odoReading != null ? (r.odoReading | number:'1.2-2') : '-' }}</td>
+            <td>{{ r.regNo || '-' }}</td>
+            <td>{{ r.vehicleType || '-' }}</td>
+            <td>{{ r.location || '-' }}</td>
+            <td>{{ r.locationCode || '-' }}</td>
+            <td>{{ r.item || '-' }}</td>
+            <td>{{ r.description || '-' }}</td>
+            <td>{{ r.itemType || '-' }}</td>
+            <td>{{ r.itemGroup || '-' }}</td>
+            <td>{{ r.issueType || '-' }}</td>
+            <td class="text-end">{{ r.qty != null ? (r.qty | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.rate != null ? (r.rate | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.txblTotal != null ? (r.txblTotal | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.cgstPercent != null ? (r.cgstPercent | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.cgstAmt != null ? (r.cgstAmt | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.sgstPercent != null ? (r.sgstPercent | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.sgstAmt != null ? (r.sgstAmt | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.igstPercent != null ? (r.igstPercent | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.igstAmt != null ? (r.igstAmt | number:'1.2-2') : '-' }}</td>
+            <td class="text-end">{{ r.discount != null ? (r.discount | number:'1.2-2') : '-' }}</td>
+            <td class="text-end fw-semibold">{{ r.total != null ? (r.total | number:'1.2-2') : '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <!-- WHEN NOTHING SELECTED (-- select --) -->
+      <div *ngIf="!reportType" class="text-center py-4 text-muted">
+        Please select a Report Type (Job Bill or Counter Bill).
+      </div>
+    </div>
+
+    <div class="card-footer d-flex justify-content-between align-items-center py-2">
+      <small class="text-muted">Total Records: {{ totalRecords | number }}</small>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary btn-sm" (click)="changePage(pageIndex - 1)" [disabled]="pageIndex <= 1">
+          Prev
+        </button>
+        <span class="small">Page {{ pageIndex }} of {{ totalPages }}</span>
+        <button class="btn btn-outline-secondary btn-sm" (click)="changePage(pageIndex + 1)" [disabled]="pageIndex >= totalPages">
+          Next
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
