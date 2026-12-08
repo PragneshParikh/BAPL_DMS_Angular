@@ -25,6 +25,8 @@ export class HistoricalDealerInvoiceReportComponent implements OnInit {
   totalRecords = 0;
   loading = false;
   importing = false;
+  dealerSearch = '';
+  showDealerDropdown = false;
 
   dealerCode = '';
   locationCode = '';
@@ -303,4 +305,46 @@ export class HistoricalDealerInvoiceReportComponent implements OnInit {
       this.search(true);
     }
   }
+
+  get filteredDealers(): { dealerCode: string; dealerName: string }[] {
+  const q = (this.dealerSearch || '').trim().toLowerCase();
+  if (!q) return this.dealers;
+
+  return this.dealers.filter(
+    (d) =>
+      d.dealerCode.toLowerCase().includes(q) ||
+      d.dealerName.toLowerCase().includes(q)
+  );
+}
+
+onDealerSearchFocus(): void {
+  this.showDealerDropdown = true;
+}
+
+onDealerSearchBlur(): void {
+  // Option वर click होण्यासाठी थोडा delay
+  setTimeout(() => {
+    this.showDealerDropdown = false;
+    this.cdr.detectChanges();
+  }, 180);
+}
+
+selectDealer(d: { dealerCode: string; dealerName: string } | null): void {
+  if (!d) {
+    this.dealerCode = '';
+    this.dealerSearch = '';
+  } else {
+    this.dealerCode = d.dealerCode;
+    this.dealerSearch = `${d.dealerCode} - ${d.dealerName}`;
+  }
+  this.showDealerDropdown = false;
+  this.cdr.detectChanges();
+}
+
+onDealerSearchChange(): void {
+  this.showDealerDropdown = true;
+  if (!this.dealerSearch.trim()) {
+    this.dealerCode = '';
+  }
+}
 }
