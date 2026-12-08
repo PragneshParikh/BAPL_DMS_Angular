@@ -104,6 +104,7 @@
             <th>CustomerName / MobileNo</th>
             <th *ngIf="isAdmin">Dealer</th>
             <th>Updated Date</th>
+            <th>Source</th>
           </tr>
         </thead>
         <tbody>
@@ -128,9 +129,10 @@
             <td>{{ item.customerName || '-' }}<br>{{ item.customerMobile || '-' }}</td>
             <td *ngIf="isAdmin">{{ item.dealerCode || '-' }}</td>
             <td>{{ item.updatedAt + 'Z' | date:'dd-MM-yyyy hh:mm a' }}</td>
+            <td>{{ item.createdFrom === 'App' ? 'App' : 'Portal' }}</td>
           </tr>
           <tr *ngIf="rows.length === 0 && !error">
-            <td [attr.colspan]="isAdmin ? 15 : 14" class="text-center text-muted py-3">No Data Available</td>
+            <td [attr.colspan]="isAdmin ? 16 : 15" class="text-center text-muted py-3">No Data Available</td>
           </tr>
         </tbody>
       </table>

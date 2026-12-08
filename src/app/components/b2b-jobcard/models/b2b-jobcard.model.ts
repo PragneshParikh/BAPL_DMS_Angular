@@ -158,6 +158,7 @@ export interface B2BJobCardListRow {
   jobCardNumber: string;
   createdAt: string;
   updatedAt: string;
+  createdFrom?: string | null;
   status: string;
   stage?: string | null;
   manualJobNo?: string | null;

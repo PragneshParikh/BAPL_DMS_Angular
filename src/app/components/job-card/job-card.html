@@ -115,6 +115,7 @@
                         <th>CustomerName / MobileNo</th>
                         <th>Created Date</th>
                         <th>Updated Date</th>
+                        <th>Source</th>
                     </tr>
                 </thead>
 
@@ -137,7 +138,6 @@
                                 <i class="ri-printer-line fs-12"></i>
                             </button>
                         </td>
-
                         <!-- JobNo / Date -->
                         <td>
                             {{ item.jobCardHeader.jobNo }} <br>
@@ -189,12 +189,13 @@
                         </td>
                         <td>{{item.jobCardHeader.createdDate | date:'dd-MM-yyyy hh:mm a'}}</td>
                         <td>{{item.jobCardHeader.updatedDate | date:'dd-MM-yyyy hh:mm a'}}</td>
+                        <td>{{ item.jobCardHeader.creationSource === 'App' ? 'App' : 'Portal' }}</td>
 
                     </tr>
 
                     <!-- No Data -->
                     <tr *ngIf="pagedData.length === 0">
-                        <td colspan="13" class="text-center text-muted py-3">
+                        <td colspan="16" class="text-center text-muted py-3">
                             No Data Available
                         </td>
                     </tr>
