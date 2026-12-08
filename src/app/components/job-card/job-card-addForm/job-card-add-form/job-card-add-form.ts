@@ -2263,7 +2263,9 @@ onChassisInputEnter(event: Event) {
     };
 
     const jobCardCustomer = {
-      customerLedgerId: this.customerObj.customerLedgerId || 0,
+      customerLedgerId: Number(this.customerObj.customerLedgerId) > 0
+        ? Number(this.customerObj.customerLedgerId)
+        : null,
       customerName: this.customerObj.customerName || null,
       customerMobile: this.customerObj.customerMobile || null,
       customerAltMobile: this.customerObj.customerAltMobile || null,
