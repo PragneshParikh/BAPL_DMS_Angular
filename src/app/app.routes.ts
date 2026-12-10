@@ -342,6 +342,7 @@ export const routes: Routes = [
       { path: 'historical-material-transfer', data: [152], loadComponent: () => import('./components/Historical/historical-material-transfer/historical-material-transfer').then(m => m.HistoricalMaterialTransfer) },
       { path: 'historical-job-report', data: [154], loadComponent: () => import('./components/Historical/historical-job-report/historical-job-report').then(m => m.HistoricalJobReport) },
       { path: 'historical-free-service-claim-report',data: [166],loadComponent: () => import('./components/Historical/historical-free-service-claim-report/historical-free-service-claim-report').then(m => m.HistoricalFreeServiceClaimReportComponent)},     
+      { path: 'historical-ebw-report', data: [173], loadComponent: () => import('./components/Historical/historical-ebw-report/historical-ebw-report').then(m => m.HistoricalEbwReport) },
       { path: 'historical-vehicle-warranty', data: [155], loadComponent: () => import('./components/Historical/vehicle-warranty/vehicle-warranty').then(m => m.VehicleWarrantyComponent) },
       {path: 'new-free-service-claim-report',data: [169],loadComponent: () =>import('./components/Reports/new-free-service-claim-report/new-free-service-claim-report').then(m => m.NewFreeServiceClaimReport)},
       {path: 'historical-dealer-invoice-report',data: [171],loadComponent: () =>import('./components/Historical/historical-dealer-invoice-report/historical-dealer-invoice-report').then(m => m.HistoricalDealerInvoiceReportComponent)},
