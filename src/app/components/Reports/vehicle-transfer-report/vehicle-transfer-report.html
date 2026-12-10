@@ -1,0 +1,154 @@
+<div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent">
+  <h4 class="mb-sm-0">Vehicle Transfer Report</h4>
+  <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
+    (click)="downloadExcel()" [disabled]="isExporting || isLoading">
+    <i class="ri-file-excel-2-line me-1"></i>
+    {{ isExporting ? 'Exporting...' : 'Export Excel' }}
+  </button>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">Filters</h5>
+  </div>
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-xl-2 col-md-4" *ngIf="isAdmin">
+        <label class="form-label">Dealer</label>
+        <select class="form-select form-select-sm" [(ngModel)]="filter.dealerCode"
+          (ngModelChange)="onDealerChange()">
+          <option value="">All Dealers</option>
+          <option *ngFor="let dealer of dealers" [value]="dealer.dealerCode">
+            {{ dealer.dealerName }} ({{ dealer.dealerCode }})
+          </option>
+        </select>
+      </div>
+
+      <div class="col-xl-2 col-md-4">
+        <label class="form-label">From Date</label>
+        <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.fromDate">
+      </div>
+      <div class="col-xl-2 col-md-4">
+        <label class="form-label">To Date</label>
+        <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.toDate">
+      </div>
+      <div class="col-xl-2 col-md-4">
+        <label class="form-label">Issuing Location</label>
+        <select class="form-select form-select-sm" [(ngModel)]="filter.issuingLocation">
+          <option value="">All Locations</option>
+          <option *ngFor="let location of locations" [value]="location.locCode">
+            {{ location.locName }}
+          </option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-md-4">
+        <label class="form-label">Receiving Location</label>
+        <select class="form-select form-select-sm" [(ngModel)]="filter.receivingLocation">
+          <option value="">All Locations</option>
+          <option *ngFor="let location of locations" [value]="location.locCode">
+            {{ location.locName }}
+          </option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-md-4">
+        <label class="form-label">Search</label>
+        <input type="search" class="form-control form-control-sm" placeholder="Transfer no, chassis, model, item..."
+          [(ngModel)]="filter.search" (keyup.enter)="onSearch()">
+      </div>
+      <div class="col-auto d-flex gap-2">
+        <button type="button" class="btn btn-primary btn-sm" (click)="onSearch()" [disabled]="isLoading">
+          Search
+        </button>
+        <button type="button" class="btn btn-light btn-sm border" (click)="onReset()">
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div *ngIf="isLoading" class="text-center p-5">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+      </div>
+      <p class="text-muted mt-2 mb-0">Loading vehicle transfer data...</p>
+    </div>
+
+    <div class="table-responsive" *ngIf="!isLoading">
+      <table class="table table-bordered table-sm table-striped table-hover align-middle text-nowrap mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>S.No</th>
+            <th>Transfer No</th>
+            <th>Date</th>
+            <th *ngIf="isAdmin">Dealer</th>
+            <th>Issuing Location</th>
+            <th>Issuing Staff</th>
+            <th>Receiving Location</th>
+            <th>Receiving Staff</th>
+            <th>Chassis No</th>
+            <th>Item Code</th>
+            <th>Model</th>
+            <th>Colour</th>
+            <th>Mfg Year</th>
+            <th>Key No</th>
+            <th>Motor No</th>
+            <th>Battery Make</th>
+            <th>Battery No</th>
+            <th>Battery Capacity</th>
+            <th>Charger</th>
+            <th>Controller</th>
+            <th class="text-end">Rate</th>
+            <th class="text-end">Margin</th>
+            <th class="text-end">Amount</th>
+            <th class="text-end">FAME II</th>
+            <th class="text-end">Transfer Total</th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="pagedRows.length === 0">
+            <td [attr.colspan]="isAdmin ? 26 : 25" class="text-center text-muted py-4">
+              No vehicle transfers found for the selected filters.
+            </td>
+          </tr>
+          <tr *ngFor="let row of pagedRows; let i = index">
+            <td>{{ ((page - 1) * pageSize) + i + 1 }}</td>
+            <td>{{ row.transferNo }}</td>
+            <td>{{ row.transferDate | date:'dd/MM/yyyy' }}</td>
+            <td *ngIf="isAdmin">{{ row.dealerCode }}</td>
+            <td>{{ row.issuingLocationName }}</td>
+            <td>{{ row.issuingStaffName }}</td>
+            <td>{{ row.receivingLocationName }}</td>
+            <td>{{ row.receivingStaffName }}</td>
+            <td>{{ row.chassisNo }}</td>
+            <td>{{ row.itemCode }}</td>
+            <td>{{ row.modelName }}</td>
+            <td>{{ row.colour }}</td>
+            <td>{{ row.mfgYear }}</td>
+            <td>{{ row.keyNo }}</td>
+            <td>{{ row.motorNo }}</td>
+            <td>{{ row.batteryMake }}</td>
+            <td>{{ row.batteryNo }}</td>
+            <td>{{ row.batteryCapacity }}</td>
+            <td>{{ row.charger }}</td>
+            <td>{{ row.controller }}</td>
+            <td class="text-end">{{ row.itemRate | number:'1.2-2' }}</td>
+            <td class="text-end">{{ row.margin | number:'1.2-2' }}</td>
+            <td class="text-end">{{ row.itemAmount | number:'1.2-2' }}</td>
+            <td class="text-end">{{ row.fameII | number:'1.2-2' }}</td>
+            <td class="text-end">{{ row.transferTotal | number:'1.2-2' }}</td>
+            <td>{{ row.remarks }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-end mt-3" *ngIf="!isLoading && rows.length">
+      <ngb-pagination [collectionSize]="rows.length" [(page)]="page" [pageSize]="pageSize"
+        [boundaryLinks]="true"></ngb-pagination>
+    </div>
+  </div>
+</div>

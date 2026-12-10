@@ -223,6 +223,7 @@ export const routes: Routes = [
 
 
       { path: 'vehicle-sale-report', data: [43], loadComponent: () => import('./components/Reports/vehicle-sale-report/vehicle-sale-report').then(m => m.VehicleSaleReportComponent) },
+      { path: 'vehicle-transfer-report', data: [174], loadComponent: () => import('./components/Reports/vehicle-transfer-report/vehicle-transfer-report').then(m => m.VehicleTransferReportComponent) },
       { path: 'vehicle-stocks-report', data: [46], loadComponent: () => import('./components/Reports/vehicle-stock-report/vehicle-stock-report').then(m => m.VehicleStockReportComponent) },
       { path: 'po-tracking-report', data: [47], loadComponent: () => import('./components/Reports/po-tracking-report/po-tracking-report').then(m => m.POTrackingReportComponent) },
       { path: 'parts-dispatch-report', data: [50], loadComponent: () => import('./components/Reports/parts-dispatch-report/parts-dispatch-report').then(m => m.PartsDispatchReport) },
@@ -298,6 +299,7 @@ export const routes: Routes = [
       { path: 'parts-inward', data: [99], component: PartInwardList },
       { path: 'parts-inward/:invoiceNo', data: [99], component: PartInward },
       { path: 'parts-stock-details', data: [93], loadComponent: () => import('./components/Reports/parts-stock-details/parts-stock-details').then(m => m.PartsStockDetails) },
+      { path: 'item-ledger', data: [172], loadComponent: () => import('./components/item-ledger/item-ledger').then(m => m.ItemLedger) },
       { path: 'estimate', component: EstimateList, data: [98] },
       { path: 'estimate/add', component: Estimate, data: [98] },
       { path: 'estimate/edit/:id', component: Estimate, data: [98] },
@@ -335,8 +337,7 @@ export const routes: Routes = [
       { path: 'vehicle-dispatch-import', data: [140], loadComponent: () => import('./components/vehicle-dispatch-import/vehicle-dispatch-import').then(m => m.VehicleDispatchImport) },
       { path: 'vehicle-dispatch-report', data: [141], loadComponent: () => import('./components/Reports/vehicle-dispatch-report/vehicle-dispatch-report').then(m => m.VehicleDispatchReportComponent) },
       // Jobcard Servicehistory Excel import -> BAPLDMSvad.dbo.JobCardServiceHistory - MenuMaster 146 (Utility). API allows Admin/SuperAdmin only.
-      // Reports (MenuMaster parent 21): imported service history - Service History 147, Job Data 148. API allows Admin/SuperAdmin only.
-      { path: 'service-history', data: [147], loadComponent: () => import('./components/Reports/service-history/service-history').then(m => m.ServiceHistory) },
+      // Service History 147 follows dealer menu rights (dealer data is API-scoped); Job Data 148 remains Admin/SuperAdmin only.      { path: 'service-history', data: [147], loadComponent: () => import('./components/Reports/service-history/service-history').then(m => m.ServiceHistory) },
       {path: 'line-order-report',data: [149],loadComponent: () => import('./components/Reports/line-order-report/line-order-report').then(m => m.LineOrderReport)},
       { path: 'historical-repair-bill', data: [151], loadComponent: () => import('./components/Historical/historical-repair-bill/historical-repair-bill').then(m => m.HistoricalRepairBill) },
       { path: 'historical-material-transfer', data: [152], loadComponent: () => import('./components/Historical/historical-material-transfer/historical-material-transfer').then(m => m.HistoricalMaterialTransfer) },

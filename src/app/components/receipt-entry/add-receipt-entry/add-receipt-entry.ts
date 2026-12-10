@@ -21,6 +21,7 @@ import { LocationMasterService } from '../../../core/services/location-master-se
 import { LMSLeadService } from '../../../core/services/lmslead-service';
 import { LedgerMasterService } from '../../../core/services/ledger-master';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { DealerService } from '../../../core/services/dealer-service';
 @Component({
   selector: 'app-add-receipt-entry',
   templateUrl: './add-receipt-entry.html',
@@ -123,7 +124,8 @@ export class AddReceiptEntry implements OnInit, OnDestroy {
     public toaster: ToastService,
     public prefixService: PrefixService,
     public ledgerService: LedgerMasterService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private dealerService: DealerService
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
@@ -499,24 +501,68 @@ export class AddReceiptEntry implements OnInit, OnDestroy {
 
   fetchLocations(): void {
     this.getNextReceiptNo();
-    let dealerCode =null;
-    const isSuoerAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
-    if(!isSuoerAdmin)
-    {
+    const role = this.storageService.getRole().toLowerCase().trim();
+    const isAdmin = role === 'admin' || role === 'superadmin';
+    const dealerCode = this.storageService.getDealerCode().trim();
+    const loadLocations = (dealerName?: string): void => {
+      this.locationService.getLocationDropdownByDealerCode(isAdmin ? null : dealerCode).subscribe({
+        next: (data: any[]) => {
+          const normalize = (value: any) =>
+            String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+          const dealerLocation = isAdmin
+            ? data.filter(p => Number(p.locareaidno ?? p.Locareaidno ?? p.locareadidNo) === 1)
+            : data.filter(p =>
+                String(p.dealercode ?? p.Dealercode ?? '').trim().toUpperCase() === dealerCode.toUpperCase() &&
+                normalize(p.locname ?? p.Locname) === normalize(dealerName)
+              ).slice(0, 1);
 
-      dealerCode=this.storageService.getDealerCode();
+          this.locations = dealerLocation.map(p => ({
+            locname: p.locname ?? p.Locname,
+            locCode: p.loccode ?? p.Loccode,
+            locareadidNo: Number(p.locareaidno ?? p.Locareaidno ?? p.locareadidNo)
+          }));
+
+          if (!isAdmin && this.locations.length === 0) {
+            this.toaster.show(`No primary location matching dealer "${dealerName}" was found.`, {
+              classname: 'bg-danger text-white',
+              delay: 6000
+            });
+            return;
+          }
+
+          if (!this.isEditMode && this.locations.length > 0) {
+            this.formData.location = this.locations[0].locname;
+          }
+        },
+        error: (err) => {
+          console.error('Error fetching locations', err);
+        }
+      });
+    };
+
+    if (isAdmin) {
+      loadLocations();
+      return;
     }
 
-    this.locationService.getLocationList(dealerCode).subscribe({
-      next: (data: any[]) => {
-        this.locations = data.filter(p => p.locareadidNo == 1);
-
-        if (!this.isEditMode && this.locations.length > 0) {
-          this.formData.location = this.locations[0].locname;
+    this.dealerService.getByDealerCode(dealerCode).subscribe({
+      next: (response: any) => {
+        const dealerName = response?.data?.compname ?? response?.data?.Compname;
+        if (!dealerName) {
+          this.toaster.show('Unable to identify the logged-in dealer location.', {
+            classname: 'bg-danger text-white',
+            delay: 6000
+          });
+          return;
         }
+        loadLocations(dealerName);
       },
       error: (err) => {
-        console.error('Error fetching locations', err);
+        console.error('Error fetching logged-in dealer details', err);
+        this.toaster.show('Unable to identify the logged-in dealer location.', {
+          classname: 'bg-danger text-white',
+          delay: 6000
+        });
       }
     });
   }

@@ -83,13 +83,16 @@
                 [disabled]="!canSave() || isErpLocked" (click)="updateVehicleSaleBill()">
                 Update
             </button>
-            <button *ngIf="billId && !isInvoiced && canEdit" class="btn btn-sm btn-primary" (click)="connfirmInvoiceGeneration()">
-                Genearate Invoice
+            <!-- <button *ngIf="!isErpLocked && billId && !isInvoiced" class="btn btn-sm btn-primary" -->
+            <button *ngIf="billId && isInvoiced" class="btn btn-sm btn-primary" (click)="openRegistrationModal()">
+                Open VDN Form
             </button>
 
-
-            <button *ngIf="billId && !isInvoiced" class="btn btn-sm btn-primary" (click)="connfirmInvoiceGeneration()">
-                Genearate Invoice
+            <button *ngIf="billId && !isErpLocked && !isInvoiced && canEdit"
+                class="btn btn-sm btn-primary"
+                [disabled]="!canSave() || isGeneratingInvoice"
+                (click)="connfirmInvoiceGeneration()">
+                {{ isGeneratingInvoice ? 'Generating...' : 'Generate Invoice' }}
             </button>
 
             <button class="btn btn-light btn-sm" (click)="redirectToSaleList()">Close</button>

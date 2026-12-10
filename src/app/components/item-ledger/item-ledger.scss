@@ -1,0 +1,39 @@
+.item-ledger-filters .form-label {
+  margin-bottom: 0.35rem;
+}
+
+.item-ledger-filters .form-control,
+.item-ledger-filters .form-select {
+  min-height: 31px;
+}
+
+.item-ledger-actions {
+  min-height: 31px;
+}
+
+.item-ledger-table {
+  max-height: calc(100vh - 340px);
+  overflow: auto;
+}
+
+.item-ledger-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.item-ledger-table td:not(.item-ledger-description) {
+  white-space: nowrap;
+}
+
+.item-ledger-description {
+  min-width: 340px;
+  max-width: 520px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+:host ::ng-deep .item-ledger-filters .ng-select .ng-select-container {
+  min-height: 31px;
+  height: 31px;
+}

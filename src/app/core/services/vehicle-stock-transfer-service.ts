@@ -1,7 +1,10 @@
 import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { VehicleStockTransferFilter } from '../../ViewModels/VehicleStockTransferViewModel';
+import {
+  VehicleStockTransferFilter,
+  VehicleStockTransferListItem
+} from '../../ViewModels/VehicleStockTransferViewModel';
 import { Observable } from 'rxjs';
 
 @Injectable({
@@ -22,9 +25,10 @@ export class VehicleStockTransferService {
       .set('toDate', filter.toDate || '')
       .set('issuingLocation', filter.issuingLocation || '')
       .set('receivingLocation', filter.receivingLocation || '')
-      .set('dealerCode', filter.dealerCode || '');
+      .set('dealerCode', filter.dealerCode || '')
+      .set('search', filter.search || '');
 
-    return this.http.get<any[]>(
+    return this.http.get<VehicleStockTransferListItem[]>(
       `${this.apiUrl}/VehicleStockTransfer/list`,
       { params }
     );
@@ -34,14 +38,14 @@ export class VehicleStockTransferService {
     return this.http.get<any>(`${this.apiUrl}/VehicleStockTransfer/${id}`);
   }
 
-  downloadExcel(dateFrom?: Date, dateTo?: Date, issuingLocation?: string, receivingLocation?: string, search?: string) {
+  downloadExcel(dateFrom?: string, dateTo?: string, issuingLocation?: string, receivingLocation?: string, search?: string, dealerCode?: string) {
 
     let params = new HttpParams();
     if (dateFrom) {
-      params = params.set('dateFrom', dateFrom.toISOString());
+      params = params.set('dateFrom', dateFrom);
     }
     if (dateTo) {
-      params = params.set('dateTo', dateTo.toISOString());
+      params = params.set('dateTo', dateTo);
     }
     if (issuingLocation) {
       params = params.set('issuingLocation', issuingLocation);
@@ -51,6 +55,9 @@ export class VehicleStockTransferService {
     }
     if (search) {
       params = params.set('search', search);
+    }
+    if (dealerCode) {
+      params = params.set('dealerCode', dealerCode);
     }
     return this.http.get(`${this.apiUrl}/VehicleStockTransfer/download`,
       {

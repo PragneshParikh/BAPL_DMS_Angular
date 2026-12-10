@@ -125,7 +125,7 @@
                           <ul class="nav nav-sm flex-column" aria-expanded="false">
                             @for(subSubitem1 of subSubitem.subItems; track $index){
                             <li class="nav-item">
-                              <a [attr.data-parent]="subSubitem1.parentId" [routerLink]="subSubitem1.link"
+                              <a [attr.data-parent]="subSubitem1.parentId" [attr.data-menu-id]="subSubitem1.id" [routerLink]="subSubitem1.link"
                                 class="nav-link" (click)="updateActive($event)">
                                 {{ subSubitem1.label | translate }}
                               </a>
@@ -135,7 +135,7 @@
                           </ul>
                         </div>
                         }@else {
-                        <a [routerLink]="subSubitem.link" class="nav-link" [attr.data-parent]="subSubitem.parentId"
+                        <a [routerLink]="subSubitem.link" class="nav-link" [attr.data-parent]="subSubitem.parentId" [attr.data-menu-id]="subSubitem.id"
                           (click)="updateActive($event)">
                           {{ subSubitem.label | translate}}
                           @if(subSubitem.badge){<span
@@ -148,7 +148,7 @@
                     </ul>
                   </div>
                   }@else {
-                  <a [routerLink]="subitem.link" class="nav-link" [attr.data-parent]="subitem.parentId"
+                  <a [routerLink]="subitem.link" class="nav-link" [attr.data-parent]="subitem.parentId" [attr.data-menu-id]="subitem.id"
                     (click)="updateActive($event)">
                     {{ subitem.label | translate}}
                     @if(subitem.badge){<span class="badge badge-pill {{subitem.badge.variant}}">{{subitem.badge.text
@@ -160,7 +160,7 @@
               </ul>
             </div>
             }@else {
-            <a [routerLink]="item.link" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.link === '/' }" class="side-nav-link-ref nav-link menu-link">
+            <a [routerLink]="item.link" [attr.data-menu-id]="item.id" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: item.link === '/' }" class="side-nav-link-ref nav-link menu-link">
               @if(item.icon){<i class="bx {{ item.icon }} icon nav-icon"></i>}
               <span class=""> {{ item.label | translate }} </span>
               @if(item.badge){<span class="badge {{item.badge.variant}} float-end">{{item.badge.text |

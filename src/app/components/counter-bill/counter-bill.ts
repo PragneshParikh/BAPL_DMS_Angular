@@ -9,6 +9,7 @@ import { StorageService } from '../../core/services/storage';
 import { DealerService } from '../../core/services/dealer-service';
 import { LoaderService } from '../../core/services/loader';
 import { filterRows } from '../../shared/search/table-search';
+import { PageRouteReuseStrategy } from '../../core/services/page-route-reuse-strategy';
 
 @Component({
   selector: 'app-counter-bill',
@@ -43,7 +44,8 @@ export class CounterBill implements OnInit {
   showDropdown: boolean = false;
 
   constructor(private router: Router, private counterBillService: CounterBillService, private loader: LoaderService,
-    private storageService: StorageService, private dealerService: DealerService, private eRef: ElementRef) { }
+    private storageService: StorageService, private dealerService: DealerService, private eRef: ElementRef,
+    private routeReuseStrategy: PageRouteReuseStrategy) { }
   @ViewChild('dealerContainer')
   dealerContainer!: ElementRef;
   @HostListener('document:click', ['$event'])
@@ -141,6 +143,7 @@ export class CounterBill implements OnInit {
   }
 
   addCounterBill(): void {
+    this.routeReuseStrategy.discardStoredRoute('/add-counter-bill');
     this.router.navigate(['/add-counter-bill']);
   }
 

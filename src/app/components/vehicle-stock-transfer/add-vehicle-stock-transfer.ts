@@ -54,12 +54,12 @@ export class AddVehicleStockTransfer implements OnInit {
       }
     ]
   };
-  employeeList: any[];
-  filteredIssueEmployeeList: any[];
-  filteredReceiveEmployeeList: any[];
-  locationList: any;
-  filteredIssuingLocationList: any[];
-  filteredReceivingLocationList: any[];
+  employeeList: any[] = [];
+  filteredIssueEmployeeList: any[] = [];
+  filteredReceiveEmployeeList: any[] = [];
+  locationList: any[] = [];
+  filteredIssuingLocationList: any[] = [];
+  filteredReceivingLocationList: any[] = [];
   chassisDetails: any[] = [];
   filteredChassis: any[] = [];
 
@@ -108,15 +108,43 @@ export class AddVehicleStockTransfer implements OnInit {
     }
     this.employeeMasterService.getEmployeesByDesignation(dealerCode, "1").subscribe({
       next: (data) => {
-        this.employeeList = data;
-        this.filteredIssueEmployeeList = data;
-        this.filteredReceiveEmployeeList = data;
+        this.employeeList = Array.isArray(data) ? data : [];
+        this.filteredIssueEmployeeList = this.model.issuingLocation
+          ? this.getEmployeesForLocation(this.model.issuingLocation)
+          : this.employeeList;
+        this.filteredReceiveEmployeeList = this.model.receivingLocation
+          ? this.getEmployeesForLocation(this.model.receivingLocation)
+          : this.employeeList;
+      },
+      error: (error) => {
+        console.error('Employee load error for vehicle stock transfer', error);
+        this.employeeList = [];
+        this.filteredIssueEmployeeList = [];
+        this.filteredReceiveEmployeeList = [];
+        this.toaster.show('Unable to load employees for vehicle stock transfer.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
       }
     });
   }
+
+  private getEmployeesForLocation(locationCode: string | null): any[] {
+    const selectedLocationCode = String(locationCode ?? '').trim().toLowerCase();
+    if (!selectedLocationCode) {
+      return [];
+    }
+
+    return this.employeeList.filter((employee) =>
+      String(employee.locationCode ?? employee.LocationCode ?? '')
+        .split(',')
+        .some((code: string) => code.trim().toLowerCase() === selectedLocationCode)
+    );
+  }
+
   onReceivingLocationChange() {
     this.filteredIssuingLocationList = this.locationList.filter(x => x.locCode !== this.model.receivingLocation);
-    this.filteredReceiveEmployeeList = this.employeeList.filter(x => x.locationCode === this.model.receivingLocation);
+    this.filteredReceiveEmployeeList = this.getEmployeesForLocation(this.model.receivingLocation);
   }
 
   getLocations() {
@@ -137,7 +165,7 @@ export class AddVehicleStockTransfer implements OnInit {
 
   onIssuingLocationChange() {
     this.filteredReceivingLocationList = this.locationList.filter(x => x.locCode !== this.model.issuingLocation);
-    this.filteredIssueEmployeeList = this.employeeList.filter(x => x.locationCode === this.model.issuingLocation);
+    this.filteredIssueEmployeeList = this.getEmployeesForLocation(this.model.issuingLocation);
     this.chassisSearchService.getChassisDetailsByLocationCode(this.model.issuingLocation).subscribe({
       next: (data) => {
 
@@ -187,7 +215,8 @@ console.log(data);
     this.model.mfgYear = chassis.mfgYear;
     this.model.keyNo = chassis.keyNo;
     this.model.motorNo =chassis.motorNo;
-    //this.showChassisDropdown = false;
+    this.showChassisDropdown = false;
+    this.showChassisNotFound = false;
   }
   addVehicle() {
     const vehicleData = {
@@ -341,8 +370,8 @@ console.log(data);
         this.model.receivingLocation = data.receivingLocationCode;
         this.model.receivingStaff = data.receivingStaffCode;
         this.model.remarks = data.remarks;
-        this.filteredIssueEmployeeList = this.employeeList?.filter(x => x.locationCode === this.model.issuingLocation) || [];
-        this.filteredReceiveEmployeeList = this.employeeList?.filter(x => x.locationCode === this.model.receivingLocation) || [];
+        this.filteredIssueEmployeeList = this.getEmployeesForLocation(this.model.issuingLocation);
+        this.filteredReceiveEmployeeList = this.getEmployeesForLocation(this.model.receivingLocation);
         this.vehicleList = data.vehicleStockTransferDetailsViewModel
           .map((x: any) => ({
             chassisNo: x.chassisNo,
