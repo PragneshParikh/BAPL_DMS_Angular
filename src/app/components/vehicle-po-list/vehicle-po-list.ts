@@ -1,6 +1,8 @@
 // src\app\components\vehicle-po-list\vehicle-po-list.ts
-import { Component, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, DestroyRef, OnInit } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgbPaginationModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
@@ -10,6 +12,7 @@ import { ToastService } from '../../shared/toaster/toast-service';
 import { StorageService } from '../../core/services/storage';
 import { PurchaseService } from '../../core/services/purchase-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { PageTabsService } from '../../core/services/page-tabs.service';
 
 @Component({
   selector: 'app-vehicle-po-list',
@@ -55,10 +58,28 @@ export class VehiclePoList implements OnInit {
     private loader: LoaderService,
     private toastr: ToastService,
     private storageService: StorageService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private pageTabs: PageTabsService,
+    private destroyRef: DestroyRef
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
+
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        filter(event => {
+          const path = event.urlAfterRedirects.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+          return path === '/vehicle-po-list' &&
+            !this.pageTabs.isPageTabNavigation() &&
+            this.pageTabs.isCachedRouteReattachment();
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => {
+        this.page = 1;
+        this.loadPOList();
+      });
    }
 
   ngOnInit() {
@@ -146,6 +167,7 @@ export class VehiclePoList implements OnInit {
   }
 
   redirectToCreatePO() {
+    this.purchaseService.requestNewVehiclePO();
     this.router.navigate(['/vehicle-po']);
   }
 

@@ -28,8 +28,9 @@ export class MenuService {
   }
 
   filterMenu(module: string) {
+    this.activeMenuModule = module;
+    this.storageService.setSelectedModule(module);
     this.activeModuleSource.next(module);
-
   }
 
   getMenu() {

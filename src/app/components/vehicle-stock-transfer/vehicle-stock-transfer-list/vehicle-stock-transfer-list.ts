@@ -138,10 +138,15 @@ let dealerCode = '';
   }
 
   downloadExcel() {
-this.loader.show();
-    const fromDate = this.filter.fromDate ? new Date(this.filter.fromDate) : undefined;
-    const toDate = this.filter.toDate ? new Date(this.filter.toDate) : undefined;
-    this.vehicleStockTransferService.downloadExcel(fromDate, toDate, this.filter.issuingLocation, this.filter.receivingLocation, this.searchTerm)
+    this.loader.show();
+    this.vehicleStockTransferService.downloadExcel(
+      this.filter.fromDate || undefined,
+      this.filter.toDate || undefined,
+      this.filter.issuingLocation,
+      this.filter.receivingLocation,
+      this.searchTerm,
+      this.filter.dealerCode
+    )
       .subscribe({
         next: (blob: Blob) => {
           const url = window.URL.createObjectURL(blob);

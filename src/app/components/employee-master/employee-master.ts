@@ -90,6 +90,7 @@ export class EmployeeMasterComponent implements OnInit {
     firstName?: string;
     lastName?: string;
     gender?: string;
+    designation?: string;
     mobile?: string;
     dateOfJoin?: string;
     location?: string;
@@ -284,6 +285,7 @@ export class EmployeeMasterComponent implements OnInit {
 
     this.isEditMode = false;
 
+    this.employeeData.designation = '';
     this.employeeData.createLogin = false;
     this.employeeData.locationLoginId = '';
     this.employeeData.locationPassword = '';
@@ -400,7 +402,7 @@ export class EmployeeMasterComponent implements OnInit {
 
 
         // -----------------------------------------
-        // Apply city filter
+        // Show all locations for the employee's dealer
         // -----------------------------------------
         this.filterLocationsByCity();
 
@@ -474,290 +476,11 @@ export class EmployeeMasterComponent implements OnInit {
     }
 
     filterLocationsByCity(): void {
-
-  // -----------------------------------------
-  // ADD MODE
-  // -----------------------------------------
-  if (!this.isEditMode) {
-
-    this.dealerLocations =
-      [...this.allDealerLocations];
-
-    return;
-  }
-
-
-  // -----------------------------------------
-  // Get employee City ID
-  // -----------------------------------------
-  const cityId = String(
-    this.employeeData?.city ?? ''
-  ).trim();
-
-
-  if (!cityId) {
-
-    console.warn(
-      'Employee city ID is empty.'
-    );
-
-    this.dealerLocations = [];
-
-    return;
-  }
-
-
-  // -----------------------------------------
-  // Find city from Cities API
-  // -----------------------------------------
-  const selectedCity =
-    this.cities.find(
-      (city: any) =>
-        String(city.cityId).trim() === cityId
-    );
-
-
-  if (!selectedCity) {
-
-    console.warn(
-      'City not found:',
-      cityId,
-      this.cities
-    );
-
-    this.dealerLocations = [];
-
-    return;
-  }
-
-
-  const cityName = String(
-    selectedCity.cityName ?? ''
-  ).trim();
-
-
-  if (!cityName) {
-
-    this.dealerLocations = [];
-
-    return;
-  }
-
-
-  const normalizedCity =
-    cityName.toLowerCase().trim();
-
-
-  // -----------------------------------------
-  // Filter locations
-  // -----------------------------------------
-  this.dealerLocations =
-    this.allDealerLocations.filter(
-      (location: any) => {
-
-        // If API gives city directly
-        const locationCity =
-          String(
-            location.city ?? ''
-          )
-            .trim()
-            .toLowerCase();
-
-        if (locationCity) {
-
-          return (
-            locationCity ===
-            normalizedCity
-          );
-
-        }
-
-
-        // -------------------------------------
-        // Current API:
-        // locName contains city
-        // -------------------------------------
-        const locationName =
-          String(
-            location.locName ?? ''
-          )
-            .trim()
-            .toLowerCase();
-
-
-        return locationName.includes(
-          normalizedCity
-        );
-
-      }
-    );
-
-
-  // -----------------------------------------
-  // Remove duplicate locations
-  // -----------------------------------------
-  this.dealerLocations =
-    Array.from(
-      new Map(
-        this.dealerLocations.map(
-          (location: any) => [
-            location.locCode,
-            location
-          ]
-        )
-      ).values()
-    );
-
-
-  // -----------------------------------------
-  // Keep saved assignments checked
-  // -----------------------------------------
-  this.selectedLocations =
-    this.selectedLocations.filter(
-      (code: string) =>
-        this.dealerLocations.some(
-          (location: any) =>
-            location.locCode === code
-        )
-    );
-
-
-  this.employeeData.location =
-    this.selectedLocations.length
-      ? this.selectedLocations[0]
-      : '';
-
-
-  console.log(
-    'Employee City:',
-    cityName
-  );
-
-  console.log(
-    'Filtered Locations:',
-    this.dealerLocations
-  );
-}
+      this.dealerLocations = [...this.allDealerLocations];
+    }
 
     filterLocationsByEmployeeCity(): void {
-
-      // ADD MODE
-      // Show all dealer locations.
-      if (!this.isEditMode) {
-        this.dealerLocations = [...this.allDealerLocations];
-        return;
-      }
-
-      // Employee city is stored as cityId
-      const employeeCityId = String(
-        this.employeeData?.city ?? ''
-      ).trim();
-
-      if (!employeeCityId) {
-        console.warn('Employee city is empty.');
-        this.dealerLocations = [];
-        return;
-      }
-
-      // Convert cityId → cityName
-      const city = this.cities.find(
-        (c: any) =>
-          String(c.cityId).trim() === employeeCityId
-      );
-
-      if (!city) {
-
-        console.warn(
-          'City not found for cityId:',
-          employeeCityId
-        );
-
-        // Don't incorrectly show all locations.
-        this.dealerLocations = [];
-        return;
-      }
-
-      const cityName = String(
-        city.cityName ?? ''
-      ).trim();
-
-      if (!cityName) {
-        this.dealerLocations = [];
-        return;
-      }
-
-      const normalizedCity =
-        cityName.toLowerCase().trim();
-
-      console.log(
-        'Filtering dealer locations for city:',
-        cityName
-      );
-
-      // Filter only locations belonging to employee city.
-      this.dealerLocations =
-        this.allDealerLocations.filter(
-          (location: any) => {
-
-            // If API provides city information,
-            // prefer that.
-            const locationCity = String(
-              location.city ??
-              location.cityName ??
-              ''
-            ).trim().toLowerCase();
-
-            if (locationCity) {
-              return locationCity === normalizedCity;
-            }
-
-            // Current API only gives locCode + locName.
-            // Therefore match city name from location name.
-            const locationName = String(
-              location.locName ?? ''
-            ).trim().toLowerCase();
-
-            return locationName.includes(
-              normalizedCity
-            );
-          }
-        );
-
-      // Remove duplicates
-      this.dealerLocations =
-        Array.from(
-          new Map(
-            this.dealerLocations.map(
-              (location: any) => [
-                location.locCode,
-                location
-              ]
-            )
-          ).values()
-        );
-
-      // Keep only saved locations that are
-      // visible for this employee city.
-      this.selectedLocations =
-        this.selectedLocations.filter(
-          (code: string) =>
-            this.dealerLocations.some(
-              (location: any) =>
-                location.locCode === code
-            )
-        );
-
-      this.employeeData.location =
-        this.selectedLocations.length > 0
-          ? this.selectedLocations[0]
-          : '';
-
-      console.log(
-        'City:',
-        cityName,
-        'Locations:',
-        this.dealerLocations
-      );
+      this.dealerLocations = [...this.allDealerLocations];
     }
 
   onStateChange(): void {
@@ -980,6 +703,11 @@ export class EmployeeMasterComponent implements OnInit {
       valid = false;
     }
 
+    if (!d.designation) {
+      this.errors.designation = 'Designation is required.';
+      valid = false;
+    }
+
     const mobile = String(d.mobile ?? '').trim();
     if (!mobile) {
       this.errors.mobile = 'Mobile number is required.';
@@ -1075,6 +803,7 @@ export class EmployeeMasterComponent implements OnInit {
       !!d.firstName?.trim() &&
       !!d.lastName?.trim() &&
       !!d.gender &&
+      !!d.designation &&
       /^\d{10}$/.test(String(d.mobile ?? '')) &&
       !!d.dateOfJoin &&
       this.selectedLocations.length > 0 &&

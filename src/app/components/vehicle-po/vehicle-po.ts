@@ -1,12 +1,14 @@
 // src\app\components\vehicle-po\vehicle-po.ts
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit } from '@angular/core';
 import { LocationMasterService } from '../../core/services/location-master-service';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { StorageService } from '../../core/services/storage';
 import { ItemMasterService } from '../../core/services/item-master-service';
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 import { IssueTypes, TRANSACTION_TYPES } from '../../constant';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
@@ -113,7 +115,8 @@ export class VehiclePO implements OnInit {
     public toaster: ToastService,
     private ledgerService: LedgerMasterService,
     private prefixService: PrefixService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private destroyRef: DestroyRef
   ) {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
     if (!this.isSuperAdmin) {
@@ -121,6 +124,18 @@ export class VehiclePO implements OnInit {
       this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
       this.dealerCode = this.storageService.getDealerCode();
     }
+
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        filter(() =>
+          this.route.snapshot.routeConfig?.path === 'vehicle-po' &&
+          this.router.url.split(/[?#]/, 1)[0] === '/vehicle-po' &&
+          this.purchaseService.consumeNewVehiclePORequest()
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => this.resetNewPurchaseOrder());
   }
 
   ngOnInit() {
@@ -134,11 +149,38 @@ export class VehiclePO implements OnInit {
       if (this.ponumber) {
         this.loadPODetails(this.ponumber);
       } else {
-        // this.generateNewOrderNo();
-        // For new PO: apply default ledger (list may already be loaded)
         this.applyDefaultLedger();
       }
     });
+  }
+
+  private resetNewPurchaseOrder(): void {
+    this.ponumber = '';
+    this.PODetails = {};
+    this.prefixNo = '';
+    this.orderNo = '';
+    this.poDate = new Date().toISOString();
+    this.remarks = '';
+    this.poType = 'Vehicle';
+    this.partyName = 'BGAUSS AUTO PRIVA';
+    this.famell = 'Famell It';
+    this.isGst = true;
+    this.isSubmitted = false;
+    this.submittingErp = false;
+    this.isSaving = false;
+    this.selectedLocation = '';
+    this.selectedTransactionType = '';
+    this.selectedLedgerCode = '';
+    this.purchaseDetails = [];
+    this.pagedPurchaseDetails = [];
+    this.page = 1;
+    this.totalAmt = 0;
+    this.locationInvalid = false;
+    this.transactionTypeInvalid = false;
+    this.qtyInvalid = false;
+    this.ledgerInvalid = false;
+    this.resetCurrentItem();
+    this.applyDefaultLedger();
   }
 
   applyDefaultLedger() {
@@ -857,6 +899,7 @@ export class VehiclePO implements OnInit {
         if (res?.alreadySubmitted) {
           this.isSubmitted = true;
           this.toaster.show(res.message || 'This PO is already submitted to ERP.', { classname: 'bg-warning text-dark', delay: 6000 });
+          this.redirectToCreatePOList();
           return;
         }
         this.toaster.show(res?.message || 'ERP did not accept the PO.', { classname: 'bg-danger text-white', delay: 7000 });

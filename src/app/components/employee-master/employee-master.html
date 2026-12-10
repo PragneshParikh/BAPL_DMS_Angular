@@ -197,10 +197,29 @@
               </div>
 
 
-              <!-- ROW 3: Status -->
-              <div class="row g-3" *ngIf="isEditMode">
+              <!-- ROW 3: Designation & Status -->
+              <div class="row g-3 mb-3">
 
                 <div class="col-md-3">
+                  <label class="form-label mb-1">Designation <span class="text-danger">*</span></label>
+                  <select
+                    class="form-select form-select-sm"
+                    [class.is-invalid]="errors.designation"
+                    [ngModel]="employeeData.designation ?? ''"
+                    (ngModelChange)="employeeData.designation = $event"
+                    name="designation"
+                    required
+                  >
+                    <option value="">Select Designation</option>
+                    <option *ngFor="let designation of designations" [value]="designation.designationId">
+                      {{ designation.designationName }}
+                    </option>
+                  </select>
+                  <small *ngIf="errors.designation" class="text-danger">{{ errors.designation }}</small>
+                  <small class="text-muted d-block">Select Sales Executive (ID 1) for Vehicle Stock Transfer staff.</small>
+                </div>
+
+                <div class="col-md-3" *ngIf="isEditMode">
                   <label class="form-label mb-1 d-block">Status</label>
                   <span *ngIf="employeeData.isActive" class="badge bg-success px-3 py-2">Active</span>
                   <span *ngIf="!employeeData.isActive" class="badge bg-danger px-3 py-2">Inactive</span>

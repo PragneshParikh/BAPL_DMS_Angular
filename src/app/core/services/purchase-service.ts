@@ -9,8 +9,19 @@ import { Observable } from 'rxjs';
 export class PurchaseService {
   protected baseUrl = environment.apiUrl;
   protected erpBaseUrl = environment.ERPApiUrl;
+  private newVehiclePORequested = false;
 
   constructor(private httpClient: HttpClient) { }
+
+  requestNewVehiclePO(): void {
+    this.newVehiclePORequested = true;
+  }
+
+  consumeNewVehiclePORequest(): boolean {
+    const requested = this.newVehiclePORequested;
+    this.newVehiclePORequested = false;
+    return requested;
+  }
 
   getPOList(orderType: string, dealerCode?: string, pageIndex?: number, pageSize?: number, poFilterForm?: any): Observable<any[]> {
     let params = new HttpParams();

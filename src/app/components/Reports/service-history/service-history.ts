@@ -1,14 +1,13 @@
 // src\app\components\Reports\service-history\service-history.ts
 // Reports > Service History: one search box (Chassis No or Registration No) over the imported
 // service history (BAPLDMSvad.dbo.JobCardServiceHistory). Server-side search + paging; Excel export of all matches.
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { NgbTypeaheadModule, NgbTypeaheadSelectItemEvent } from '@ng-bootstrap/ng-bootstrap';
 import { Observable, OperatorFunction, catchError, debounceTime, distinctUntilChanged, firstValueFrom, of, switchMap, tap } from 'rxjs';
 import { JcshCardVehicle, JcshHistoryCard, JcshReportPage, JcshReportRow, JcshSuggestion, JobcardServicehistoryReportService } from '../../../core/services/jobcard-servicehistory-report.service';
-import { StorageService } from '../../../core/services/storage';
 import { ToastService } from '../../../shared/toaster/toast-service';
 
 @Component({
@@ -18,8 +17,7 @@ import { ToastService } from '../../../shared/toaster/toast-service';
   templateUrl: './service-history.html',
   styleUrl: './service-history.scss'
 })
-export class ServiceHistory implements OnInit {
-  isAdmin = false;
+export class ServiceHistory {
   search = '';
   /** the search the table is showing (paging / export use this, not the box while typing) */
   searched = '';
@@ -80,12 +78,7 @@ export class ServiceHistory implements OnInit {
   /** "Printed on" text at the top of each printed page (DD.MM.YYYY hh:mm AM/PM) */
   printedAt = '';
 
-  constructor(private api: JobcardServicehistoryReportService, private storage: StorageService, private toaster: ToastService) { }
-
-  ngOnInit(): void {
-    const role = (this.storage.getRole() || '').toLowerCase().trim();
-    this.isAdmin = role === 'superadmin' || role === 'admin';
-  }
+  constructor(private api: JobcardServicehistoryReportService, private toaster: ToastService) { }
 
   get cleaned(): string { return (this.search || '').replace(/[^a-z0-9]/gi, '').toUpperCase(); }
   get isPicked(): boolean { return !!this.picked && this.search === this.picked; }

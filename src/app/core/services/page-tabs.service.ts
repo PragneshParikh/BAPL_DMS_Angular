@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Inject, Injectable, signal } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { PageRouteReuseStrategy } from './page-route-reuse-strategy';
+import { MenuService } from './menu-service';
 
 export interface OpenPageTab {
   id: string;
@@ -18,6 +19,7 @@ export class PageTabsService {
   private readonly activeTabIdState = signal<string | null>(null);
   private pageTabNavigationCount = 0;
   private readonly menuLabels = new Map<number, string>();
+  private readonly menuModules = new Map<number, string>();
   private cachedRouteReattached = false;
 
   readonly tabs = this.tabsState.asReadonly();
@@ -34,6 +36,7 @@ export class PageTabsService {
   constructor(
     private readonly router: Router,
     private readonly reuseStrategy: PageRouteReuseStrategy,
+    private readonly menuService: MenuService,
     @Inject(DOCUMENT) private readonly document: Document,
     destroyRef: DestroyRef
   ) {
@@ -76,10 +79,18 @@ export class PageTabsService {
     });
   }
 
-  setMenuLabels(labels: ReadonlyMap<number, string>): void {
+  setMenuLabels(
+    labels: ReadonlyMap<number, string>,
+    modules: ReadonlyMap<number, string> = new Map()
+  ): void {
     this.menuLabels.clear();
     for (const [menuId, label] of labels) {
       this.menuLabels.set(menuId, label);
+    }
+
+    this.menuModules.clear();
+    for (const [menuId, module] of modules) {
+      this.menuModules.set(menuId, module);
     }
 
     this.tabsState.update(tabs => tabs.map(tab => {
@@ -97,6 +108,11 @@ export class PageTabsService {
   activateTab(tab: OpenPageTab): void {
     if (tab.id === this.activeTabId()) {
       return;
+    }
+
+    const module = tab.menuId === null ? undefined : this.menuModules.get(tab.menuId);
+    if (module) {
+      this.menuService.filterMenu(module);
     }
 
     void this.navigateToTab(tab.url).catch(error => {

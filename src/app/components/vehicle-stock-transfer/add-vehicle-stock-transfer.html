@@ -103,6 +103,7 @@
 
                                 <button type="button" class="dropdown-item" *ngFor="let c of filteredChassis"
                                     [disabled]="isChassisAdded(c.chassisNo)" (click)="selectChassis(c)"
+                                    (mousedown)="$event.preventDefault()"
                                     [ngClass]="{'disabled':isEditMode}">
                                     {{ c.chassisNo }} - {{ c.modelName}} - {{ c.mfgYear }}
                                 </button>

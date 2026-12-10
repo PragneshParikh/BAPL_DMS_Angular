@@ -1,0 +1,128 @@
+<div class="page-title-box d-sm-flex align-items-center justify-content-between">
+  <h4 class="mb-sm-0">ITEM LEDGER</h4>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge bg-primary">Total Records: {{ filteredRows.length }}</span>
+    <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
+      title="Export all records; current grid filters are not applied"
+      (click)="exportToExcel()" [disabled]="isExporting">
+      {{ isExporting ? 'Exporting...' : 'Export Excel' }}
+    </button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">Filters</h5>
+  </div>
+  <div class="card-body">
+    <div class="row g-3 align-items-end item-ledger-filters">
+      <div class="col-xl-2 col-lg-3 col-md-6">
+        <label class="form-label">From Date</label>
+        <input type="date" class="form-control form-control-sm" [(ngModel)]="fromDate" (ngModelChange)="onDateRangeChange()">
+      </div>
+      <div class="col-xl-2 col-lg-3 col-md-6">
+        <label class="form-label">To Date</label>
+        <input type="date" class="form-control form-control-sm" [(ngModel)]="toDate" (ngModelChange)="onDateRangeChange()">
+      </div>
+      <div class="col-xl-3 col-lg-6 col-md-12">
+        <label class="form-label">Item</label>
+        <ng-select
+          class="ng-select-sm"
+          [items]="itemOptions"
+          bindLabel="itemCode"
+          [(ngModel)]="selectedItem"
+          [typeahead]="itemSearch$"
+          [loading]="isLoadingItems"
+          [minTermLength]="2"
+          [clearable]="true"
+          [searchable]="true"
+          [virtualScroll]="true"
+          placeholder="Select an item">
+          <ng-template ng-label-tmp let-item="item">
+            {{ item.itemCode }} - {{ item.itemDescription }}
+          </ng-template>
+          <ng-template ng-option-tmp let-item="item">
+            {{ item.itemCode }} - {{ item.itemDescription }}
+          </ng-template>
+        </ng-select>
+      </div>
+      <div class="col-xl-2 col-lg-6 col-md-6">
+        <label class="form-label">Location</label>
+        <select class="form-select form-select-sm" [(ngModel)]="selectedLocation" [disabled]="isLoadingLocations">
+          <option [ngValue]="null">All Locations</option>
+          <option *ngFor="let location of locationOptions" [ngValue]="location">
+            {{ location.locname }} ({{ location.dealercode }} - {{ location.loccode }})
+          </option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-lg-6 col-md-6" *ngIf="isAdmin">
+        <label class="form-label">Dealer</label>
+        <select class="form-select form-select-sm" [(ngModel)]="selectedDealerCode"
+          [disabled]="isLoadingDealers" (ngModelChange)="onDealerChange()">
+          <option value="">All Dealers</option>
+          <option *ngFor="let dealer of dealerOptions" [value]="dealer.dealerCode">
+            {{ dealer.dealerName }} ({{ dealer.dealerCode }})
+          </option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-lg-6 col-md-6">
+        <label class="form-label">Transaction Type</label>
+        <select class="form-select form-select-sm" [(ngModel)]="selectedTransactionType">
+          <option *ngFor="let type of transactionTypes" [value]="type">{{ type }}</option>
+        </select>
+      </div>
+      <div class="col-xl-2 col-lg-6 col-md-6 d-flex gap-2 item-ledger-actions">
+        <button type="button" class="btn btn-primary btn-sm" (click)="search()" [disabled]="isSearching">
+          Search
+        </button>
+        <button type="button" class="btn btn-light btn-sm" (click)="reset()">
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive item-ledger-table">
+      <table class="table table-bordered table-sm table-striped table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="text-end">S.No.</th>
+            <th>Date</th>
+            <th *ngIf="!selectedItem">Item</th>
+            <th class="item-ledger-description">Description</th>
+            <th>Type</th>
+            <th>Bill No</th>
+            <th class="text-end">Inwards</th>
+            <th class="text-end">Outwards</th>
+            <th class="text-end">Balance</th>
+            <th class="text-end">Item Rate</th>
+            <th class="text-end">MRP</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="filteredRows.length === 0">
+            <td [attr.colspan]="selectedItem ? 10 : 11" class="text-center text-muted py-4">
+              No ledger records to display.
+            </td>
+          </tr>
+          <tr *ngFor="let row of filteredRows; let rowIndex = index; trackBy: trackById">
+            <td class="text-end">{{ rowIndex + 1 }}</td>
+            <td>{{ row.transactionDate | date:'dd/MM/yyyy' }}</td>
+            <td *ngIf="!selectedItem">{{ row.itemCode }} - {{ row.itemDescription }}</td>
+            <td class="item-ledger-description">{{ row.description }}</td>
+            <td>{{ row.type }}</td>
+            <td>{{ row.documentNumber || '-' }}</td>
+            <td class="text-end">{{ row.inwards | number:'1.0-2' }}</td>
+            <td class="text-end">{{ row.outwards | number:'1.0-2' }}</td>
+            <td class="text-end">{{ row.balance | number:'1.0-2' }}</td>
+            <td class="text-end">{{ row.itemRate | number:'1.2-2' }}</td>
+            <td class="text-end">{{ row.mrp | number:'1.2-2' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

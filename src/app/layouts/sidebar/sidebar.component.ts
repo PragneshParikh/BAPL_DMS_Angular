@@ -90,6 +90,7 @@ export class SidebarComponent implements OnInit {
   removeActivation(items: any) {
     items.forEach((item: any) => {
       item.classList.remove("active");
+      item.classList.remove("sidebar-page-active");
     });
   }
 
@@ -159,12 +160,14 @@ export class SidebarComponent implements OnInit {
   }
 
   updateActive(event: any) {
+    const target = event.currentTarget as HTMLAnchorElement;
     const ul = document.getElementById("navbar-nav");
     if (ul) {
-      const items = Array.from(ul.querySelectorAll("a.nav-link"));
+      const items = Array.from(ul.querySelectorAll<HTMLAnchorElement>("a.nav-link"));
       this.removeActivation(items);
     }
-    this.activateParentDropdown(event.target);
+    this.activateParentDropdown(target);
+    target.classList.add("sidebar-page-active");
   }
 
   initActiveMenu() {
@@ -175,28 +178,76 @@ export class SidebarComponent implements OnInit {
       pathName = pathName.replace('/velzon/angular/master', '');
     }
 
-    const active = this.findMenuItem(pathName, this.filteredMenuItems)
-    this.toggleItem(active)
     const ul = document.getElementById("navbar-nav");
     if (ul) {
-      const items = Array.from(ul.querySelectorAll("a.nav-link"));
-      let activeItems = items.filter((x: any) => x.classList.contains("active"));
-      this.removeActivation(activeItems);
+      const items = Array.from(ul.querySelectorAll<HTMLAnchorElement>("a.nav-link"));
+      this.removeActivation(items);
 
-      let matchingMenuItem = items.find((x: any) => {
-        if (environment.production) {
-          let path = x.pathname
-          path = path.replace('/velzon/angular/master', '');
-          return path === pathName;
-        } else {
-          return x.pathname === pathName;
-        }
+      const activeTabId = this.pageTabs.activeTabId();
+      const activeTab = this.pageTabs.tabs().find(tab => tab.id === activeTabId);
+      const menuId = activeTab?.menuId;
+      const normalizedPath = this.normalizeMenuPath(pathName);
+      const matchingMenuItem = items.find((item: HTMLAnchorElement) =>
+        menuId !== null && menuId !== undefined && Number(item.dataset['menuId']) === menuId
+      ) ?? items
+        .map((item: HTMLAnchorElement) => ({
+          item,
+          path: this.normalizeMenuPath(item.pathname)
+        }))
+        .filter(({ path }) => normalizedPath === path || normalizedPath.startsWith(`${path}/`))
+        .sort((left, right) => right.path.length - left.path.length)[0]?.item;
 
-      });
       if (matchingMenuItem) {
+        const matchingMenuId = Number(matchingMenuItem.dataset['menuId']);
+        const pageMenuItem = Number.isSafeInteger(matchingMenuId)
+          ? this.findMenuItemById(matchingMenuId, this.filteredMenuItems)
+          : this.findMenuItem(pathName, this.filteredMenuItems);
+        if (pageMenuItem) {
+          this.expandMenuPath(this.filteredMenuItems, pageMenuItem);
+        }
         this.activateParentDropdown(matchingMenuItem);
+        matchingMenuItem.classList.add("sidebar-page-active");
       }
     }
+  }
+
+  private normalizeMenuPath(path: string): string {
+    const normalized = environment.production
+      ? path.replace('/velzon/angular/master', '')
+      : path;
+    return normalized.replace(/\/+$/, '') || '/';
+  }
+
+  private findMenuItemById(menuId: number, menuItems: MenuItem[]): MenuItem | null {
+    for (const item of menuItems) {
+      if (Number(item.id) === menuId) {
+        return item;
+      }
+
+      const nested = item.subItems?.length
+        ? this.findMenuItemById(menuId, item.subItems)
+        : null;
+      if (nested) {
+        return nested;
+      }
+    }
+
+    return null;
+  }
+
+  private expandMenuPath(menuItems: MenuItem[], target: MenuItem): boolean {
+    for (const item of menuItems) {
+      if (item === target) {
+        return true;
+      }
+
+      if (item.subItems?.length && this.expandMenuPath(item.subItems, target)) {
+        item.isCollapsed = false;
+        return true;
+      }
+    }
+
+    return false;
   }
 
   private findMenuItem(pathname: string, menuItems: any[]): any {
@@ -306,6 +357,27 @@ export class SidebarComponent implements OnInit {
     return labels;
   }
 
+  private menuModuleMap(items: MenuItem[]): Map<number, string> {
+    const modules = new Map<number, string>();
+    const collect = (menuItems: MenuItem[], inheritedModule?: string): void => {
+      for (const item of menuItems) {
+        const id = Number(item.id);
+        const module = item.module?.toString().trim() || inheritedModule;
+
+        if (Number.isSafeInteger(id) && id >= 0 && module) {
+          modules.set(id, module);
+        }
+
+        if (item.subItems?.length) {
+          collect(item.subItems, module);
+        }
+      }
+    };
+
+    collect(items);
+    return modules;
+  }
+
   private ensurePartsD2DReportMenu(items: MenuItem[]): void {
     if (this.hasRouteRecursive(items, '/parts-d2d-report')) return;
 
@@ -367,10 +439,87 @@ export class SidebarComponent implements OnInit {
     }];
   }
 
+  private ensureItemLedgerMenu(items: MenuItem[]): void {
+    if (this.hasRouteRecursive(items, '/item-ledger')) return;
+
+    const role = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (!['dealer', 'bgemployee', 'admin', 'superadmin'].includes(role)) return;
+
+    let stocksGroup = this.findMenuGroup(items, 'stocks');
+    if (!stocksGroup) {
+      stocksGroup = {
+        id: -1500,
+        label: 'Stocks',
+        icon: 'ri-archive-line',
+        module: 'workshop',
+        isCollapsed: true,
+        subItems: []
+      };
+      items.push(stocksGroup);
+    }
+
+    stocksGroup.subItems = [...(stocksGroup.subItems ?? []), {
+      id: 9999,
+      label: 'Item Ledger',
+      link: '/item-ledger',
+      module: 'workshop',
+      parentId: stocksGroup.id
+    }];
+  }
+
+  private ensureVehicleTransferReportMenu(items: MenuItem[]): void {
+    if (this.hasRouteRecursive(items, '/vehicle-transfer-report')) return;
+
+    const role = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (!['dealer', 'bgemployee', 'admin', 'superadmin'].includes(role)) return;
+
+    let reportGroup = this.findMenuGroupByModule(items, 'reports', 'showroom');
+    if (!reportGroup) {
+      const unscopedReports = this.findMenuGroup(items, 'reports');
+      if (unscopedReports && !unscopedReports.module) reportGroup = unscopedReports;
+    }
+
+    if (!reportGroup) {
+      reportGroup = {
+        id: -1510,
+        label: 'Reports',
+        icon: 'ri-bar-chart-2-line',
+        module: 'showroom',
+        isCollapsed: true,
+        subItems: []
+      };
+      items.push(reportGroup);
+    }
+
+    reportGroup.subItems = [...(reportGroup.subItems ?? []), {
+      id: -1511,
+      label: 'Vehicle Transfer Report',
+      link: '/vehicle-transfer-report',
+      module: 'showroom',
+      parentId: reportGroup.id
+    }];
+  }
+
   private findMenuGroup(items: MenuItem[], label: string): MenuItem | undefined {
     for (const item of items) {
       if ((item.label ?? '').toString().trim().toLowerCase() === label) return item;
       const nested = item.subItems ? this.findMenuGroup(item.subItems, label) : undefined;
+      if (nested) return nested;
+    }
+    return undefined;
+  }
+
+  private findMenuGroupByModule(items: MenuItem[], label: string, module: string): MenuItem | undefined {
+    const targetLabel = label.trim().toLowerCase();
+    const targetModule = this.moduleKey(module);
+    for (const item of items) {
+      if ((item.label ?? '').toString().trim().toLowerCase() === targetLabel &&
+        this.moduleKey(item.module) === targetModule) {
+        return item;
+      }
+      const nested = item.subItems
+        ? this.findMenuGroupByModule(item.subItems, label, module)
+        : undefined;
       if (nested) return nested;
     }
     return undefined;
@@ -479,7 +628,12 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           this.menuItems = this.normalizeMenu(raw);
           this.ensurePartsD2DReportMenu(this.menuItems);
           this.ensureFFIRReportsMenu(this.menuItems);
-          this.pageTabs.setMenuLabels(this.menuLabelMap(this.menuItems));
+          this.ensureItemLedgerMenu(this.menuItems);
+          this.ensureVehicleTransferReportMenu(this.menuItems);
+          this.pageTabs.setMenuLabels(
+            this.menuLabelMap(this.menuItems),
+            this.menuModuleMap(this.menuItems)
+          );
           resolve(menu);
           this.loader.hide();
         }, error: (err) => {

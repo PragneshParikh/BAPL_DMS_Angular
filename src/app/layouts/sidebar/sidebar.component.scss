@@ -9,6 +9,17 @@
 .toggle-icon.active {
   color: #fff;
 }
+
+.app-menu #navbar-nav a.sidebar-page-active::after {
+  content: '';
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 9px rgba(16, 185, 129, 0.7);
+}
 /* Keep account and logout controls above the full-width page-tab footer. */
 .sidebar-footer {
   position: absolute;

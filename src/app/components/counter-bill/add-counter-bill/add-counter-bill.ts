@@ -123,7 +123,6 @@ export class AddCounterBill implements OnInit {
     this.loader.show();
     this.userRole = this.storageService.getRole().toLowerCase();
     this.editPermission = this.userRole === 'superadmin';
-    this.getNextCounterBillNo();
     this.getLocations();
     this.getParties();
     this.getStateList();
@@ -215,15 +214,30 @@ export class AddCounterBill implements OnInit {
       }
     });
   }
-  getNextCounterBillNo() {
+  getNextCounterBillNo(onGenerated?: () => void) {
     const dealerCode = this.storageService.getDealerCode();
-    this.prefixService.getPrefixByDealerByModule(dealerCode, 'counter-bill')
+    this.prefixService.getPrefixByDealerByModule(dealerCode, 'counter_bill')
       .subscribe({
         next: (res) => {
-          this.model.counterBillNo = res;
+          this.model.counterBillNo = (res || '').trim();
+          if (!this.model.counterBillNo) {
+            this.toaster.show('Counter Bill number sequence returned an empty value. Check Prefix Master.', {
+              classname: 'bg-danger text-white',
+              delay: 6000
+            });
+            return;
+          }
+          onGenerated?.();
         },
         error: (err) => {
           console.error(err);
+          this.model.counterBillNo = '';
+          this.toaster.show(err?.status === 404
+            ? 'Counter Bill number sequence is not configured for this dealer. Add it in Prefix Master.'
+            : 'Unable to generate the Counter Bill number. Please retry or contact support.', {
+              classname: 'bg-danger text-white',
+              delay: 6000
+            });
         }
       });
   }
@@ -722,7 +736,7 @@ export class AddCounterBill implements OnInit {
     return state ? state.stateId : null;
   }
 
-  save(): void {
+  save(retryAfterDuplicate = false): void {
   
 
     this.loader.show();
@@ -732,6 +746,16 @@ export class AddCounterBill implements OnInit {
       this.toaster.show('Please add at least one item', {
         classname: 'bg-danger text-white',
         delay: 5000
+      });
+      return;
+    }
+
+    if (!this.isEditMode && !this.model.counterBillNo?.trim()) {
+      this.loader.hide();
+      Swal.fire({
+        icon: 'error',
+        title: 'Counter Bill number unavailable',
+        text: 'A Counter Bill number has not been generated. Configure the counter-bill sequence in Prefix Master before saving.'
       });
       return;
     }
@@ -788,13 +812,26 @@ export class AddCounterBill implements OnInit {
       error: (err) => {
         this.loader.hide();
         console.error(err);
+        const apiMessage = typeof err?.error === 'string'
+          ? err.error
+          : err?.error?.message ?? err?.error?.Message ?? err?.error?.detail;
+
+        if (!retryAfterDuplicate && err?.status === 400 &&
+            apiMessage?.includes('generated Counter Bill number is already in use')) {
+          this.toaster.show('Bill number already existed. Retrying with the next number.', {
+            classname: 'bg-warning text-dark',
+            delay: 5000
+          });
+          this.getNextCounterBillNo(() => this.save(true));
+          return;
+        }
 
         Swal.fire({
           icon: 'error',
           title: 'Error',
-          text: this.isEditMode
+          text: apiMessage || (this.isEditMode
             ? 'Failed to update Counter Bill'
-            : 'Failed to save Counter Bill'
+            : 'Failed to save Counter Bill')
         });
       }
     });

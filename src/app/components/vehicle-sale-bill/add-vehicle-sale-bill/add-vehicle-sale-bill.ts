@@ -47,6 +47,7 @@ export class AddVehicleSaleBill implements OnInit {
   Status: any;
   isErpLocked: boolean;
   isInvoiced: boolean;
+  isGeneratingInvoice = false;
   filteredChassis: any[] = [];
   showDropdown = false;
   showNotFound = false;
@@ -246,7 +247,7 @@ export class AddVehicleSaleBill implements OnInit {
     this.insuranceNotFound = this.filteredInsurance.length === 0;
   }
   onLocationChange() {
-    this.filteredChassis = this.chassisList.filter(p => p.locationCode === this.model.location);
+    this.loadChassisList();
   }
   selectInsurance(party: LedgerMaster) {
     this.model.insuranceName = party.ledgerName;
@@ -354,19 +355,23 @@ export class AddVehicleSaleBill implements OnInit {
   }
 
   loadChassisList(callback?: () => void) {
+    if (!this.selectedCustomerId || !this.model.location) {
+      this.chassisList = [];
+      this.filteredChassis = [];
+      return;
+    }
+
     let dealerCode = '';
     const isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
-    if(!isSuperAdmin)
-      {
-        this.storageService.getDealerCode();
-      }
+    if (!isSuperAdmin) {
+      dealerCode = this.storageService.getDealerCode();
+    }
     this.vehicleSaleBillService.getAllChassisWithPDIStatus(dealerCode, this.selectedCustomerId,this.model.location)
       .subscribe({
         next: (res) => {
           console.log(res);
-          
           this.chassisList = res;
-          this.filteredChassis = res.filter(p => p.locationCode === this.model.location);
+          this.filteredChassis = this.getChassisForSelectedLocation();
           if (callback) callback();
         },
         error: () => {
@@ -413,10 +418,17 @@ export class AddVehicleSaleBill implements OnInit {
       }
     });
 
-     if (this.isSuperAdmin ) {
+    if (id) {
       this.vehicleSaleBillService.getVehicleDeletionPrerequisites(id).subscribe({
         next: (res) => {
          this.deletionCheck = res;
+       },
+       error: (err) => {
+         console.error('Failed to load vehicle sale bill deletion checks', err);
+         this.toaster.show('Failed to check vehicle sale bill deletion requirements', {
+           classname: 'bg-danger text-light',
+           delay: 5000
+         });
         }
       });
     }
@@ -428,6 +440,9 @@ export class AddVehicleSaleBill implements OnInit {
         this.locations = data.filter(i => i.locareaidno === 1);
         if (this.locations.length > 0 && !this.billId) {
           this.model.location = this.locations[0].locCode || this.locations[0].loccode;
+          if (this.selectedCustomerId) {
+            this.loadChassisList();
+          }
         }
       },
       error: (err) => {
@@ -918,7 +933,6 @@ export class AddVehicleSaleBill implements OnInit {
   }
 
   onSubmitToERP() {
-    this.loader.show();
     const saleBillNo = this.billId;
     const dealerCode = this.storageService.getDealerCode();
     if (!saleBillNo) {
@@ -928,9 +942,21 @@ export class AddVehicleSaleBill implements OnInit {
       });
       return;
     }
+    this.loader.show();
     this.vehicleSaleBillService.sendToERP(dealerCode, saleBillNo).subscribe({
       next: (res) => {
-        const requests = res.vehicle.map((v: any) => {
+        const vehicles = Array.isArray(res?.vehicle) ? res.vehicle : [];
+        if (vehicles.length === 0) {
+          this.loader.hide();
+          console.error('ERP sync returned no vehicles for the sale bill', res);
+          this.toaster.show('Invoice generated, but no vehicle data was returned for ERP sync.', {
+            classname: 'bg-danger text-light',
+            delay: 5000
+          });
+          return;
+        }
+
+        const requests = vehicles.map((v: any) => {
           const payload = {
             user: res.user,
             vehicle: v
@@ -939,14 +965,26 @@ export class AddVehicleSaleBill implements OnInit {
         });
 
         forkJoin(requests).subscribe({
-          next: (results) => {
+          next: () => {
             this.loader.hide();
             this.redirectToSaleList();
           },
           error: (err) => {
             this.loader.hide();
             console.error(err);
+            this.toaster.show('Invoice generated, but ERP sync failed.', {
+              classname: 'bg-danger text-light',
+              delay: 5000
+            });
           }
+        });
+      },
+      error: (err) => {
+        this.loader.hide();
+        console.error('Failed to prepare vehicle sale bill for ERP sync', err);
+        this.toaster.show('Invoice generated, but ERP sync failed.', {
+          classname: 'bg-danger text-light',
+          delay: 5000
         });
       }
     });
@@ -1232,22 +1270,42 @@ export class AddVehicleSaleBill implements OnInit {
   }
 
   connfirmInvoiceGeneration() {
-    this.isInvoiced = true;
+    if (!this.billId || !this.model.saleBillNo) {
+      this.toaster.show('Save the vehicle sale bill before generating the invoice.', {
+        classname: 'bg-warning text-light',
+        delay: 5000
+      });
+      return;
+    }
+
+    if (!this.canSave()) {
+      this.toaster.show('Select a valid customer and add at least one chassis before generating the invoice.', {
+        classname: 'bg-warning text-light',
+        delay: 5000
+      });
+      return;
+    }
+
+    if (this.isGeneratingInvoice) {
+      return;
+    }
+
+    this.isGeneratingInvoice = true;
     this.vehicleSaleBillService.confirmInvoice(this.model.saleBillNo).subscribe({
       next: (res: number) => {
-
         if (res !== 0) {
+          this.isInvoiced = true;
           this.onSubmitToERP();
           this.toaster.show('Invoice Generated Successfully', { classname: 'bg-success text-light', delay: 3000 });
-
         }
         else {
           this.toaster.show('Failed to Generate Invoice', { classname: 'bg-danger text-light', delay: 3000 });
-          this.isInvoiced = false;
         }
+        this.isGeneratingInvoice = false;
       },
-      error: () => {
-        this.isInvoiced = false;
+      error: (err) => {
+        console.error('Failed to generate vehicle sale invoice', err);
+        this.isGeneratingInvoice = false;
         this.toaster.show('Failed to Generate Invoice', { classname: 'bg-danger text-light', delay: 3000 });
       }
     });
@@ -1255,9 +1313,20 @@ export class AddVehicleSaleBill implements OnInit {
 
   filterChassis() {
     const search = (this.model.chassisNo || '').toLowerCase();
-    const locationWiseChassis = this.chassisList.filter(p => p.locationCode === this.model.location);
+    const locationWiseChassis = this.getChassisForSelectedLocation();
     this.filteredChassis = locationWiseChassis.filter(c => c.chassisNo.toLowerCase().includes(search));
     this.showNotFound = search.length > 0 && this.filteredChassis.length === 0;
+  }
+
+  private getChassisForSelectedLocation(): VehicleSaleListChasisResponse[] {
+    const selectedLocation = (this.model.location || '').trim().toLowerCase();
+    if (!selectedLocation) {
+      return [];
+    }
+
+    return this.chassisList.filter(
+      chassis => (chassis.locationCode || '').trim().toLowerCase() === selectedLocation
+    );
   }
 
   selectChassis(c: any) {
@@ -1276,7 +1345,7 @@ export class AddVehicleSaleBill implements OnInit {
 
   onFocusChassis() {
     this.showDropdown = true;
-    this.filteredChassis = this.chassisList.filter(p => p.locationCode === this.model.location);
+    this.filteredChassis = this.getChassisForSelectedLocation();
     this.showNotFound = false;
   }
 

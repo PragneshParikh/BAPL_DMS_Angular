@@ -78,6 +78,7 @@
                             [class.is-invalid]="transactionTypeInvalid" [(ngModel)]="selectedTransactionType"
                             (change)="onChangeTransactionType($event)"
                             [disabled]="isSubmitted || pagedPurchaseDetails.length > 0">
+                            <option value="">Select One</option>
                             <option *ngFor="let type of transactionTypeList" [value]="type.type">
                                 {{type.name}}
                             </option>

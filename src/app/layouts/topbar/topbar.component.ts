@@ -210,7 +210,10 @@ export class TopbarComponent implements OnInit {
 
     // search shows the pages of the module the sidebar is showing (ShowRoom / WorkShop / Account)
     this.menuService.activeModule$.subscribe(module => {
-      if (module) this.selectedOption = module;
+      const option = this.moduleOptionFor(module);
+      if (option) {
+        this.selectedOption = option;
+      }
       if (this.searchOpen) this.Search();
     });
 
@@ -288,7 +291,6 @@ export class TopbarComponent implements OnInit {
   onSelectionChange(option: string) {
     if (option !== this.selectedOption) {
       this.selectedOption = option;
-      this.storageService.setSelectedModule(option);
       this.menuService.filterMenu(option);
       this.router.navigate(['/']);
     }
