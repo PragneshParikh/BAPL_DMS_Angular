@@ -1,0 +1,145 @@
+<div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h5 class="mb-0 fw-semibold">EBW Report (Historical)</h5>
+
+    <div class="d-flex gap-2">
+      <label class="btn btn-primary btn-sm mb-0" *ngIf="isAdmin" [class.disabled]="importing">
+        <i class="bi bi-upload me-1"></i>
+        {{ importing ? 'Importing...' : 'Import Excel' }}
+        <input type="file" accept=".xlsx,.xls" hidden (change)="onFileSelected($event)" [disabled]="importing" />
+      </label>
+
+      <button type="button" class="btn btn-success btn-sm" (click)="exportExcel()" [disabled]="loading || totalRecords === 0">
+        <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+      </button>
+    </div>
+  </div>
+
+            <!-- Filter Card -->
+            <div class="card shadow-sm mb-3">
+                <div class="card-body py-2">
+                <div class="row g-2 align-items-end">
+                <div class="col-md-3 position-relative" *ngIf="isAdmin">
+            <label class="form-label small mb-1">Dealer</label>
+            <input type="text" class="form-control form-control-sm" placeholder="Type dealer code or name..."
+                    autocomplete="off" [(ngModel)]="dealerSearch"
+                    (focus)="showDealerDropdown = true" (blur)="onDealerBlur()" (input)="onDealerInput()" />
+            <div *ngIf="showDealerDropdown" class="list-group position-absolute w-100 shadow-sm mt-1"
+                style="z-index: 1050; max-height: 220px; overflow-y: auto;">
+                <button type="button" class="list-group-item list-group-item-action py-1 px-2 small fw-semibold"
+                        (mousedown)="$event.preventDefault(); selectDealer(null)">All Dealers</button>
+                <button type="button" class="list-group-item list-group-item-action py-1 px-2 small"
+                        *ngFor="let d of filteredDealers"
+                        (mousedown)="$event.preventDefault(); selectDealer(d)">
+                {{ d.dealerCode }} - {{ d.dealerName }}
+                </button>
+            </div>
+            </div>
+
+            <div class="col-md-2">
+            <label class="form-label small mb-1">Status</label>
+            <select class="form-select form-select-sm" [(ngModel)]="status" (ngModelChange)="load()">
+                <option value="">--Select--</option>
+                <option value="Billed">Billed</option>
+            </select>
+            </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">From Date (Invoice)</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.fromDate" />
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">To Date (Invoice)</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.toDate" />
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Search</label>
+          <input type="text" class="form-control form-control-sm"
+                 placeholder="Invoice No, Chasis No, Serial No, Party Name..."
+                 [(ngModel)]="filter.search" (keyup.enter)="load()" />
+        </div>
+
+        <div class="col-md-1 d-flex gap-1">
+          <button type="button" class="btn btn-primary btn-sm" (click)="load()" [disabled]="loading">
+            {{ loading ? 'Loading...' : 'Search' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data Grid -->
+  <div class="card shadow-sm">
+    <div class="table-responsive">
+      <table class="table table-bordered table-hover table-sm align-middle mb-0 text-nowrap">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>Invoice No</th>
+            <th>Invoice Date</th>
+            <th>Dealer Name</th>
+            <th>Dealer Location</th>
+            <th>Model Name</th>
+            <th>Chasis No</th>
+            <th>Item Code</th>
+            <th>Item Description</th>
+            <th>Serial No</th>
+            <th>RBill No</th>
+            <th>RBill Date</th>
+            <th>Party Name</th>
+            <th>Party State</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading">
+            <td colspan="14" class="text-center py-4">Loading records...</td>
+          </tr>
+         <tr *ngIf="!loading && rows.length === 0">
+            <td colspan="14" class="text-center py-4 text-muted">No records found.</td>
+          </tr>
+          <tr *ngFor="let r of rows; let i = index">
+            <td>{{ (filter.pageIndex - 1) * filter.pageSize + i + 1 }}</td>
+            <td>{{ r.invoiceNo || '-' }}</td>
+            <td>{{ r.invoiceDate ? (r.invoiceDate | date:'dd-MM-yyyy') : '-' }}</td>
+            <td>{{ r.dealerName || '-' }}</td>
+            <td>{{ r.dealerLocation || '-' }}</td>
+            <td>{{ r.modelName || '-' }}</td>
+            <td class="fw-semibold">{{ r.chasisNo || '-' }}</td>
+            <td>{{ r.itemCode || '-' }}</td>
+            <td>{{ r.itemDescription || '-' }}</td>
+            <td>{{ r.serialNo || '-' }}</td>
+            <td>{{ r.rBillNo || '-' }}</td>
+            <td>{{ r.rBillDate ? (r.rBillDate | date:'dd-MM-yyyy') : '-' }}</td>
+            <td>{{ r.partyName || '-' }}</td>
+            <td>{{ r.partyState || '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="card-footer d-flex justify-content-between align-items-center py-2">
+      <div class="d-flex align-items-center gap-2">
+        <small class="text-muted">Total Records: {{ totalRecords | number }}</small>
+        <!-- <select class="form-select form-select-sm w-auto" [(ngModel)]="filter.pageSize" (ngModelChange)="load()">
+            <option *ngFor="let size of pageSizes" [ngValue]="size">{{ size }}</option>
+        </select> -->
+        <select class="form-select form-select-sm" style="width: 80px; padding-right: 30px;"
+             [(ngModel)]="filter.pageSize" (ngModelChange)="load()">
+             <option *ngFor="let size of pageSizes" [ngValue]="size">{{ size }}</option>
+        </select>
+        </div>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-outline-secondary btn-sm" (click)="load(filter.pageIndex - 1)" [disabled]="filter.pageIndex <= 1">
+          Prev
+        </button>
+        <span class="small">Page {{ filter.pageIndex }} of {{ totalPages }}</span>
+        <button class="btn btn-outline-secondary btn-sm" (click)="load(filter.pageIndex + 1)" [disabled]="filter.pageIndex >= totalPages">
+          Next
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

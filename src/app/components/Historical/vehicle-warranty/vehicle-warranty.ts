@@ -51,6 +51,9 @@ export class VehicleWarrantyComponent implements OnInit {
   loading = false;
   importing = false;
 
+   dealerSearch = '';
+  showDealerDropdown = false;
+
   // Filters
   dealerCode = '';
   fromDate = '2020-04-01';
@@ -75,18 +78,43 @@ export class VehicleWarrantyComponent implements OnInit {
     this.isAdmin = role.includes('admin');
   }
 
-  private loadDealers(): void {
-    this.http.get<any[]>(`${environment.apiUrl}/DealerMaster`).subscribe({
+   private loadDealers(): void {
+    this.http.get<any>(`${environment.apiUrl}/DealerMaster/getDealerDropdown`).subscribe({
       next: (res) => {
-        this.dealers = (res || []).map((d) => ({
-          dealerCode: d.dealerCode || d.DealerCode,
-          dealerName: d.dealerName || d.DealerName
-        }));
+        const list = Array.isArray(res) ? res : (res?.data || res?.items || []);
+        this.dealers = list
+          .map((d: any) => ({
+            dealerCode: String(d.dealerCode ?? d.DealerCode ?? d.code ?? d.value ?? '').trim(),
+            dealerName: String(d.dealerName ?? d.DealerName ?? d.name ?? d.text ?? d.label ?? '').trim()
+          }))
+          .filter((d: any) => d.dealerCode);
+        this.cdr.detectChanges();
       },
       error: () => {}
     });
   }
 
+  get filteredDealers() {
+    const q = this.dealerSearch.trim().toLowerCase();
+    if (!q || this.dealerCode) return this.dealers;
+    return this.dealers.filter(d => `${d.dealerCode} - ${d.dealerName}`.toLowerCase().includes(q));
+  }
+
+  onDealerInput(): void {
+    this.dealerCode = '';
+    this.showDealerDropdown = true;
+  }
+
+  onDealerBlur(): void {
+    setTimeout(() => { this.showDealerDropdown = false; this.cdr.detectChanges(); }, 180);
+  }
+
+  selectDealer(d: { dealerCode: string; dealerName: string } | null): void {
+    this.dealerCode = d?.dealerCode ?? '';
+    this.dealerSearch = d ? `${d.dealerCode} - ${d.dealerName}` : '';
+    this.showDealerDropdown = false;
+  }
+  
   search(resetPage = false): void {
     if (resetPage) this.pageIndex = 1;
     this.loading = true;
