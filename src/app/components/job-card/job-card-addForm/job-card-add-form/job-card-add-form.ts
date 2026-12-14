@@ -1203,12 +1203,30 @@ async searchGlobalChassis() {
       this.serviceCardHistory = rows;
       this.applyServiceCardHistoryToSchedules();
       this.serviceCardHistoryLoading = false;
-      const last = rows.find(r => r.kms !== null);
-      if (!this.isEditMode && last && last.kms !== null && last.kms > (Number(this.vehiclePrevkms) || 0)) {
-        this.vehiclePrevkms = last.kms;
-        this.kmsError = this.vehicleKms !== null && this.vehicleKms !== undefined && String(this.vehicleKms).trim() !== '' && Number(this.vehicleKms) < last.kms
-          ? `Odometer cannot be less than the last job card km (${last.kms} km).` : '';
-      }
+      // const last = rows.find(r => r.kms !== null);
+      // if (!this.isEditMode && last && last.kms !== null && last.kms > (Number(this.vehiclePrevkms) || 0)) {
+      //   this.vehiclePrevkms = last.kms;
+      //   this.kmsError = this.vehicleKms !== null && this.vehicleKms !== undefined && String(this.vehicleKms).trim() !== '' && Number(this.vehicleKms) < last.kms
+      //     ? `Odometer cannot be less than the last job card km (${last.kms} km).` : '';
+      // }
+
+        const jobDate = this.chassiseditData?.jobCardHeader?.jobinDate;
+        const currentTime = this.isEditMode && jobDate ? new Date(jobDate).getTime() : null;
+
+        const last = rows.find(r =>
+          r.kms !== null &&
+          (currentTime === null ||
+            (!!r.jobDate && new Date(r.jobDate).getTime() <= currentTime))
+        );
+
+        if (last && last.kms !== null &&
+            (this.isEditMode || last.kms > (Number(this.vehiclePrevkms) || 0))) {
+          this.vehiclePrevkms = last.kms;
+          this.kmsError = this.vehicleKms !== null && this.vehicleKms !== undefined &&
+            String(this.vehicleKms).trim() !== '' && Number(this.vehicleKms) < last.kms
+              ? `Odometer cannot be less than the last job card km (${last.kms} km).`
+              : '';
+        }
     }, () => { this.serviceCardHistoryLoading = false; });
   }
 
@@ -1298,21 +1316,95 @@ async searchGlobalChassis() {
       this.chassisList = res;
       this.chassisLoading = false;                             
 
-      if (this.isEditMode && this.chassiseditData) {
-        this.customerObj.saleDate = this.chassisList[0].saleDate?.split('T')[0];
-        this.customerObj.insuranceExpDate = this.chassisList[0].insuranceExpDate?.split('T')[0];
-        this.customerObj.nextServiceDueDate = this.chassisList[0].nextserviceDueDate?.split('T')[0];
-        this.selectedChassis = this.chassiseditData.jobCardHeader.chassisno;
+      // if (this.isEditMode && this.chassiseditData) {
+      //   this.customerObj.saleDate = this.chassisList[0].saleDate?.split('T')[0];
+      //   this.customerObj.insuranceExpDate = this.chassisList[0].insuranceExpDate?.split('T')[0];
+      //   this.customerObj.nextServiceDueDate = this.chassisList[0].nextserviceDueDate?.split('T')[0];
+      //   this.selectedChassis = this.chassiseditData.jobCardHeader.chassisno;
 
-        setTimeout(() => {
-          this.onChassisChange();
-        }, 0);
-      }
+      //   setTimeout(() => {
+      //     this.onChassisChange();
+      //   }, 0);
+      // }
+      if (this.isEditMode && this.chassiseditData) {
+      this.fillEditModeDetails();
+    }
     },
     error: () => { this.chassisLoading = false; }               
   });
 }
+   private fillEditModeDetails(): void {
+  const chassis = this.chassiseditData?.jobCardHeader?.chassisno;
+  if (!chassis) return;
+  this.selectedChassis = chassis;
 
+  const s: any = this.chassisList?.find(x => x.chassisNumber == chassis);
+  if (s) {
+    this.odoReading = s.odoReading;
+    this.duration = s.duration;
+    this.durationType = s.durationType;
+    this.expireWarrentyDate = s.expireWarrentyDate;
+    this.oemModelId = s.oemModelId ?? s.OemModelId;
+  }
+  this.loadServiceHistory(chassis);
+  this.loadEbwInfo(chassis);
+
+  if (this.oemModelId) {
+    this.jobCardService.getPdiChecklist(this.oemModelId).subscribe((res: any) => {
+      const saved = this.chassiseditData?.pdiChecklistChassiWise || [];
+      this.pdiCheckList = res.map((m: any) => {
+        const v = saved.find((x: any) => x.pdichecklistMasterId === m.id);
+        return v ? { ...m, isStatus: v.isStatus, remarks: v.remarks } : m;
+      });
+    });
+  }
+
+  this.http.get<any>(`${environment.apiUrl}/VehicleInfo`, { params: { chassisNo: chassis } })
+    .subscribe({
+      // next: (res) => {
+      //   this.customerObj.insuranceExpDate =
+      //   this.customerObj.insuranceExpDate ||
+      //   this.toDateInputValue(res?.vehicleDetails?.policyExpiryDate);
+      //   const p = res?.partyDetails;
+      //   if (!p) return;
+      //   console.log('saved ledger:', this.customerObj.customerLedgerId, 'api ledger:', p.ledgerId);
+      //   if (this.customerObj.customerLedgerId && p.ledgerId &&
+      //       p.ledgerId != this.customerObj.customerLedgerId) return;
+
+      //   const c = this.customerObj;
+      //   c.customerEmail = c.customerEmail || p.email || '';
+      //   c.address1 = c.address1 || p.address1 || '';
+      //   c.address2 = c.address2 || p.address2 || '';
+      //   c.city = c.city || p.city || '';
+      //   c.state = c.state || p.state || '';
+      //   c.pin = c.pin || p.pin || '';
+      // },
+      next: (res) => {
+  const p = res?.partyDetails;
+  const c = this.customerObj;
+  console.log('VehicleInfo party:', p, 'saved customer:', c);
+  if (!p) return;
+
+  const sameCustomer =
+    !c.customerLedgerId ||
+    c.customerLedgerId == p.ledgerId ||
+    this.normalizeName(c.customerName) === this.normalizeName(p.partyName) ||
+    c.customerMobile === p.partyMobile;
+  if (!sameCustomer) return;
+
+  c.customerEmail = c.customerEmail || p.email || '';
+  c.address1 = c.address1 || p.address1 || '';
+  c.address2 = c.address2 || p.address2 || '';
+  c.city = c.city || p.city || '';
+  c.state = c.state || p.state || '';
+  c.pin = c.pin || p.pin || '';
+
+  c.insuranceExpDate = c.insuranceExpDate ||
+    this.toDateInputValue(res?.vehicleDetails?.policyExpiryDate);
+},
+      error: (err) => console.error('VehicleInfo error', err)
+    });
+}
   loadPdiData(oemModelId: number) {
 
     this.jobCardService.getPdiChecklist(oemModelId).subscribe(res => {
@@ -2280,8 +2372,10 @@ onChassisInputEnter(event: Event) {
       registerNo: this.registerNo || null,
       motorNo: this.motorNo || null,
       batteryNo: this.batteryNumber || null,
-      saleDate: this.customerObj.saleDate || null,
-      insuranceExpDate: this.customerObj.insuranceExpDate || null,
+      // saleDate: this.customerObj.saleDate || null,
+      // insuranceExpDate: this.customerObj.insuranceExpDate || null,
+      saleDate: this.toDateInputValue(this.customerObj.saleDate) || null,
+      insuranceExpDate: this.toDateInputValue(this.customerObj.insuranceExpDate) || null,
       nextServiceDueDate: this.customerObj.nextServiceDueDate || null,
       rsaRenewalDate: this.customerObj.rsaRenewalDate || null,
       remarks: this.customerObj.remarks || null,
@@ -2469,6 +2563,14 @@ onChassisInputEnter(event: Event) {
       remarks: data.jobCardCustomer?.remarks || ''
     };
 
+    this.modelName  = data.jobCardCustomer?.modelName || '';
+    this.registerNo = data.jobCardCustomer?.registerNo || '';
+    this.motorNo    = data.jobCardCustomer?.motorNo || '';
+
+      // type="date" input la yyyy-MM-dd lagto
+      this.customerObj.nextServiceDueDate = this.toDateInputValue(data.jobCardCustomer?.nextserviceDueDate);
+      this.customerObj.rsaRenewalDate     = this.toDateInputValue(data.jobCardCustomer?.rsarenewalDate);
+      this.customerObj.insuranceExpDate = this.toDateInputValue(data.jobCardCustomer?.insuranceExpDate);
     // ================= BATTERY =================
     this.batteryMake = data.jobCardBattery?.batteryMake;
     this.batteryNumber = data.jobCardBattery?.batterySerialNo;
@@ -2502,10 +2604,11 @@ onChassisInputEnter(event: Event) {
     this.isPdiSaved = true; // important
     this.isEditMode = true;
     this.editId = data.jobCardHeader.id;
+    this.fillEditModeDetails();
 
-    setTimeout(() => {
-      this.onChassisChange();
-    }, 300);
+    // setTimeout(() => {
+    //   this.onChassisChange();
+    // }, 300);
   }
 
 validateWarranty(): boolean {
