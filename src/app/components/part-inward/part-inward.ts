@@ -309,6 +309,11 @@ export class PartInward implements OnInit {
     if (this.partsInwardForm.invalid)
       return;
 
+      if (!this.partsInwardData.selectedLocation) {
+      this.toaster.show('Please select a workshop location.', { classname: 'bg-warning text-dark', delay: 4000 });
+      return;
+    }
+
     // Build the payload separately so the ISO conversion doesn't overwrite
     // the dd-MM-yyyy value still shown in the form while the request is in flight.
     const payload = {
