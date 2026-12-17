@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ZoneViewModel, ZoneDealerViewModel, ZoneDealerCountResponse } from '../../ViewModels/models/ZoneViewModel';
+import { ZoneViewModel, ZoneDealerViewModel, ZoneDealerCountResponse, HierarchyZoneOption } from '../../ViewModels/models/ZoneViewModel';
 
 @Injectable({
   providedIn: 'root',
@@ -49,6 +49,10 @@ export class ZoneMasterService {
   /** Get all distinct active zones for dropdown */
   getZones(): Observable<ZoneViewModel[]> {
     return this.http.get<ZoneViewModel[]>(`${this.baseUrl}/GetAll`);
+  }
+
+  getHierarchyZones(): Observable<HierarchyZoneOption[]> {
+    return this.http.get<HierarchyZoneOption[]>(`${this.baseUrl}/GetHierarchyZones`);
   }
 
   /** 26.11.2026 - dealers per zone + dealers whose state is in no zone */

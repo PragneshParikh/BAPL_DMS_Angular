@@ -1,0 +1,97 @@
+<div class="container-fluid">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+    <div>
+      <h4 class="mb-1">Dealer Ledger</h4>
+      <p class="text-muted mb-0">View dealer ledger transactions for a selected date range.</p>
+    </div>
+    <button type="button" class="btn btn-outline-danger"
+      [disabled]="!entries.length" (click)="downloadPdf()">
+      <i class="ri-file-pdf-line me-1"></i>Download PDF
+    </button>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger no-print" role="alert">{{ errorMessage }}</div>
+  }
+  @if (infoMessage) {
+    <div class="alert alert-info no-print" role="status">{{ infoMessage }}</div>
+  }
+
+  <div class="card mb-3 no-print">
+    <div class="card-header">
+      <h5 class="mb-0">Filters</h5>
+    </div>
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label" for="dealer-ledger-from">From date</label>
+          <input id="dealer-ledger-from" class="form-control" type="date" [(ngModel)]="fromDate" name="fromDate">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label" for="dealer-ledger-to">To date</label>
+          <input id="dealer-ledger-to" class="form-control" type="date" [(ngModel)]="toDate" name="toDate">
+        </div>
+        @if (isAdmin) {
+          <div class="col-md-4">
+            <label class="form-label" for="dealer-ledger-dealer">Dealer</label>
+            <select id="dealer-ledger-dealer" class="form-select" [(ngModel)]="selectedDealerCode"
+              name="dealerCode" [disabled]="isLoadingDealers">
+              <option value="*">All dealers</option>
+              @for (dealer of dealers; track dealer.dealerCode) {
+                <option [value]="dealer.dealerCode">{{ dealer.dealerCode }} - {{ dealer.dealerName }}</option>
+              }
+            </select>
+          </div>
+        }
+        <div class="col-md-2 d-flex gap-2">
+          <button type="button" class="btn btn-primary" (click)="search()">
+            Search
+          </button>
+          <button type="button" class="btn btn-outline-secondary" (click)="resetFilters()">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h5 class="mb-0">Ledger transactions</h5>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover table-bordered align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Voucher No.</th>
+            <th>Voucher Date</th>
+            <th>Particulars</th>
+            <th class="text-end">DR Amount</th>
+            <th class="text-end">CR Amount</th>
+            <th class="text-end">Closing Amount</th>
+            <th>Branch</th>
+            <th>Product Group</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entry of entries; track $index) {
+            <tr>
+              <td>{{ entry.voucherNo }}</td>
+              <td>{{ entry.voucherDate | date:'dd-MM-yyyy' }}</td>
+              <td>{{ entry.particulars }}</td>
+              <td class="text-end">{{ entry.drAmt | number:'1.2-2' }}</td>
+              <td class="text-end">{{ entry.crAmt | number:'1.2-2' }}</td>
+              <td class="text-end">{{ entry.closingAmt | number:'1.2-2' }}</td>
+              <td>{{ entry.branchName }}</td>
+              <td>{{ entry.productGroupName }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="text-center text-muted py-4">
+                Ledger rows will appear here after the third-party API is connected.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

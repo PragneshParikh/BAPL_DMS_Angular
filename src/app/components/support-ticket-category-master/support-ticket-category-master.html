@@ -1,0 +1,163 @@
+<div class="container-fluid">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h4 class="mb-1">Support Category Master</h4>
+      <p class="text-muted mb-0">Manage ticket categories, subcategories, and their support teams.</p>
+    </div>
+    <a class="btn btn-outline-secondary" routerLink="/support/tickets">Back to tickets</a>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="alert alert-success" role="status">{{ successMessage }}</div>
+  }
+
+  @if (isAdmin) {
+    <div class="card mb-4">
+      <div class="card-header"><h5 class="mb-0">Add category</h5></div>
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-6">
+            <label class="form-label" for="new-category-name">Category name</label>
+            <input id="new-category-name" class="form-control" [(ngModel)]="newCategoryName"
+              maxlength="40" [disabled]="isSaving">
+          </div>
+          <div class="col-md-3">
+            <div class="form-check">
+              <input id="new-category-active" class="form-check-input" type="checkbox"
+                [(ngModel)]="newCategoryIsActive" [disabled]="isSaving">
+              <label class="form-check-label" for="new-category-active">Active</label>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <button type="button" class="btn btn-primary" [disabled]="isSaving" (click)="createCategory()">
+              Add category
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (isLoading) {
+      <div class="text-center text-muted py-4">Loading categories…</div>
+    } @else {
+      @for (category of categories; track category.id) {
+        <div class="card mb-3">
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            @if (editingCategoryId === category.id) {
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <input class="form-control" [(ngModel)]="editingCategoryName" maxlength="40"
+                  [disabled]="isSaving" [name]="'category-name-' + category.id">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" [(ngModel)]="editingCategoryIsActive"
+                    [disabled]="isSaving" [id]="'category-active-' + category.id">
+                  <label class="form-check-label" [for]="'category-active-' + category.id">Active</label>
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" [disabled]="isSaving"
+                  (click)="saveCategory(category)">Save</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="isSaving"
+                  (click)="cancelEditCategory()">Cancel</button>
+              </div>
+            } @else {
+              <div>
+                <h5 class="mb-1">{{ category.name }}</h5>
+                <span class="badge" [ngClass]="category.isActive ? 'bg-success' : 'bg-secondary'">
+                  {{ category.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                (click)="beginEditCategory(category)">Edit category</button>
+            }
+          </div>
+
+          <div class="card-body">
+            <h6>Subcategories</h6>
+            <div class="table-responsive">
+              <table class="table table-sm table-striped align-middle">
+                <thead>
+                  <tr><th>Name</th><th>Notify team</th><th>Status</th><th></th></tr>
+                </thead>
+                <tbody>
+                  @for (subcategory of category.subcategories; track subcategory.id) {
+                    <tr>
+                      @if (editingSubcategoryId === subcategory.id) {
+                        <td>
+                          <input class="form-control form-control-sm" [(ngModel)]="editingSubcategoryName"
+                            maxlength="120" [name]="'subcategory-name-' + subcategory.id" [disabled]="isSaving">
+                        </td>
+                        <td>
+                          <select class="form-select form-select-sm" [(ngModel)]="editingSubcategoryTeam"
+                            [name]="'subcategory-team-' + subcategory.id" [disabled]="isSaving">
+                            @for (team of teams; track team) { <option [value]="team">{{ team }}</option> }
+                          </select>
+                        </td>
+                        <td>
+                          <div class="form-check">
+                            <input class="form-check-input" type="checkbox" [(ngModel)]="editingSubcategoryIsActive"
+                              [id]="'subcategory-active-' + subcategory.id" [disabled]="isSaving">
+                            <label class="form-check-label" [for]="'subcategory-active-' + subcategory.id">
+                              Active
+                            </label>
+                          </div>
+                        </td>
+                        <td class="text-nowrap">
+                          <button type="button" class="btn btn-sm btn-primary me-1" [disabled]="isSaving"
+                            (click)="saveSubcategory(subcategory)">Save</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="isSaving"
+                            (click)="cancelEditSubcategory()">Cancel</button>
+                        </td>
+                      } @else {
+                        <td>{{ subcategory.name }}</td>
+                        <td>{{ subcategory.teamName }}</td>
+                        <td>
+                          <span class="badge" [ngClass]="subcategory.isActive ? 'bg-success' : 'bg-secondary'">
+                            {{ subcategory.isActive ? 'Active' : 'Inactive' }}
+                          </span>
+                        </td>
+                        <td>
+                          <button type="button" class="btn btn-sm btn-outline-primary"
+                            (click)="beginEditSubcategory(subcategory)">Edit</button>
+                        </td>
+                      }
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="text-muted">No subcategories configured.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="border-top pt-3">
+              <h6>Add subcategory</h6>
+              <div class="row g-2 align-items-end">
+                <div class="col-md-5">
+                  <label class="form-label" [for]="'new-subcategory-name-' + category.id">Subcategory name</label>
+                  <input class="form-control" [id]="'new-subcategory-name-' + category.id"
+                    [(ngModel)]="newSubcategoryNames[category.id]" maxlength="120"
+                    [name]="'new-subcategory-name-' + category.id" [disabled]="isSaving">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" [for]="'new-subcategory-team-' + category.id">Notify team</label>
+                  <select class="form-select" [id]="'new-subcategory-team-' + category.id"
+                    [(ngModel)]="newSubcategoryTeams[category.id]"
+                    [name]="'new-subcategory-team-' + category.id" [disabled]="isSaving">
+                    <option value="">Select team</option>
+                    @for (team of teams; track team) { <option [value]="team">{{ team }}</option> }
+                  </select>
+                </div>
+                <div class="col-md-3">
+                  <button type="button" class="btn btn-outline-primary" [disabled]="isSaving"
+                    (click)="createSubcategory(category)">Add subcategory</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      } @empty {
+        <div class="card"><div class="card-body text-muted">No categories have been configured yet.</div></div>
+      }
+    }
+  }
+</div>

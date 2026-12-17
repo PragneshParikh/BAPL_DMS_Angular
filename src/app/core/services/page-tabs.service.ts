@@ -110,7 +110,9 @@ export class PageTabsService {
       return;
     }
 
-    const module = tab.menuId === null ? undefined : this.menuModules.get(tab.menuId);
+    const module = tab.menuId === null
+      ? this.moduleForUrl(tab.url)
+      : this.menuModules.get(tab.menuId);
     if (module) {
       this.menuService.filterMenu(module);
     }
@@ -161,6 +163,11 @@ export class PageTabsService {
       this.tabsState.set([]);
       this.activeTabIdState.set(null);
       return;
+    }
+
+    const module = this.moduleForUrl(url);
+    if (module) {
+      this.menuService.filterMenu(module);
     }
 
     const routeKey = this.reuseStrategy.routeKey(pageRoute);
@@ -260,6 +267,13 @@ export class PageTabsService {
   private normalizePath(value: string): string {
     const path = value.split(/[?#]/, 1)[0].replace(/\/+$/, '');
     return path || '/';
+  }
+
+  private moduleForUrl(url: string): string | undefined {
+    const path = this.normalizePath(url).toLowerCase();
+    return path === '/support' || path.startsWith('/support/')
+      ? 'Support'
+      : undefined;
   }
 
   private titleFromRoute(route: ActivatedRouteSnapshot, url: string): string {
