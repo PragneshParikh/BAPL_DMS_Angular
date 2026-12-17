@@ -45,6 +45,78 @@ export class SidebarComponent implements OnInit {
     translate.setDefaultLang('en');
   }
 
+  private ensureSupportTicketsMenu(items: MenuItem[]): void {
+    if (this.hasRouteRecursive(items, '/support/tickets')) return;
+
+    const supportItem: MenuItem = {
+      id: -1601,
+      label: 'Tickets',
+      link: '/support/tickets',
+      icon: 'ri-customer-service-2-line',
+      module: 'support',
+    };
+
+    items.push(supportItem);
+  }
+
+  private ensureSupportCategoryMasterMenu(items: MenuItem[]): void {
+    const role = (this.storageService.getRole() || '').trim().toLowerCase();
+    if (role !== 'admin' && role !== 'superadmin') return;
+
+    const categoryMasterPath = '/masters/support-category-master';
+    if (this.hasRouteRecursive(items, categoryMasterPath)) return;
+
+    let mastersGroup = this.findMenuGroup(items, 'master') ??
+      this.findMenuGroup(items, 'masters');
+    if (!mastersGroup) {
+      mastersGroup = {
+        id: -1610,
+        label: 'Masters',
+        icon: 'ri-database-2-line',
+        module: 'showroom',
+        isCollapsed: true,
+        subItems: []
+      };
+      items.push(mastersGroup);
+    }
+
+    mastersGroup.subItems = [...(mastersGroup.subItems ?? []), {
+      id: -1611,
+      label: 'Support Category Master',
+      link: categoryMasterPath,
+      module: 'showroom',
+      parentId: mastersGroup.id
+    }];
+  }
+
+  private ensureDealerLedgerMenu(items: MenuItem[]): void {
+    if (this.hasRouteRecursive(items, '/dealer-ledger')) return;
+
+    const role = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (!['dealer', 'bgemployee', 'admin', 'superadmin'].includes(role)) return;
+
+    let accountsGroup = this.findMenuGroup(items, 'accounts');
+    if (!accountsGroup) {
+      accountsGroup = {
+        id: -1800,
+        label: 'Accounts',
+        icon: 'ri-wallet-3-line',
+        module: 'account',
+        isCollapsed: true,
+        subItems: []
+      };
+      items.push(accountsGroup);
+    }
+
+    accountsGroup.subItems = [...(accountsGroup.subItems ?? []), {
+      id: -1801,
+      label: 'Dealer Ledger',
+      link: '/dealer-ledger',
+      module: 'account',
+      parentId: accountsGroup.id
+    }];
+  }
+
   async ngOnInit() {
 
     document.documentElement.setAttribute(
@@ -70,7 +142,6 @@ export class SidebarComponent implements OnInit {
     // Initial page load
     this.activateMenuByRoute();
   }
-
 
   activateMenuByRoute(): void {
     setTimeout(() => {
@@ -569,6 +640,22 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
   private filterMenuByModule(module: string) {
     if (!this.menuItems) return;
     const selected = this.moduleKey(module);
+    if (selected === 'support') {
+      const title = this.menuItems.find((item: any) => item.isTitle);
+      this.filteredMenuItems = [
+        ...(title ? [JSON.parse(JSON.stringify(title))] : []),
+        {
+          id: -1601,
+          label: 'Tickets',
+          link: '/support/tickets',
+          icon: 'ri-customer-service-2-line',
+          module: 'support'
+        }
+      ];
+      setTimeout(() => this.initActiveMenu());
+      return;
+    }
+
     const isSuperAdmin = (this.storageService.getRole() || '').toLowerCase().trim() === 'superadmin';
 
     const filteredMenu = JSON.parse(JSON.stringify(this.menuItems)) // deep copy
@@ -630,6 +717,9 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           this.ensureFFIRReportsMenu(this.menuItems);
           this.ensureItemLedgerMenu(this.menuItems);
           this.ensureVehicleTransferReportMenu(this.menuItems);
+          this.ensureSupportTicketsMenu(this.menuItems);
+          this.ensureSupportCategoryMasterMenu(this.menuItems);
+          this.ensureDealerLedgerMenu(this.menuItems);
           this.pageTabs.setMenuLabels(
             this.menuLabelMap(this.menuItems),
             this.menuModuleMap(this.menuItems)

@@ -1,5 +1,6 @@
 //BAPL_DMS_Angular\src\app\layouts\topbar\topbar.component.ts
-import { Component, OnInit, EventEmitter, Output, Inject, ViewChild, TemplateRef, DOCUMENT, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, EventEmitter, Output, Inject, ViewChild, TemplateRef, DOCUMENT, PLATFORM_ID, inject } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 
 //Logout
 import { AuthenticationService } from '../../core/services/auth.service';
@@ -15,7 +16,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { SimplebarAngularModule } from 'simplebar-angular';
 import { MenuService } from '../../core/services/menu-service';
 import { saleInvoice } from './data';
-import { filter, map, Observable, of } from 'rxjs';
+import { filter, map, Observable, of, Subscription } from 'rxjs';
 import { LoaderService } from '../../core/services/loader';
 import { InvoiceDetail } from '../../dialogs/invoice-detail/invoice-detail';
 import { StorageService } from '../../core/services/storage';
@@ -27,6 +28,8 @@ import { PartInward } from '../../components/part-inward/part-inward';
 import { NotificationService } from '../../core/services/notification-service';
 import { LocalPartsService, formatPartsD2DBillNo } from '../../core/services/local-parts.service';
 import { DealerService } from '../../core/services/dealer-service';
+import { SupportTicketService } from '../../components/support-tickets/support-ticket.service';
+import { SupportTicketNotificationItem } from '../../components/support-tickets/support-ticket.model';
 /** One page the topbar search can open. */
 interface SearchHit { key: string; id: number | null; label: string; link: string; module: string | null; parent: string | null; }
 
@@ -43,7 +46,7 @@ interface SearchHit { key: string; id: number | null; label: string; link: strin
     NgbDropdownModule],
   standalone: true
 })
-export class TopbarComponent implements OnInit {
+export class TopbarComponent implements OnInit, OnDestroy {
   partsInward: any[] = [];
   vehicleInward: any[] = [];
   d2dNotificationList: any[] = [];
@@ -75,6 +78,15 @@ export class TopbarComponent implements OnInit {
   isAdminOrSuperAdmin = false;
   removeInvoiceNo = '';
   deletingInvoice = false;
+  supportTicketToasts: SupportTicketNotificationItem[] = [];
+  supportTicketUnreadCount = 0;
+  supportTicketNotifications: SupportTicketNotificationItem[] = [];
+  private supportTicketNotificationTimer: number | undefined;
+  private supportTicketNotificationPolling = false;
+  private supportTicketNotificationsInitialized = false;
+  private supportTicketActivitySnapshot = new Map<string, string>();
+  private supportTicketToastTimers = new Map<string, number>();
+  private ticketMarkedReadSubscription?: Subscription;
 
   menuList: any[] = [];
   searchResults: SearchHit[] = [];
@@ -87,6 +99,7 @@ export class TopbarComponent implements OnInit {
 
   constructor(
     @Inject(DOCUMENT) private document: any,
+    @Inject(PLATFORM_ID) private platformId: object,
     public languageService: LanguageService,
     private modalService: NgbModal,
     public _cookiesService: CookieService,
@@ -101,7 +114,8 @@ export class TopbarComponent implements OnInit {
     private toastService: ToastService,
     private partInwardService: PartsInwardService,
     private notificationService: NotificationService,
-    private localPartsService: LocalPartsService
+    private localPartsService: LocalPartsService,
+    private supportTicketService: SupportTicketService
   ) { }
 
   // ---------- 27.11.2026 "Mapped Dealers" popup (profile menu) ----------
@@ -232,6 +246,19 @@ export class TopbarComponent implements OnInit {
     this.getD2DVehicleNotification();
     this.getPartsD2DNotifications();
     this.getEbwNotifications();
+    if (isPlatformBrowser(this.platformId)) {
+      this.ticketMarkedReadSubscription = this.supportTicketService.ticketMarkedRead$.subscribe(ticketId => {
+        this.supportTicketNotifications = this.supportTicketNotifications
+          .filter(notification => notification.ticketId !== ticketId);
+        this.supportTicketUnreadCount = this.supportTicketNotifications.length;
+        this.supportTicketActivitySnapshot.delete(ticketId);
+      });
+      this.refreshSupportTicketNotifications();
+      this.supportTicketNotificationTimer = window.setInterval(
+        () => this.refreshSupportTicketNotifications(),
+        30000
+      );
+    }
 
     // Fetch Data
     this.saleInvoice = saleInvoice;
@@ -242,6 +269,86 @@ export class TopbarComponent implements OnInit {
       this.getEbwNotifications();
     });
 
+  }
+
+  ngOnDestroy(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.ticketMarkedReadSubscription?.unsubscribe();
+      if (this.supportTicketNotificationTimer !== undefined) {
+        window.clearInterval(this.supportTicketNotificationTimer);
+      }
+      this.supportTicketToastTimers.forEach(timer => window.clearTimeout(timer));
+    }
+  }
+
+  private refreshSupportTicketNotifications(): void {
+    if (this.supportTicketNotificationPolling) return;
+    this.supportTicketNotificationPolling = true;
+
+    this.supportTicketService.getNotifications().subscribe({
+      next: notifications => {
+        this.supportTicketNotifications = notifications ?? [];
+        this.supportTicketUnreadCount = this.supportTicketNotifications.length;
+        const nextSnapshot = new Map<string, string>();
+        for (const notification of this.supportTicketNotifications) {
+          const previousUpdatedAt = this.supportTicketActivitySnapshot.get(notification.ticketId);
+          if (this.supportTicketNotificationsInitialized &&
+              this.hasNewerTicketActivity(previousUpdatedAt, notification.updatedAt)) {
+            this.showSupportTicketToast(notification);
+          }
+          nextSnapshot.set(notification.ticketId, notification.updatedAt);
+        }
+
+        this.supportTicketActivitySnapshot = nextSnapshot;
+        this.supportTicketNotificationsInitialized = true;
+        this.supportTicketNotificationPolling = false;
+      },
+      error: error => {
+        this.supportTicketNotificationPolling = false;
+        console.error('Unable to refresh support ticket notifications.', error);
+      }
+    });
+  }
+
+  private hasNewerTicketActivity(previousUpdatedAt: string | undefined, updatedAt: string): boolean {
+    if (!previousUpdatedAt) return true;
+    const previousTime = Date.parse(previousUpdatedAt);
+    const currentTime = Date.parse(updatedAt);
+    return Number.isFinite(previousTime) && Number.isFinite(currentTime)
+      ? currentTime > previousTime
+      : updatedAt !== previousUpdatedAt;
+  }
+
+  private showSupportTicketToast(notification: SupportTicketNotificationItem): void {
+    const existingTimer = this.supportTicketToastTimers.get(notification.ticketId);
+    if (existingTimer !== undefined) window.clearTimeout(existingTimer);
+
+    this.supportTicketToasts = [
+      notification,
+      ...this.supportTicketToasts.filter(item => item.ticketId !== notification.ticketId)
+    ];
+    this.supportTicketToastTimers.set(
+      notification.ticketId,
+      window.setTimeout(() => this.dismissSupportTicketToast(notification.ticketId), 10000)
+    );
+  }
+
+  dismissSupportTicketToast(ticketId: string): void {
+    const timer = this.supportTicketToastTimers.get(ticketId);
+    if (timer !== undefined) window.clearTimeout(timer);
+    this.supportTicketToastTimers.delete(ticketId);
+    this.supportTicketToasts = this.supportTicketToasts.filter(item => item.ticketId !== ticketId);
+  }
+
+  openSupportTicketToast(notification: SupportTicketNotificationItem): void {
+    this.dismissSupportTicketToast(notification.ticketId);
+    this.openSupportTicketNotification(notification);
+  }
+
+  openSupportTicketNotification(notification: SupportTicketNotificationItem): void {
+    this.router.navigate(['/support/tickets'], {
+      queryParams: { ticketId: notification.ticketId }
+    });
   }
 
 
@@ -299,6 +406,15 @@ export class TopbarComponent implements OnInit {
   }
 
   onSelectionChange(option: string) {
+    if (option === 'Support') {
+      if (this.selectedOption !== option) {
+        this.selectedOption = option;
+        this.menuService.filterMenu(option);
+      }
+      this.router.navigate(['/support/tickets']);
+      return;
+    }
+
     if (option !== this.selectedOption) {
       this.selectedOption = option;
       this.menuService.filterMenu(option);
@@ -452,6 +568,7 @@ export class TopbarComponent implements OnInit {
     if (normalizedModule.includes('showroom')) return 'ShowRoom';
     if (normalizedModule.includes('workshop')) return 'WorkShop';
     if (normalizedModule.includes('account')) return 'Account';
+    if (normalizedModule.includes('support')) return 'Support';
 
     return null;
   }
@@ -625,6 +742,17 @@ export class TopbarComponent implements OnInit {
 
   get pendingPartsD2DNotificationCount(): number {
     return this.partsD2DNotifications.filter(item => !item.isReceived).length;
+  }
+
+  get pendingNotificationCount(): number {
+    return this.pendingPartsD2DNotificationCount;
+  }
+
+  get notificationAriaLabel(): string {
+    if (this.pendingPartsD2DNotificationCount > 0) {
+      return `${this.pendingPartsD2DNotificationCount} pending Part D2D messages`;
+    }
+    return this.hasNotifications ? 'Notifications with unread messages' : 'Notifications';
   }
 
   get hasNotifications(): boolean {

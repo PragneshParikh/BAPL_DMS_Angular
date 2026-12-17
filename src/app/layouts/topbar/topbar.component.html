@@ -23,7 +23,7 @@
                     </a>
                 </div>
 
-                <!-- App Search: pages of the selected module (ShowRoom / WorkShop / Account) that this login has rights to -->
+                <!-- App Search: pages of the selected module that this login has rights to -->
                 <form class="app-search tb-search d-none d-md-block" (submit)="$event.preventDefault()" (focusout)="onSearchBlur()">
                     <div class="position-relative">
                         <input type="text" class="form-control form-control-sm" autocomplete="off" id="search-options"
@@ -93,13 +93,13 @@
 
 
 
-                <div class="btn-group" ngbDropdown>
-                    <button type="button" class="btn btn-sm rounded-pill me-3"
+                <div class="d-flex gap-2" ngbDropdown>
+                    <button type="button" class="btn btn-sm rounded-pill"
                         [ngClass]="selectedOption === 'ShowRoom' ? 'btn-primary' : 'btn-outline-primary'"
                         (click)="onSelectionChange('ShowRoom')">
                         ShowRoom
                     </button>
-                    <button type="button" class="btn btn-sm rounded-pill me-3"
+                    <button type="button" class="btn btn-sm rounded-pill"
                         [ngClass]="selectedOption === 'WorkShop' ? 'btn-primary' : 'btn-outline-primary'"
                         (click)="onSelectionChange('WorkShop')">
                         WorkShop
@@ -110,23 +110,59 @@
                         (click)="onSelectionChange('Account')">
                         Account
                     </button>
+                    <div class="support-nav-item">
+                        <button type="button" class="btn btn-sm rounded-pill support-module-button"
+                            [ngClass]="selectedOption === 'Support' ? 'btn-primary' : 'btn-outline-primary'"
+                            (click)="onSelectionChange('Support')"
+                            [attr.aria-label]="supportTicketUnreadCount > 0
+                                ? 'Support, ' + supportTicketUnreadCount + ' unread ticket(s)'
+                                : 'Support'">
+                            Support
+                            @if (supportTicketUnreadCount > 0) {
+                                <span class="module-notification-badge">
+                                    {{ supportTicketUnreadCount > 99 ? '99+' : supportTicketUnreadCount }}
+                                </span>
+                            }
+                        </button>
+                        <div class="support-ticket-hover-menu" role="region" aria-label="Unread support tickets">
+                            <div class="support-ticket-hover-header">
+                                <strong>Unread tickets</strong>
+                                <span class="badge bg-danger">{{ supportTicketUnreadCount }}</span>
+                            </div>
+                            <div class="support-ticket-hover-list">
+                                @for (notification of supportTicketNotifications; track notification.ticketId) {
+                                    <button type="button" class="support-ticket-hover-item"
+                                        (click)="openSupportTicketNotification(notification)">
+                                        <span class="support-ticket-hover-copy">
+                                            <strong>{{ notification.ticketNumber }}</strong>
+                                            <small>{{ notification.category }} / {{ notification.subcategory }}</small>
+                                            <small>{{ notification.teamName }} · {{ notification.status }}</small>
+                                        </span>
+                                        <span class="badge bg-danger">
+                                            {{ notification.unreadActivityCount }}
+                                        </span>
+                                    </button>
+                                } @empty {
+                                    <div class="support-ticket-hover-empty">No unread tickets</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div ngbDropdown [autoClose]="false" class="dropdown topbar-head-dropdown ms-1 header-item">
                     <button type="button" ngbDropdownToggle
                         class="btn btn-icon btn-topbar material-shadow-none btn-ghost-secondary rounded-circle btn-sm notification-bell-button"
                         [class.notification-bell-active]="hasNotifications"
-                        [attr.aria-label]="pendingPartsD2DNotificationCount > 0
-                            ? pendingPartsD2DNotificationCount + ' pending Part D2D messages'
-                            : (hasNotifications ? 'Notifications with unread messages' : 'Notifications')"
+                        [attr.aria-label]="notificationAriaLabel"
                         id="page-header-notifications-dropdown" data-bs-toggle="dropdown" aria-haspopup="true"
                         aria-expanded="false">
                         <i class="bx bx-bell fs-22 notification-bell-icon"
                             [class.notification-bell-ring]="hasNotifications"></i>
 
-                        @if(pendingPartsD2DNotificationCount > 0){
+                        @if(pendingNotificationCount > 0){
                         <span class="position-absolute topbar-badge translate-middle badge rounded-pill notification-count-badge">
-                            {{ pendingPartsD2DNotificationCount > 99 ? '99+' : pendingPartsD2DNotificationCount }}
+                            {{ pendingNotificationCount > 99 ? '99+' : pendingNotificationCount }}
                         </span>
                         } @else if(hasNotifications) {
                         <span class="position-absolute topbar-badge translate-middle badge rounded-pill notification-dot">
@@ -491,7 +527,6 @@
                                             </div>
                                         </ng-template>
                                     </li>
-
                                 </ul>
                             </div>
 
@@ -609,3 +644,28 @@
         </div>
     </div>
 </header>
+
+@if (supportTicketToasts.length) {
+  <div class="support-ticket-toast-stack" role="region" aria-label="New support ticket updates">
+    @for (toast of supportTicketToasts; track toast.ticketId) {
+      <article class="support-ticket-toast" role="status">
+        <button type="button" class="support-ticket-toast-main"
+          (click)="openSupportTicketToast(toast)">
+          <span class="support-ticket-toast-icon"><i class="ri-message-2-line"></i></span>
+          <span class="support-ticket-toast-content">
+            <strong>{{ toast.ticketNumber }}</strong>
+            <span>{{ toast.category }} · {{ toast.teamName }}</span>
+            <span>Status: {{ toast.status }}</span>
+          </span>
+          <span class="support-ticket-toast-count">
+            {{ toast.unreadActivityCount }} {{ toast.unreadActivityCount === 1 ? 'update' : 'updates' }}
+          </span>
+        </button>
+        <button type="button" class="support-ticket-toast-close" aria-label="Dismiss ticket notification"
+          (click)="dismissSupportTicketToast(toast.ticketId)">
+          <i class="ri-close-line"></i>
+        </button>
+      </article>
+    }
+  </div>
+}

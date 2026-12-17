@@ -169,6 +169,7 @@ export const routes: Routes = [
       { path: 'oemmodel-warranty/edit/:id', component: AddOemmodelWarranty, data: [34] },
       { path: 'customer-ledger', data: [20], loadComponent: () => import('./components/customer-ledger/customer-ledger-list/customer-ledger-list').then(m => m.CustomerLedgerList) },
       { path: 'customer-ledger/:id', data: [20], loadComponent: () => import('./components/customer-ledger/customer-ledger').then(m => m.CustomerLedger) },
+      { path: 'dealer-ledger', data: [0], loadComponent: () => import('./components/dealer-ledger/dealer-ledger').then(m => m.DealerLedger) },
       { path: 'delivery-certificate', data: [22], loadComponent: () => import('./components/Reports/delivery-certificate/delivery-certificate').then(m => m.DeliveryCertificate) },
       { path: 'stock-report', data: [41], loadComponent: () => import('./components/stock-reports/stock-report').then(m => m.StockReportComponent) },
       { path: 'add-local-parts', data: [0], loadComponent: () => import('./components/local-parts/add-local-parts').then(m => m.AddLocalParts) },
@@ -363,6 +364,9 @@ export const routes: Routes = [
       { path: 'parts-d2d-transactions', data: [156], loadComponent: () => import('./components/parts-d2d/parts-d2d-transactions').then(m => m.PartsD2DTransactions) },
      { path: 'parts-d2d-report', data: [158], loadComponent: () => import('./components/Reports/parts-d2d-report/parts-d2d-report').then(m => m.PartsD2DReport) },
       { path: 'bg-free-service', data: [145], loadComponent: () => import('./components/bg-free-service/bg-free-service').then(m => m.BgFreeService) },
+      { path: 'support/tickets', data: [0], loadComponent: () => import('./components/support-tickets/support-tickets').then(m => m.SupportTickets) },
+      { path: 'masters/support-category-master', data: [0], loadComponent: () => import('./components/support-ticket-category-master/support-ticket-category-master').then(m => m.SupportTicketCategoryMasterComponent) },
+      { path: 'support/category-master', redirectTo: 'masters/support-category-master', pathMatch: 'full' },
     ]
   },
   { path: '**', component: WorkInProgress }
