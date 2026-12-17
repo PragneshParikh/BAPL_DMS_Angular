@@ -295,7 +295,55 @@ export class VehicleInwardReport implements OnInit, OnDestroy {
     });
   }
 
-   onDeleteSelected(): void {
+  //  onDeleteSelected(): void {
+  //   if (!this.isSuperAdmin || this.selectedChassis.size === 0) return;
+
+  //   const chassisNos = Array.from(this.selectedChassis);
+
+  //   const selectedInvoices = Array.from(new Set(
+  //     this.reportData
+  //       .filter(r => this.selectedChassis.has(r.chassisNo))
+  //       .map(r => r.bgInvoiceNo)
+  //   ));
+
+  //   const blockedInvoice = selectedInvoices.find(inv => this.invoiceSoldCount(inv) > 0);
+  //   if (blockedInvoice) {
+  //     alert(
+  //       `Vehicle already sold (${this.invoiceSoldCount(blockedInvoice)} of ` +
+  //       `${this.invoiceVehicleCount(blockedInvoice)} vehicle(s) in invoice ${blockedInvoice}). Cannot delete.`
+  //     );
+  //     return;
+  //   }
+
+  //   const confirmed = confirm(
+  //     `Delete ${chassisNos.length} selected vehicle(s) from ${selectedInvoices.length} invoice(s)?\n\n` +
+  //     `They will be removed from Lot Inspection and Vehicle Inward. This cannot be undone.`
+  //   );
+  //   if (!confirmed) return;
+
+  //   this.deletingSelected = true;
+  //   this.errorMessage = '';
+
+  //   this.reportService.deleteVehicleInwardVehicles(chassisNos)
+  //     .pipe(takeUntil(this.destroy$))
+  //     .subscribe({
+  //       next: (response) => {
+  //         this.deletingSelected = false;
+  //         if (response && response.valid) {
+  //           alert(response.description || 'Selected vehicle(s) deleted successfully.');
+  //           this.loadReport();
+  //         } else {
+  //           alert(response?.description || 'Failed to delete selected vehicle(s).');
+  //         }
+  //       },
+  //       error: (error) => {
+  //         this.deletingSelected = false;
+  //         alert(error?.error?.description || error?.error?.message || 'An error occurred while deleting.');
+  //       }
+  //     });
+  // }
+
+  onDeleteSelected(): void {
     if (!this.isSuperAdmin || this.selectedChassis.size === 0) return;
 
     const chassisNos = Array.from(this.selectedChassis);
@@ -316,8 +364,8 @@ export class VehicleInwardReport implements OnInit, OnDestroy {
     }
 
     const confirmed = confirm(
-      `Delete ${chassisNos.length} selected vehicle(s) from ${selectedInvoices.length} invoice(s)?\n\n` +
-      `They will be removed from Lot Inspection and Vehicle Inward. This cannot be undone.`
+      `Revert ${chassisNos.length} selected vehicle(s) from ${selectedInvoices.length} invoice(s)?\n\n` +
+      `They will be removed from Lot Inspection and Stock, and sent back to Sell Invoice Notification for inward.`
     );
     if (!confirmed) return;
 
@@ -327,18 +375,27 @@ export class VehicleInwardReport implements OnInit, OnDestroy {
     this.reportService.deleteVehicleInwardVehicles(chassisNos)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (response) => {
+        next: (response: any) => {
           this.deletingSelected = false;
-          if (response && response.valid) {
-            alert(response.description || 'Selected vehicle(s) deleted successfully.');
+          const isValid = response?.valid === true || response?.Valid === true;
+          const msg = response?.description || response?.Description || response?.message;
+
+          if (isValid) {
+            alert(msg || 'Selected vehicle(s) moved back to Sell Invoice Notification successfully.');
+            this.selectedChassis.clear();
             this.loadReport();
           } else {
-            alert(response?.description || 'Failed to delete selected vehicle(s).');
+            alert(msg || 'Could not revert selected vehicle(s). Please check if sold or linked.');
           }
         },
         error: (error) => {
           this.deletingSelected = false;
-          alert(error?.error?.description || error?.error?.message || 'An error occurred while deleting.');
+          const errMsg =
+            error?.error?.description ||
+            error?.error?.Description ||
+            error?.error?.message ||
+            'An error occurred while reverting selected vehicle(s).';
+          alert(errMsg);
         }
       });
   }
@@ -369,13 +426,26 @@ export class VehicleInwardReport implements OnInit, OnDestroy {
     this.reportService.deleteVehicleInwardInvoice(invoiceNo)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (response) => {
+        // next: (response) => {
+        //   this.deletingInvoiceNo = null;
+        //   if (response && response.valid) {
+        //     alert(response.description || `Invoice ${invoiceNo} deleted successfully.`);
+        //     this.loadReport();
+        //   } else {
+        //     this.errorMessage = response?.description || 'Failed to delete invoice.';
+        //     alert(this.errorMessage);
+        //   }
+        // },
+        next: (response: any) => {
           this.deletingInvoiceNo = null;
-          if (response && response.valid) {
-            alert(response.description || `Invoice ${invoiceNo} deleted successfully.`);
+          const isValid = response?.valid === true || response?.Valid === true;
+          const msg = response?.description || response?.Description || response?.message;
+
+          if (isValid) {
+            alert(msg || `Invoice ${invoiceNo} reverted successfully.`);
             this.loadReport();
           } else {
-            this.errorMessage = response?.description || 'Failed to delete invoice.';
+            this.errorMessage = msg || 'Failed to revert invoice.';
             alert(this.errorMessage);
           }
         },

@@ -24,4 +24,11 @@ export class VehicleInwardService {
       headers: { 'Content-Type': 'application/json' }
     });
   }
+
+  deleteInvoice(invoiceNo: string): Observable<any> {
+    return this.httpClient.post(
+      `${this.baseUrl}/vehicle-inward/DeleteInvoice?invoiceNo=${encodeURIComponent(invoiceNo)}`,
+      {}
+    );
+  }
 }

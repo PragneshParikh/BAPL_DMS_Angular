@@ -148,12 +148,20 @@
            <div class="d-flex justify-content-between align-items-center mb-2"
                *ngIf="isSuperAdmin && reportData.length > 0">
             <span class="text-muted small">{{ selectedChassis.size }} vehicle(s) selected</span>
-            <button type="button" class="btn btn-danger btn-sm"
+            <!-- <button type="button" class="btn btn-danger btn-sm"
                     [disabled]="selectedChassis.size === 0 || deletingSelected"
                     (click)="onDeleteSelected()">
               <span *ngIf="deletingSelected" class="spinner-border spinner-border-sm me-1"></span>
               <i *ngIf="!deletingSelected" class="ri-delete-bin-line me-1"></i>
               Delete Selected
+            </button> -->
+            <button type="button" class="btn btn-danger btn-sm"
+                    [disabled]="selectedChassis.size === 0 || deletingSelected"
+                    (click)="onDeleteSelected()"
+                    title="Remove from stock & lot inspection and send back to Sell Invoice notification">
+                    <span *ngIf="deletingSelected" class="spinner-border spinner-border-sm me-1"></span>
+                    <i *ngIf="!deletingSelected" class="ri-delete-bin-line me-1"></i>
+                    Delete Selected
             </button>
           </div>
 

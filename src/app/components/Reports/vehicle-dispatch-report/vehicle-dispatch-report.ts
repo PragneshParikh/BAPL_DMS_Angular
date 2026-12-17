@@ -54,14 +54,39 @@ export class VehicleDispatchReportComponent implements OnInit {
     });
 
     this.isSuperAdmin = (this.storage.getRole() || '').toLowerCase().trim() === 'superadmin';
-    if (!this.isSuperAdmin) return;
+    const loggedInDealerCode = this.getLoggedInDealerCode();
+
+    if (!this.isSuperAdmin && loggedInDealerCode) {
+      this.filterForm.patchValue({ dealerCode: loggedInDealerCode });
+      this.filterForm.get('dealerCode')?.disable();
+    }
 
     this.initDates();
     this.reportService.getDealerDropdown().subscribe({
-      next: res => { this.dealerList = res || []; },
+      next: res => {
+        const list = res || [];
+        this.dealerList = (!this.isSuperAdmin && loggedInDealerCode)
+          ? list.filter(d => (d.dealerCode || '').trim().toLowerCase() === loggedInDealerCode.toLowerCase())
+          : list;
+
+        if (!this.isSuperAdmin && loggedInDealerCode) {
+          this.filterForm.get('dealerCode')?.setValue(loggedInDealerCode);
+        }
+      },
       error: err => console.error('Dealer dropdown error', err)
     });
     this.loadReport();
+  }
+  
+  private getLoggedInDealerCode(): string {
+    const s: any = this.storage;
+    const raw =
+      (typeof s.getDealerCode === 'function' ? s.getDealerCode() : '') ||
+      (typeof s.getUser === 'function' ? (s.getUser()?.dealerCode || s.getUser()?.DealerCode || '') : '') ||
+      localStorage.getItem('dealerCode') ||
+      localStorage.getItem('DealerCode') ||
+      '';
+    return String(raw || '').trim();
   }
 
   initDates(): void {
@@ -103,8 +128,11 @@ export class VehicleDispatchReportComponent implements OnInit {
       },
       error: err => {
         console.error('Vehicle dispatch report error', err);
-        this.errorMessage = err?.status === 403 ? 'Only SuperAdmin can view this report.'
-          : err?.status === 404 ? 'API endpoint not found - rebuild and restart the API.'
+        // this.errorMessage = err?.status === 403 ? 'Only SuperAdmin can view this report.'
+        //   : err?.status === 404 ? 'API endpoint not found - rebuild and restart the API.'
+        //   : (err?.error?.message ?? 'Could not load the report.');
+        this.errorMessage = err?.status === 404
+          ? 'API endpoint not found - rebuild and restart the API.'
           : (err?.error?.message ?? 'Could not load the report.');
         this.reportData = [];
         this.totals = null;
@@ -115,11 +143,32 @@ export class VehicleDispatchReportComponent implements OnInit {
 
   onSearch(): void { this.pageIndex = 1; this.loadReport(); }
 
+  // onReset(): void {
+  //   this.filterForm.reset({
+  //     dealerCode: '', fromDate: '', toDate: '', invoiceNo: '', chassisNo: '',
+  //     source: '', status: '', saleStatus: '', search: ''
+  //   });
+  //   this.initDates();
+  //   this.pageIndex = 1;
+  //   this.loadReport();
+  // }
+
   onReset(): void {
+    const dealerCode = !this.isSuperAdmin ? this.getLoggedInDealerCode() : '';
     this.filterForm.reset({
-      dealerCode: '', fromDate: '', toDate: '', invoiceNo: '', chassisNo: '',
-      source: '', status: '', saleStatus: '', search: ''
+      dealerCode,
+      fromDate: '',
+      toDate: '',
+      invoiceNo: '',
+      chassisNo: '',
+      source: '',
+      status: '',
+      saleStatus: '',
+      search: ''
     });
+    if (!this.isSuperAdmin && dealerCode) {
+      this.filterForm.get('dealerCode')?.disable();
+    }
     this.initDates();
     this.pageIndex = 1;
     this.loadReport();
