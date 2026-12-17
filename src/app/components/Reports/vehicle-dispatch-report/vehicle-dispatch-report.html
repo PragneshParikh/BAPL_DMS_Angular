@@ -3,9 +3,9 @@
   <h4 class="mb-sm-0">Vehicle Dispatch Report</h4>
 </div>
 
-@if (!isSuperAdmin) {
+<!-- @if (!isSuperAdmin) {
   <div class="alert alert-warning"><i class="ri-lock-line me-1"></i>Only SuperAdmin can view the Vehicle Dispatch Report.</div>
-} @else {
+} @else { -->
 <div class="row">
   <div class="col-lg-12">
 
@@ -21,7 +21,7 @@
             <div class="col-xl-2 col-md-4">
               <label class="form-label">Dealer</label>
               <select formControlName="dealerCode" class="form-select form-select-sm">
-                <option value="">-- All Dealers --</option>
+                <option *ngIf="isSuperAdmin" value="">-- All Dealers --</option>
                 <option *ngFor="let d of dealerList" [value]="d.dealerCode">{{ d.dealerCode }} - {{ d.dealerName }}</option>
               </select>
             </div>
@@ -241,4 +241,4 @@
 
   </div>
 </div>
-}
+

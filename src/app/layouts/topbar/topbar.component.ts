@@ -74,6 +74,10 @@ export class TopbarComponent implements OnInit, OnDestroy {
   unReadInwards: number = 0;
   public selectedOption: string = 'ShowRoom';
   dealerCode: string = '';
+
+  isAdminOrSuperAdmin = false;
+  removeInvoiceNo = '';
+  deletingInvoice = false;
   supportTicketToasts: SupportTicketNotificationItem[] = [];
   supportTicketUnreadCount = 0;
   supportTicketNotifications: SupportTicketNotificationItem[] = [];
@@ -191,6 +195,12 @@ export class TopbarComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.userData = this.authService.currentUserValue;
+    const roles: string[] = Array.isArray(this.userData?.roles) && this.userData.roles.length
+      ? this.userData.roles
+      : (this.userData?.role ? [this.userData.role] : []);
+    this.isAdminOrSuperAdmin = roles.some((r: string) =>
+      ['superadmin', 'admin', 'administrator'].includes((r || '').toString().trim().toLowerCase())
+    );
 
     if (!this.userData) {
       this.router.navigate(['/login']);
@@ -582,12 +592,28 @@ export class TopbarComponent implements OnInit, OnDestroy {
         this.vehicleInward = result;
 
         // Group by invoice number
+        // const groupedInvoices = this.vehicleInward.filter((p: any) => !p.isD2d).reduce((acc: any, item: any) => {
+        //   const invoiceNo = item.invoiceNo;
+        //   if (!acc[invoiceNo]) {
+        //     acc[invoiceNo] = {
+        //       invoiceNumber: invoiceNo,
+        //       invoiceDate: item.invoiceDate,
+        //       numberOfItems: 0,
+        //       status: 'Received'
+        //     };
+        //   }
+        //   acc[invoiceNo].numberOfItems += 1;
+        //   return acc;
+        // }, {});
+
         const groupedInvoices = this.vehicleInward.filter((p: any) => !p.isD2d).reduce((acc: any, item: any) => {
           const invoiceNo = item.invoiceNo;
           if (!acc[invoiceNo]) {
             acc[invoiceNo] = {
               invoiceNumber: invoiceNo,
               invoiceDate: item.invoiceDate,
+              dealerCode: item.dealerCode,
+              dealerName: item.dealerName || item.issuedDealerName || '',
               numberOfItems: 0,
               status: 'Received'
             };
@@ -845,4 +871,49 @@ export class TopbarComponent implements OnInit, OnDestroy {
 
     this.router.navigate(['/parts-inward/d2d', d2dBillNo]);
   }
-}
+
+  onRemoveInvoiceFromNotification(): void {
+    const invoiceNo = (this.removeInvoiceNo || '').trim();
+    if (!invoiceNo) {
+      this.toastService.show('Please enter Invoice No.', {
+        classname: 'bg-warning text-dark',
+        delay: 4000
+      });
+      return;
+    }
+    if (this.deletingInvoice) return;
+
+    this.deletingInvoice = true;
+    (this.vehicleInwardService as any).deleteInvoice(invoiceNo).subscribe({
+      next: (res: any) => {
+        this.deletingInvoice = false;
+        const ok = res?.valid === true || res?.Valid === true;
+        const msg = res?.description || res?.Description || res?.message;
+        if (ok) {
+          this.removeInvoiceNo = '';
+          this.invoiceNotifications = this.invoiceNotifications.filter(
+            x => (x.invoiceNumber || '').toString().trim().toLowerCase() !== invoiceNo.toLowerCase()
+          );
+          this.toastService.show(msg || `Invoice ${invoiceNo} removed from notification.`, {
+            classname: 'bg-success text-white',
+            delay: 4000
+          });
+          this.getVehicleDispatchNotification();
+        } else {
+          this.toastService.show(msg || 'Could not delete invoice.', {
+            classname: 'bg-danger text-white',
+            delay: 5000
+          });
+        }
+      },
+      error: (err: any) => {
+        this.deletingInvoice = false;
+        const msg = err?.error?.description || err?.error?.Description || err?.error?.message || 'Error deleting invoice.';
+        this.toastService.show(msg, {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    });
+  }
+}
