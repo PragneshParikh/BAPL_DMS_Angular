@@ -1,0 +1,663 @@
+<div class="container-fluid">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h4 class="mb-1">Support Tickets</h4>
+      <p class="text-muted mb-0">Submit a request and track its resolution.</p>
+    </div>
+    <div class="d-flex gap-2">
+      @if (canCreateTicket) {
+        <button type="button" class="btn btn-primary" (click)="toggleCreateForm()">
+          {{ showCreateForm ? 'Close form' : 'Create ticket' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+  }
+  @if (successMessage) {
+    <div class="alert alert-success d-flex justify-content-between align-items-center" role="status">
+      <span>{{ successMessage }}</span>
+      <button type="button" class="btn-close ms-3" aria-label="Close notification"
+        (click)="dismissSuccessMessage()"></button>
+    </div>
+  }
+  @if (notificationMessage && (isAdmin || isSupportAgent)) {
+    <div class="alert" role="status"
+      [ngClass]="notificationStatus === 'sent' ? 'alert-success' : notificationStatus === 'failed' ? 'alert-danger' : 'alert-warning'">
+      <strong>Notification status:</strong> {{ notificationMessage }}
+    </div>
+  }
+  @if (permissionErrorMessage) {
+    <div class="alert alert-danger" role="alert">{{ permissionErrorMessage }}</div>
+  }
+  @if (permissionSuccessMessage) {
+    <div class="alert alert-success" role="status">{{ permissionSuccessMessage }}</div>
+  }
+
+  @if (isSupportAgent) {
+    <div class="card mb-4">
+      <div class="card-header">
+        <h5 class="mb-0">Request application access</h5>
+      </div>
+      <div class="card-body">
+        @if (permissionLoading) {
+          <div class="text-muted">Loading access options and requests…</div>
+        } @else {
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="permission-page">Page</label>
+              <select id="permission-page" class="form-select"
+                [(ngModel)]="selectedPermissionSubMenuId"
+                (ngModelChange)="selectedPermissionBits = {}"
+                name="permissionPage">
+                <option [ngValue]="0">Select a page</option>
+                @for (option of permissionOptions; track option.subMenuId) {
+                  <option [ngValue]="option.subMenuId">{{ option.menuName }} — {{ option.pageName }}</option>
+                }
+              </select>
+            </div>
+            @if (selectedPermissionOption; as option) {
+              <div class="col-md-6 d-flex align-items-end">
+                <small class="text-muted">
+                  Current access: {{ permissionSummary(option.currentPermission) }}
+                </small>
+              </div>
+              <div class="col-12">
+                <label class="form-label d-block">Additional permissions</label>
+                @if (availablePermissionActions(option).length) {
+                  <div class="d-flex flex-wrap gap-3">
+                    @for (action of availablePermissionActions(option); track action.value) {
+                      <label class="form-check">
+                        <input class="form-check-input" type="checkbox"
+                          [(ngModel)]="selectedPermissionBits[action.value]"
+                          [name]="'permission-action-' + action.value">
+                        <span class="form-check-label">{{ action.label }}</span>
+                      </label>
+                    }
+                  </div>
+                } @else {
+                  <div class="text-muted">You already have all available permissions for this page.</div>
+                }
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="permission-reason">Reason</label>
+                <textarea id="permission-reason" class="form-control" rows="2" maxlength="2000"
+                  [(ngModel)]="permissionReason" name="permissionReason"
+                  placeholder="Explain why this access is needed"></textarea>
+              </div>
+              <div class="col-12">
+                <button type="button" class="btn btn-primary"
+                  [disabled]="isSaving || !selectedPermissionMask || !permissionReason.trim()"
+                  (click)="requestApplicationPermission()">Submit access request</button>
+              </div>
+            }
+          </div>
+
+          <div class="mt-4">
+            <h6>My requests</h6>
+            @if (myPermissionRequests.length) {
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead><tr><th>Page</th><th>Requested</th><th>Status</th><th>Response</th><th>Submitted</th></tr></thead>
+                  <tbody>
+                    @for (request of myPermissionRequests; track request.id) {
+                      <tr>
+                        <td>{{ request.pageName }}</td>
+                        <td>{{ permissionSummary(request.requestedPermission) }}</td>
+                        <td>{{ request.status }}@if (request.status === 'Pending') {
+                          <small class="d-block text-muted">
+                            {{ request.currentLevel === 2147483647 ? 'Awaiting SuperAdmin' : 'Approval level ' + request.currentLevel }}
+                          </small>
+                        }</td>
+                        <td>{{ request.responseNote || '—' }}</td>
+                        <td>{{ request.createdAt | date:'mediumDate' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="small text-muted">No access requests yet.</div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  @if (isAdmin || isSupportAgent) {
+    <div class="card mb-4">
+      <div class="card-header"><h5 class="mb-0">Application access approvals</h5></div>
+      <div class="card-body">
+        @if (permissionLoading) {
+          <div class="text-muted">Loading approval inbox…</div>
+        } @else if (permissionInbox.length) {
+          <div class="mb-3">
+            <label class="form-label" for="permission-decision-note">Decision note (optional)</label>
+            <input id="permission-decision-note" class="form-control" maxlength="2000"
+              [(ngModel)]="permissionDecisionNote" name="permissionDecisionNote">
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <thead><tr><th>Employee</th><th>Page</th><th>Requested</th><th>Reason</th><th>Submitted</th><th></th></tr></thead>
+              <tbody>
+                @for (request of permissionInbox; track request.id) {
+                  <tr>
+                    <td>{{ request.requestedByDisplayName }}</td>
+                    <td>{{ request.pageName }}</td>
+                    <td>{{ permissionSummary(request.requestedPermission) }}</td>
+                    <td>{{ request.reason }}</td>
+                    <td>{{ request.createdAt | date:'mediumDate' }}</td>
+                    <td class="text-nowrap">
+                      <button type="button" class="btn btn-sm btn-success me-1" [disabled]="isSaving"
+                        (click)="decideApplicationPermission(request, 'Approved')">Approve</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="isSaving"
+                        (click)="decideApplicationPermission(request, 'Rejected')">Reject</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="text-muted">No application access requests are waiting for your approval.</div>
+        }
+      </div>
+    </div>
+  }
+
+  @if (showCreateForm && canCreateTicket) {
+    <div class="card mb-4">
+      <div class="card-header">
+        <h5 class="mb-0">Create support ticket</h5>
+      </div>
+      <div class="card-body">
+        @if (lookup) {
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label class="form-label">Dealer name</label>
+              <input class="form-control" [value]="lookup.dealer?.dealerName" readonly>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Mobile</label>
+              <input class="form-control" [value]="lookup.dealer?.mobile" readonly>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="ticket-location">
+                Location @if (ticketLocations.length > 1) { <span class="text-danger">*</span> }
+              </label>
+              <select id="ticket-location" class="form-select" [(ngModel)]="selectedLocationCode" name="location">
+                <option value="">Select location{{ ticketLocations.length > 1 ? '' : ' (optional)' }}</option>
+                @for (location of ticketLocations; track location.locationCode) {
+                  <option [value]="location.locationCode">{{ location.locationName }} ({{ location.locationType }})</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="ticket-category">Category <span class="text-danger">*</span></label>
+              <select id="ticket-category" class="form-select" [(ngModel)]="selectedCategory"
+                (ngModelChange)="onCategoryChange()" name="category" required>
+                <option value="">Select category</option>
+                @for (category of categories; track category.name) {
+                  <option [value]="category.name">{{ category.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="ticket-subcategory">Subcategory <span class="text-danger">*</span></label>
+              <select id="ticket-subcategory" class="form-select" [(ngModel)]="selectedSubCategory"
+                (ngModelChange)="onSubcategoryChange()" name="subCategory" [disabled]="!selectedCategory" required>
+                <option value="">Select subcategory</option>
+                @for (subCategory of subcategories; track subCategory.name) {
+                  <option [value]="subCategory.name">{{ subCategory.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="ticket-team">Notify support team <span class="text-danger">*</span></label>
+              <select id="ticket-team" class="form-select" [(ngModel)]="selectedTeamName" name="team"
+                [disabled]="!teams.length">
+                <option value="">Select team</option>
+                @for (team of teams; track team) {
+                  <option [value]="team">{{ team }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="ticket-priority">Priority <span class="text-danger">*</span></label>
+              <select id="ticket-priority" class="form-select" [(ngModel)]="selectedPriority"
+                name="priority" required>
+                <option value="">Select priority</option>
+                @for (priority of priorities; track priority) {
+                  <option [value]="priority">{{ priority }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="ticket-remarks">Remarks</label>
+              <textarea id="ticket-remarks" class="form-control" rows="5" [(ngModel)]="remarks"
+                name="remarks" placeholder="Add any useful details (optional)."></textarea>
+              <small class="text-muted">{{ remarkWordCount }} / {{ wordLimit }} words</small>
+            </div>
+            <div class="col-12">
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label class="form-label" for="ticket-images">Images</label>
+                  <input id="ticket-images" class="form-control" type="file" multiple
+                    accept=".jpg,.jpeg,.png,.gif,.webp" (change)="onFilesSelected($event)">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="ticket-videos">Videos</label>
+                  <input id="ticket-videos" class="form-control" type="file" multiple
+                    accept=".mp4,.m4v,.mov,.avi,.mkv,.webm" (change)="onFilesSelected($event)">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="ticket-documents">Invoices / documents</label>
+                  <input id="ticket-documents" class="form-control" type="file" multiple
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.rtf" (change)="onFilesSelected($event)">
+                </div>
+              </div>
+              <small class="text-muted d-block mt-2">Maximum 10 attachments total, 25 MB each and 50 MB combined.</small>
+              @if (selectedFiles.length) {
+                <ul class="list-group mt-2">
+                  @for (file of selectedFiles; track $index; let i = $index) {
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                      <span>
+                        <strong>Attachment {{ i + 1 }}</strong> · {{ file.name }}
+                        <small class="text-muted">({{ file.size / 1024 / 1024 | number:'1.1-1' }} MB)</small>
+                      </span>
+                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeFile(i)">Remove</button>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          </div>
+          <div class="d-flex justify-content-end">
+            <button type="button" class="btn btn-primary" [disabled]="isSaving" (click)="submitTicket()">
+              Continue to contact details
+            </button>
+          </div>
+        } @else {
+          <div class="text-muted">Loading dealer and location information…</div>
+        }
+      </div>
+    </div>
+  }
+
+  @if (showContactPopup) {
+    <div class="modal-backdrop fade show"></div>
+    <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true"
+      aria-labelledby="ticket-contact-title">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="ticket-contact-title">Who should support contact?</h5>
+            <button type="button" class="btn-close" aria-label="Close"
+              [disabled]="isSaving" (click)="closeContactPopup()"></button>
+          </div>
+          <div class="modal-body">
+            <p class="text-muted">Enter the person who knows this issue. Support will use these details for follow-up.</p>
+            @if (contactPopupError) {
+              <div class="alert alert-danger" role="alert">{{ contactPopupError }}</div>
+            }
+            <div class="mb-3">
+              <label class="form-label" for="ticket-contact-person">
+                Contact person <span class="text-danger">*</span>
+              </label>
+              <input id="ticket-contact-person" class="form-control" type="text"
+                [(ngModel)]="contactPersonName" name="contactPersonName"
+                maxlength="150" autocomplete="name" required>
+            </div>
+            <div>
+              <label class="form-label" for="ticket-contact-mobile">
+                Contact mobile <span class="text-danger">*</span>
+              </label>
+              <input id="ticket-contact-mobile" class="form-control" type="tel"
+                [(ngModel)]="contactPersonMobile" name="contactPersonMobile"
+                maxlength="50" autocomplete="tel" inputmode="tel" required>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="isSaving"
+              (click)="closeContactPopup()">Back</button>
+            <button type="button" class="btn btn-primary" [disabled]="isSaving"
+              (click)="submitTicketWithContact()">
+              {{ isSaving ? 'Submitting…' : 'Submit ticket' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <h5 class="mb-0">{{ isAdmin ? 'Ticket queue' : isSupportAgent ? 'Assigned tickets' : 'My tickets' }}</h5>
+      @if (isAdmin && activeTicketCount > 0) {
+        <span class="badge bg-danger">{{ activeTicketCount }} active</span>
+      }
+    </div>
+    <div class="table-responsive support-ticket-table-wrap">
+      <table class="table table-hover align-middle mb-0 support-ticket-table"
+        [class.support-ticket-admin-table]="isAdmin || isSupportAgent">
+        <thead class="table-light">
+          <tr>
+            <th>Ticket no.</th>
+            @if (isAdmin || isSupportAgent) { <th>Dealer</th> }
+            <th>Category</th>
+            @if (isAdmin || isSupportAgent) { <th>Team</th> }
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Assigned</th>
+            <th>Created</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (ticket of tickets; track ticket.id) {
+            <tr [class.table-warning]="ticket.hasUnreadUpdates">
+              <td class="fw-semibold">
+                <div class="support-ticket-number-cell">
+                  <span>{{ ticket.ticketNumber }}</span>
+                  @if (ticket.unreadActivityCount > 0) {
+                    <span class="badge rounded-pill bg-success-subtle text-success">
+                      {{ ticket.unreadActivityCount }} {{ ticket.unreadActivityCount === 1 ? 'update' : 'updates' }}
+                    </span>
+                  }
+                </div>
+              </td>
+              @if (isAdmin || isSupportAgent) { <td>{{ ticket.dealerName }} <small class="text-muted">({{ ticket.dealerCode }})</small></td> }
+              <td>{{ ticket.category }}<small class="d-block text-muted">{{ ticket.subcategory }}</small></td>
+              @if (isAdmin || isSupportAgent) { <td><span class="badge bg-light text-dark">{{ ticket.teamName || '—' }}</span></td> }
+              <td>
+                <span class="badge" [ngClass]="ticket.priority === 'High' ? 'bg-danger' : ticket.priority === 'Medium' ? 'bg-warning text-dark' : 'bg-secondary'">
+                  {{ ticket.priority }}
+                </span>
+              </td>
+              <td>
+                <span class="badge" [ngClass]="ticket.status === 'Completed' ? 'bg-success' : ticket.status === 'Rejected' ? 'bg-danger' : ticket.status === 'Closed' ? 'bg-secondary' : ticket.status === 'In Progress' ? 'bg-warning text-dark' : ticket.status === 'Assigned' || ticket.status === 'Accepted' || ticket.status === 'Reopened' ? 'bg-info text-dark' : 'bg-primary'">
+                  {{ ticket.status }}
+                </span>
+              </td>
+              <td>
+                  @if (ticket.assignedUser) {
+                    <div>{{ ticket.assignedUser.displayName }}</div>
+                    <small class="text-muted">{{ ticket.assignedUser.roleName }}</small>
+                    @if (ticket.assignedUser.phoneNumber) {
+                      <a class="d-block" [href]="'tel:' + ticket.assignedUser.phoneNumber">{{ ticket.assignedUser.phoneNumber }}</a>
+                  }
+                } @else {
+                  <span class="text-muted">Not assigned</span>
+                }
+              </td>
+              <td>{{ ticket.createdAt | date:'medium' }}</td>
+              <td><button type="button" class="btn btn-sm btn-outline-primary" (click)="selectTicket(ticket)">Details</button></td>
+            </tr>
+            @if (selectedTicket?.id === ticket.id) {
+              <tr>
+                <td [attr.colspan]="isAdmin || isSupportAgent ? 9 : 7">
+                  @let details = selectedTicket ?? ticket;
+                  <div class="p-3 bg-light rounded">
+                    <div class="row g-3">
+                      <div class="col-md-4"><strong>Location:</strong> {{ details.locationName || 'Not specified' }}</div>
+                      <div class="col-md-4"><strong>Team:</strong> {{ details.teamName || 'Not specified' }}</div>
+                      <div class="col-md-4"><strong>Last updated:</strong> {{ details.updatedAt ? (details.updatedAt | date:'medium') : '—' }}</div>
+                      <div class="col-md-4">
+                        <strong>Ticket contact:</strong> {{ details.contactPersonName || 'Not provided' }}
+                      </div>
+                      <div class="col-md-4">
+                        <strong>Contact mobile:</strong>
+                        @if (details.contactPersonMobile) {
+                          <a [href]="'tel:' + details.contactPersonMobile">{{ details.contactPersonMobile }}</a>
+                        } @else { Not provided }
+                      </div>
+                      @if (isAdmin || isSupportAgent) {
+                        <div class="col-md-4"><strong>Dealer master contact:</strong> {{ details.dealerContactName || '—' }}</div>
+                        <div class="col-md-4">
+                          <strong>Dealer email:</strong>
+                          @if (details.dealerEmail) {
+                            <a [href]="'mailto:' + details.dealerEmail">{{ details.dealerEmail }}</a>
+                          } @else { — }
+                        </div>
+                      }
+                      @if (details.remarks) {
+                        <div class="col-12"><strong>Remarks:</strong><div class="text-break">{{ details.remarks }}</div></div>
+                      }
+                      @if (details.history.length) {
+                        <div class="col-12">
+                          <div class="d-flex align-items-center gap-2">
+                            <strong>Ticket activity</strong>
+                            @if (details.unreadActivityCount > 0) {
+                              <span class="badge rounded-pill bg-success-subtle text-success">
+                                {{ details.unreadActivityCount }} new
+                              </span>
+                            }
+                          </div>
+                          <div class="support-ticket-history-thread mt-2">
+                            @for (event of details.history; track $index) {
+                              <article class="support-ticket-history-item">
+                                <div class="support-ticket-history-meta">
+                                  <strong>{{ event.changedByDisplayName }}</strong>
+                                  <time>{{ event.createdAt | date:'short' }}</time>
+                                </div>
+                                <div class="support-ticket-history-bubble">
+                                  <span class="badge bg-light text-dark">
+                                    {{ historyEventLabel(event.eventType) }}
+                                  </span>
+                                  @if (event.fromValue || event.toValue) {
+                                    <div class="support-ticket-history-change">
+                                      {{ event.fromValue || '—' }} <i class="ri-arrow-right-line"></i> {{ event.toValue || '—' }}
+                                    </div>
+                                  }
+                                  @if (event.note) {
+                                    <p class="mb-0 mt-2 text-break">{{ event.note }}</p>
+                                  }
+                                </div>
+                              </article>
+                            }
+                          </div>
+                        </div>
+                      }
+                      @if (details.approval; as approval) {
+                        <div class="col-12">
+                          <div class="alert mb-0"
+                            [ngClass]="approval.status === 'Pending' ? 'alert-warning' : approval.status === 'Approved' ? 'alert-success' : 'alert-danger'">
+                            <strong>Approval {{ approval.status }}</strong>
+                            <div>Requested by {{ approval.requestedByDisplayName }}: {{ approval.reason }}</div>
+                            @if (approval.status === 'Pending') {
+                              <small>Waiting for the mapped manager (level {{ approval.currentLevel }}). Ticket work is not blocked.</small>
+                            } @else if (approval.responseNote) {
+                              <small>{{ approval.responseNote }}</small>
+                            }
+                          </div>
+                        </div>
+                      }
+                      @if (canRequestApproval(details)) {
+                        <div class="col-md-8">
+                          <label class="form-label">Request approval from your next-level manager</label>
+                          <input class="form-control" [(ngModel)]="approvalReason"
+                            [name]="'approval-reason-' + ticket.id" maxlength="2000"
+                            placeholder="Reason for requesting approval">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                          <button type="button" class="btn btn-outline-warning" [disabled]="isSaving"
+                            (click)="requestApproval(ticket)">Request approval</button>
+                        </div>
+                      }
+                      @if (canDecideApproval(details)) {
+                        <div class="col-md-8">
+                          <label class="form-label">Approval response note (optional)</label>
+                          <input class="form-control" [(ngModel)]="approvalNote"
+                            [name]="'approval-note-' + ticket.id" maxlength="2000">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end gap-2">
+                          <button type="button" class="btn btn-success" [disabled]="isSaving"
+                            (click)="decideApproval(ticket, 'Approved')">Approve</button>
+                          <button type="button" class="btn btn-outline-danger" [disabled]="isSaving"
+                            (click)="decideApproval(ticket, 'Rejected')">Reject</button>
+                        </div>
+                      }
+                      @if (details.attachments?.length) {
+                        <div class="col-12">
+                          <strong>Attachments:</strong>
+                          @for (attachment of details.attachments; track attachment.id; let i = $index) {
+                            <button type="button" class="btn btn-link btn-sm"
+                              [title]="attachment.fileName"
+                              [attr.aria-label]="'Preview Attachment ' + (i + 1) + ': ' + attachment.fileName"
+                              (click)="openAttachmentPreview(ticket, attachment, i)">
+                              Attachment {{ i + 1 }}
+                            </button>
+                          }
+                        </div>
+                      }
+                      @if (isAdmin) {
+                        <div class="col-12">
+                          @if (assignmentOptionsLoading) {
+                            <span class="text-muted">Loading dealer hierarchy assignees…</span>
+                          } @else if (assignmentOptions) {
+                            <div class="small text-muted mb-2">
+                              Department: <strong>{{ assignmentOptions.departmentName }}</strong>
+                              @if (assignmentOptions.zoneNames.length) {
+                                · Ticket zone(s): <strong>{{ assignmentOptions.zoneNames.join(', ') }}</strong>
+                              }
+                            </div>
+                            @if (!assignmentOptions.hasHierarchyMapping) {
+                              <div class="alert alert-warning py-2 mb-2">
+                                No unique Commando or Engineer is mapped to this dealer. SuperAdmins can still view and assign the ticket; add the dealer to the responsible employee in BG Employee Master.
+                              </div>
+                            }
+                          }
+                        </div>
+                        <div class="col-md-5">
+                          <label class="form-label">Assigned user</label>
+                          <select class="form-select" [(ngModel)]="assignedUserId" [name]="'assignee-' + ticket.id"
+                            [disabled]="assignmentOptionsLoading || !assignmentOptions">
+                            <option value="">Unassigned</option>
+                            @if (details.assignedUser && !isEligibleAssignee(details.assignedUser.userId)) {
+                              <option [value]="details.assignedUser.userId">
+                                {{ details.assignedUser.displayName }} · Current assignment (not eligible for new tickets)
+                              </option>
+                            }
+                            @for (agent of assignmentOptions?.users ?? []; track agent.userId) {
+                              <option [value]="agent.userId">{{ agent.displayName }} · {{ agent.roleName }}{{ agent.phoneNumber ? ' · ' + agent.phoneNumber : '' }}</option>
+                            }
+                          </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                          <button type="button" class="btn btn-outline-primary"
+                            [disabled]="isSaving || assignmentOptionsLoading || !assignmentOptions"
+                            (click)="assignTicket(ticket)">Save assignment</button>
+                        </div>
+                      }
+                      @if (canUpdateTicket(details) && statusOptions(details).length) {
+                        <div class="col-md-3">
+                          <label class="form-label">Update status</label>
+                          <select class="form-select" [(ngModel)]="statusUpdate" [name]="'status-' + ticket.id"
+                            [disabled]="isSaving">
+                            @for (status of statusOptions(details); track status) {
+                              <option [value]="status">{{ status }}</option>
+                            }
+                          </select>
+                        </div>
+                        @if (statusUpdate === 'Rejected') {
+                          <div class="col-md-5">
+                            <label class="form-label">Rejection reason <span class="text-danger">*</span></label>
+                            <input class="form-control" [(ngModel)]="statusNote" [name]="'status-note-' + ticket.id"
+                              maxlength="2000">
+                          </div>
+                        }
+                        <div class="col-md-2 d-flex align-items-end">
+                          <button type="button" class="btn btn-primary"
+                            [disabled]="isSaving || (statusUpdate === 'Rejected' && !statusNote.trim())"
+                            (click)="changeStatus(ticket)">Update</button>
+                        </div>
+                      } @else if (!isAdmin && !isSupportAgent && (ticket.status === 'Completed' || ticket.status === 'Rejected')) {
+                        <div class="col-md-9">
+                          <label class="form-label" [for]="'reopen-' + ticket.id">Reopen reason</label>
+                          <input class="form-control" [id]="'reopen-' + ticket.id" [(ngModel)]="reopenReason"
+                            [name]="'reopen-' + ticket.id" maxlength="1000">
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                          <button type="button" class="btn btn-outline-warning" [disabled]="isSaving" (click)="reopen(ticket)">Reopen ticket</button>
+                        </div>
+                      }
+                      @if (canDealerClose(details)) {
+                        <div class="col-12">
+                          <button type="button" class="btn btn-outline-danger" [disabled]="isSaving"
+                            (click)="closeTicket(details)">Close ticket</button>
+                        </div>
+                      }
+                    </div>
+
+                    @if (attachmentPreviewLoading || attachmentPreview || attachmentPreviewError) {
+                      <div class="modal-backdrop fade show" (click)="closeAttachmentPreview()"></div>
+                      <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true"
+                        aria-labelledby="ticket-attachment-preview-title" (click)="closeAttachmentPreview()">
+                        <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+                          <div class="modal-content" (click)="$event.stopPropagation()">
+                            <div class="modal-header">
+                              <div>
+                                <h5 class="modal-title" id="ticket-attachment-preview-title">{{ attachmentPreviewTitle }}</h5>
+                                @if (attachmentPreview) {
+                                  <small class="text-muted">{{ attachmentPreview.fileName }}</small>
+                                }
+                              </div>
+                              <button type="button" class="btn-close" aria-label="Close"
+                                (click)="closeAttachmentPreview()"></button>
+                            </div>
+                            <div class="modal-body text-center">
+                              @if (attachmentPreviewLoading) {
+                                <div class="py-5 text-muted">Loading attachment preview…</div>
+                              } @else if (attachmentPreviewError) {
+                                <div class="alert alert-danger mb-0" role="alert">{{ attachmentPreviewError }}</div>
+                              } @else if (attachmentPreview; as preview) {
+                                @if (preview.kind === 'image') {
+                                  <img [src]="preview.url" [alt]="preview.fileName"
+                                    style="max-width: 100%; max-height: 70vh; object-fit: contain;">
+                                } @else if (preview.kind === 'video') {
+                                  <video [src]="preview.url" controls playsinline
+                                    style="max-width: 100%; max-height: 70vh;"></video>
+                                } @else if (preview.kind === 'pdf') {
+                                  <iframe [src]="preview.safeUrl" [title]="preview.fileName"
+                                    style="width: 100%; height: 70vh; border: 0;"></iframe>
+                                } @else {
+                                  <div class="py-5 text-muted">
+                                    Preview is not available for this file type. Use Download to open it.
+                                  </div>
+                                }
+                              }
+                            </div>
+                            <div class="modal-footer">
+                              <button type="button" class="btn btn-primary" [disabled]="!attachmentPreview"
+                                (click)="downloadPreviewAttachment()">Download</button>
+                              <button type="button" class="btn btn-outline-secondary"
+                                (click)="closeAttachmentPreview()">Close</button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          } @empty {
+            @if (!isLoading) {
+              <tr><td [attr.colspan]="isAdmin || isSupportAgent ? 9 : 7" class="text-center text-muted py-4">No tickets found.</td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+  @if (tickets.length < totalTickets) {
+    <div class="text-center mt-3">
+      <button type="button" class="btn btn-outline-primary" [disabled]="isLoading" (click)="loadMoreTickets()">
+        {{ isLoading ? 'Loading…' : 'Load more tickets' }}
+      </button>
+    </div>
+  }
+</div>

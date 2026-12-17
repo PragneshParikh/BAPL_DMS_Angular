@@ -1,5 +1,5 @@
 // src\app\components\bgemployee-master\bgemployee-master.ts
-import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -17,7 +17,8 @@ import { StateService }                  from '../../core/services/state';
 import { EmployeeProfileMasterService }  from '../../core/services/employee-profile-master-service';
 import { ZoneMasterService }             from '../../core/services/zone-master.service';
 import { RoleService }                   from '../../core/services/Deptrole';
-import { ZoneViewModel, ZoneDealerViewModel, ZoneDealerCountResponse } from '../../ViewModels/models/ZoneViewModel';
+import { ZoneViewModel, ZoneDealerViewModel, ZoneDealerCountResponse, HierarchyZoneOption } from '../../ViewModels/models/ZoneViewModel';
+import { DesignationService } from '../../core/services/designation';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 @Component({
   selector: 'app-bgemployee-master',
@@ -27,14 +28,6 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
   styleUrls: ['./bgemployee-master.scss'],
 })
 export class BgemployeeMaster implements OnInit {
-
-  // =====================================================
-  // POPUP INPUTS / OUTPUTS
-  // =====================================================
-
-  @Input()  popupData:   any;
-  @Input()  isPopupMode: boolean = false;
-  @Output() closed = new EventEmitter<void>();
 
   readonly SUBMENU_ID = 76;
   canCreate = false;
@@ -53,6 +46,7 @@ export class BgemployeeMaster implements OnInit {
   cities:         any[] = [];
   filteredCities: any[] = [];
   departments:    any[] = [];
+  designations:   any[] = [];
 
   dealerInfo:        any      = null;
   dealerLocations:   any[]    = [];
@@ -82,6 +76,7 @@ export class BgemployeeMaster implements OnInit {
   // =====================================================
 
   zones:            ZoneViewModel[]       = [];
+  hierarchyZones:   HierarchyZoneOption[] = [];
   selectedZone:     string               = '';
   zoneDealers:      ZoneDealerViewModel[] = [];
   loadingDealers:   boolean              = false;
@@ -121,7 +116,15 @@ export class BgemployeeMaster implements OnInit {
   // VALIDATION
   // =====================================================
 
-  errors: { mobile?: string; pincode?: string; password?: string } = {};
+  errors: {
+    mobile?: string;
+    pincode?: string;
+    password?: string;
+    designation?: string;
+    methodOfPayment?: string;
+    actingManager?: string;
+  } = {};
+  saveErrorMessage = '';
 
   // =====================================================
   // CONSTRUCTOR
@@ -137,6 +140,7 @@ export class BgemployeeMaster implements OnInit {
     private stateService:                 StateService,
     private employeeProfileMasterService: EmployeeProfileMasterService,
     private zoneMasterService:            ZoneMasterService,
+    private designationService:           DesignationService,
     private roleService:                  RoleService,
     private http:                         HttpClient,
     private menuAccess:                   MenuAccessService
@@ -150,6 +154,7 @@ export class BgemployeeMaster implements OnInit {
     this.loadStates();
     this.loadCities();
     this.loadDepartments();
+    this.loadDesignations();
     this.loadAllProfiles();
     this.loadZones();
     this.loadDepartmentOptions();
@@ -157,11 +162,6 @@ export class BgemployeeMaster implements OnInit {
     this.loadReportingToOptions();
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
-
-    if (this.popupData) {
-      this.initEditMode(this.popupData);
-      return;
-    }
 
     const routeId = this.route.snapshot.paramMap.get('id');
     if (routeId) {
@@ -292,6 +292,11 @@ export class BgemployeeMaster implements OnInit {
     this.employeeData.isActive     = true;
     this.employeeData.employeeCode = 'Generating…';
     this.employeeData.createLogin  = false;
+    this.employeeData.methodOfPayment = 0;
+    this.employeeData.loginRequired = '';
+    this.employeeData.actingManagerEmployeeId = null;
+    this.employeeData.actingManagerEffectiveFrom = this.formatDate(new Date());
+    this.employeeData.actingManagerEffectiveUntil = '';
     this.generateEmployeeCode('');
     this.loadLoggedInDealer();
     this.loadAssignedDealers();
@@ -314,6 +319,12 @@ export class BgemployeeMaster implements OnInit {
     this.employeeData.dateOfJoin    = this.formatDate(data.dateOfJoin);
     this.employeeData.dateOfBirth   = this.formatDate(data.dateOfBirth);
     this.employeeData.effectiveDate = this.formatDate(data.effectiveDate);
+    this.employeeData.dateOfAnniversary = this.formatDate(data.dateOfAnniversary);
+    this.employeeData.dateOfExit = this.formatDate(data.dateOfExit);
+    this.employeeData.methodOfPayment = data.methodOfPayment ?? 0;
+    this.employeeData.actingManagerEmployeeId = data.actingManagerEmployeeId ?? null;
+    this.employeeData.actingManagerEffectiveFrom = this.formatDate(data.actingManagerEffectiveFrom);
+    this.employeeData.actingManagerEffectiveUntil = this.formatDate(data.actingManagerEffectiveUntil);
 
     this.imagePreview = data.profileImage ?? null;
 
@@ -392,15 +403,51 @@ export class BgemployeeMaster implements OnInit {
     this.bgEmployeeService.getEmployees().subscribe({
       next: (res: any[]) => {
         const currentId = this.employeeData?.id || 0;
+        const departmentId = Number(this.employeeData?.department);
+        const currentDesignation = this.departmentDesignations.find(item =>
+          Number(item.designationId) === Number(this.employeeData?.designationId)
+        );
+        const allowedManagerRoles = this.reportingRolesFor(
+          this.selectedMasterDepartmentKey,
+          this.normalizeHierarchyRole(currentDesignation?.abbreviation) ||
+            this.normalizeHierarchyRole(currentDesignation?.designationName)
+        );
         this.reportingToOptions = (res ?? [])
-          .filter(e => e.id !== currentId && e.isActive)
-          .map(e => ({
-            id: e.id,
-            label: `${e.firstName} ${e.lastName} (${e.employeeCode})`,
-          }));
+          .filter(e => {
+            if (Number(e.id) === Number(currentId) || !e.isActive) return false;
+            if (!this.isHierarchyDepartment) return true;
+            if (allowedManagerRoles.length === 0) return false;
+
+            const managerDesignation = this.designationForEmployee(e);
+            const managerRole = this.normalizeHierarchyRole(managerDesignation?.abbreviation) ||
+              this.normalizeHierarchyRole(managerDesignation?.designationName ?? e.designationName);
+            if (!allowedManagerRoles.includes(managerRole)) return false;
+            return managerRole === 'VP' ||
+              Number(e.departmentId ?? e.department) === departmentId;
+          })
+          .map(e => {
+            const designation = this.designationForEmployee(e);
+            const designationName = designation?.designationName || e.designationName || '';
+            const abbreviation = designation?.abbreviation || e.designationAbbreviation || '';
+            const designationLabel = designationName && abbreviation &&
+              this.normalizeHierarchyRole(designationName) !== this.normalizeHierarchyRole(abbreviation)
+              ? `${designationName} (${abbreviation})`
+              : designationName || abbreviation;
+            const employeeCode = e.employeeCode ? ` (${e.employeeCode})` : '';
+            return {
+              id: e.id,
+              label: `${e.firstName} ${e.lastName}${designationLabel ? ` - ${designationLabel}` : ''}${employeeCode}`,
+            };
+          });
       },
       error: (err) => console.error('Reporting-to load error', err),
     });
+  }
+
+  private designationForEmployee(employee: any): any {
+    return this.designations.find(item =>
+      Number(item.designationId) === Number(employee.designationId)
+    );
   }
 
   // =====================================================
@@ -433,9 +480,128 @@ export class BgemployeeMaster implements OnInit {
 
   loadDepartments(): void {
     this.departmentService.get().subscribe({
-      next: (res: any[]) => { this.departments = res ?? []; },
+      next: (res: any[]) => {
+        this.departments = res ?? [];
+        this.restrictLoginDepartmentsToEmployeeDepartment();
+      },
       error: (err) => console.error('Department load error', err),
     });
+  }
+
+  loadDesignations(): void {
+    this.designationService.get().subscribe({
+      next: (res) => { this.designations = (res ?? []).filter(d => d.isActive !== false); },
+      error: (err) => console.error('Designation load error', err),
+    });
+  }
+
+  get selectedMasterDepartmentKey(): string {
+    const department = this.departments.find(d => String(d.departmentId) === String(this.employeeData.department));
+    return this.normalizeDepartmentKey(department?.departmentName);
+  }
+
+  get isHierarchyDepartment(): boolean {
+    return ['DMS', 'SALES', 'SERVICES'].includes(this.selectedMasterDepartmentKey);
+  }
+
+  get isFrontlineHierarchyEmployee(): boolean {
+    const designation = this.departmentDesignations.find(item =>
+      Number(item.designationId) === Number(this.employeeData?.designationId)
+    )?.designationName;
+    return this.isHierarchyDepartment &&
+      this.hierarchyLevelFor(this.selectedMasterDepartmentKey, designation) === 0;
+  }
+
+  get requiresDealerMapping(): boolean {
+    return !this.isHierarchyDepartment || this.isFrontlineHierarchyEmployee;
+  }
+
+  get departmentDesignations(): any[] {
+    const departmentId = Number(this.employeeData.department);
+    return this.designations.filter(d => Number(d.departmentId) === departmentId);
+  }
+
+  private normalizeHierarchyRole(designation: unknown): string {
+    const name = String(designation ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (name.endsWith('VP') || name.includes('VICEPRESIDENT')) return 'VP';
+    if (name.endsWith('NH') || name.includes('NATIONALHEAD')) return 'NATIONALHEAD';
+    if (name === 'COMMANDO' || name.includes('COMMANDO')) return 'COMMANDO';
+    if (name.endsWith('TSM') || name.includes('TERRITORYSALESMANAGER')) return 'TSM';
+    if (name.endsWith('RSM') || name.includes('REGIONALSALESMANAGER')) return 'RSM';
+    if (
+      name.endsWith('ZSM') ||
+      name.includes('ZONALSALESMANAGER') ||
+      name.includes('ZONESALESMANAGER')
+    ) return 'ZSM';
+    if (name.endsWith('SRENGINEER') || name.includes('SENIORENGINEER')) return 'SRENGINEER';
+    if (name.endsWith('ENGINEER')) return 'ENGINEER';
+    return name;
+  }
+
+  private hierarchyLevelFor(department: string, designation: string | null | undefined): number {
+    const name = this.normalizeHierarchyRole(designation);
+    const levels = department === 'SERVICES'
+      ? ['ENGINEER', 'SRENGINEER', 'TSM', 'RSM', 'ZSM']
+      : ['COMMANDO', 'TSM', 'RSM', 'ZSM'];
+    return levels.indexOf(name);
+  }
+
+  private reportingRolesFor(department: string, designation: string | null | undefined): string[] {
+    const role = this.normalizeHierarchyRole(designation);
+    if (role === 'ZSM') return ['VP'];
+    if (role === 'RSM') return ['ZSM'];
+    if (role === 'TSM') return ['RSM', 'ZSM'];
+    if (department === 'SERVICES') {
+      if (role === 'ENGINEER') return ['SRENGINEER', 'TSM', 'RSM', 'ZSM'];
+      if (role === 'SRENGINEER') return ['TSM', 'RSM', 'ZSM'];
+    } else if (role === 'COMMANDO') {
+      return ['TSM', 'RSM', 'ZSM'];
+    }
+    return [];
+  }
+
+  get requiresHierarchyManager(): boolean {
+    const designation = this.departmentDesignations.find(item =>
+      Number(item.designationId) === Number(this.employeeData?.designationId)
+    );
+    return this.reportingRolesFor(
+      this.selectedMasterDepartmentKey,
+      this.normalizeHierarchyRole(designation?.abbreviation) ||
+        this.normalizeHierarchyRole(designation?.designationName)
+    ).length > 0;
+  }
+
+  private normalizeDepartmentKey(value: unknown): string {
+    const normalized = String(value ?? '').toUpperCase().replace(/[^A-Z]/g, '');
+    if (normalized.includes('SALE')) return 'SALES';
+    if (normalized.includes('SERVICE')) return 'SERVICES';
+    if (normalized.includes('DMS')) return 'DMS';
+    return normalized;
+  }
+
+  onDepartmentChange(value: string | number): void {
+    this.employeeData.department = String(value);
+    this.employeeData.designationId = '';
+    this.employeeData.mappedZoneMasterIds = '';
+    this.restrictLoginDepartmentsToEmployeeDepartment();
+    this.loadReportingToOptions();
+  }
+
+  onDesignationChange(value: string | number): void {
+    this.employeeData.designationId = value;
+    this.employeeData.reportingTo = '';
+    this.loadReportingToOptions();
+  }
+
+  isLoginDepartmentAllowed(name: string): boolean {
+    return !this.isHierarchyDepartment
+      || this.normalizeDepartmentKey(name) === this.selectedMasterDepartmentKey;
+  }
+
+  private restrictLoginDepartmentsToEmployeeDepartment(): void {
+    if (!this.isHierarchyDepartment) return;
+    this.selectedDepartments = this.selectedDepartments.filter(department =>
+      this.normalizeDepartmentKey(department) === this.selectedMasterDepartmentKey);
   }
 
   // =====================================================
@@ -491,6 +657,30 @@ export class BgemployeeMaster implements OnInit {
       },
       error: (err) => console.error('Zone load error', err),
     });
+    this.zoneMasterService.getHierarchyZones().subscribe({
+      next: (res) => { this.hierarchyZones = res ?? []; },
+      error: (err) => console.error('Hierarchy zone load error', err),
+    });
+  }
+
+  isHierarchyZoneSelected(zone: HierarchyZoneOption): boolean {
+    const selected = this.currentHierarchyZoneIds;
+    return zone.zoneMasterIds.length > 0 && zone.zoneMasterIds.every(id => selected.has(id));
+  }
+
+  private get currentHierarchyZoneIds(): Set<number> {
+    const source = this.employeeData.mappedZoneMasterIds;
+    const ids = Array.isArray(source)
+      ? source.map(Number)
+      : String(source ?? '').split(',').map(id => Number(id.trim())).filter(Number.isFinite);
+    return new Set(ids.filter(id => Number.isInteger(id) && id > 0));
+  }
+
+  toggleHierarchyZone(zone: HierarchyZoneOption, event: Event): void {
+    const selected = this.currentHierarchyZoneIds;
+    const checked = (event.target as HTMLInputElement).checked;
+    zone.zoneMasterIds.forEach(id => checked ? selected.add(id) : selected.delete(id));
+    this.employeeData.mappedZoneMasterIds = [...selected].sort((a, b) => a - b).join(',');
   }
 
   get currentZoneSelection(): Set<number> {
@@ -830,6 +1020,10 @@ export class BgemployeeMaster implements OnInit {
   }
 
   onDepartmentToggle(dept: string, event: any): void {
+    if (this.isHierarchyDepartment && !this.isLoginDepartmentAllowed(dept)) {
+      event.target.checked = false;
+      return;
+    }
     if (event.target.checked) {
       if (!this.selectedDepartments.includes(dept)) this.selectedDepartments.push(dept);
 
@@ -887,6 +1081,35 @@ export class BgemployeeMaster implements OnInit {
   private validateForm(): boolean {
     this.errors = {};
     let valid   = true;
+    const hierarchyErrors: string[] = [];
+
+    if (!this.employeeData.designationId) {
+      this.errors.designation = 'Select a designation.';
+      valid = false;
+    }
+
+    if (!this.isValidMethodOfPayment(this.employeeData.methodOfPayment)) {
+      this.errors.methodOfPayment = 'Enter a whole number greater than or equal to zero.';
+      valid = false;
+    }
+
+    if (this.employeeData.actingManagerEmployeeId) {
+      const effectiveFrom = String(this.employeeData.actingManagerEffectiveFrom ?? '');
+      const effectiveUntil = String(this.employeeData.actingManagerEffectiveUntil ?? '');
+      if (!effectiveFrom) {
+        this.errors.actingManager = 'Select when the acting manager coverage starts.';
+        valid = false;
+      } else if (effectiveUntil && effectiveUntil < effectiveFrom) {
+        this.errors.actingManager = 'The acting manager end date cannot be before its start date.';
+        valid = false;
+      }
+    }
+
+    if (this.isHierarchyDepartment) {
+      if (this.requiresHierarchyManager && !this.employeeData.reportingTo)
+        hierarchyErrors.push("Select this employee's manager in the reporting hierarchy.");
+      if (!this.employeeData.createLogin) hierarchyErrors.push('Enable a login account for ticket assignment access.');
+    }
 
     const mobile = String(this.employeeData.mobile ?? '').trim();
     if (!mobile) {
@@ -916,18 +1139,35 @@ export class BgemployeeMaster implements OnInit {
       }
     }
 
+    if (hierarchyErrors.length) valid = false;
     if (!valid) {
-      const messages = [this.errors.mobile, this.errors.pincode, this.errors.password].filter(Boolean);
+      const messages = [
+        this.errors.mobile,
+        this.errors.pincode,
+        this.errors.password,
+        this.errors.designation,
+        this.errors.methodOfPayment,
+        this.errors.actingManager,
+        ...hierarchyErrors
+      ].filter(Boolean);
       alert(messages.join('\n'));
     }
 
     return valid;
   }
 
+  private isValidMethodOfPayment(value: unknown): boolean {
+    if (value === null || value === undefined || String(value).trim() === '') return false;
+    const methodOfPayment = Number(value);
+    return Number.isInteger(methodOfPayment) && methodOfPayment >= 0;
+  }
+
   /** 26.11.2026 - what still blocks Save (shown under the buttons) */
   get saveBlockers(): string[] {
     const d = this.employeeData;
     const out: string[] = [];
+    if (!d.designationId) out.push('Designation');
+    if (!this.isValidMethodOfPayment(d.methodOfPayment)) out.push('valid Method of Payment');
     if (!d.firstName?.trim()) out.push('First Name');
     if (!d.lastName?.trim()) out.push('Last Name');
     if (!d.gender) out.push('Gender');
@@ -939,13 +1179,20 @@ export class BgemployeeMaster implements OnInit {
     if (!d.dateOfBirth) out.push('Date of Birth');
     if (!d.effectiveDate) out.push('Effective Date');
     if (!d.department) out.push('Department');
-    if (this.addedDealers.length === 0) out.push('at least one dealer (Zone & Dealer Mapping)');
+    if (this.requiresDealerMapping && this.addedDealers.length === 0)
+      out.push('at least one dealer (Zone & Dealer Mapping)');
+    if (this.isHierarchyDepartment) {
+      if (this.requiresHierarchyManager && !d.reportingTo) out.push('manager in the reporting hierarchy');
+      if (!d.createLogin) out.push('Login account for ticket access');
+    }
     if (d.createLogin) {
       if (!d.emailId?.trim()) out.push('Login Email ID');
       if (!this.isEditMode && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{6,}$/.test(String(d.password ?? '')))
         out.push('Password (min 6 with upper, lower, number and symbol)');
       if (this.selectedDepartments.length === 0) out.push('Category (Sales / Service)');
-      else if (this.selectedRoles.length === 0) {
+      else if (!this.selectedRoles.some(role =>
+        this.selectedDepartments.some(department =>
+          (this.rolesByDepartment[department] ?? []).some(option => option.name === role)))) {
         const noRoleCats = this.selectedDepartments.filter(c => !(this.rolesByDepartment[c]?.length));
         out.push(noRoleCats.length === this.selectedDepartments.length
           ? `a role - no roles are mapped to ${noRoleCats.join(' / ')} (map them in Role Master)`
@@ -962,11 +1209,15 @@ export class BgemployeeMaster implements OnInit {
       !!d.firstName?.trim() &&
       !!d.lastName?.trim() &&
       !!d.gender &&
+      !!d.designationId &&
+      this.isValidMethodOfPayment(d.methodOfPayment) &&
       /^\d{10}$/.test(String(d.mobile ?? '')) &&
       !!d.state && !!d.city &&
       /^\d{6}$/.test(String(d.pincode ?? '')) &&
       !!d.dateOfJoin && !!d.dateOfBirth && !!d.effectiveDate && !!d.department &&
-      this.addedDealers.length > 0;
+      (!this.requiresDealerMapping || this.addedDealers.length > 0) &&
+      (!this.isHierarchyDepartment ||
+        (!!d.designationId && (!this.requiresHierarchyManager || !!d.reportingTo) && !!d.createLogin));
 
     if (!coreFilled) return false;
 
@@ -977,7 +1228,9 @@ export class BgemployeeMaster implements OnInit {
 
       const emailOk    = !!d.emailId?.trim();
       const categoryOk = this.selectedDepartments.length > 0;
-      const roleOk     = this.selectedRoles.length > 0;
+      const roleOk     = this.selectedRoles.some(role =>
+        this.selectedDepartments.some(department =>
+          (this.rolesByDepartment[department] ?? []).some(option => option.name === role)));
 
       if (!emailOk || !strongPwd || !categoryOk || !roleOk) return false;
     }
@@ -991,6 +1244,7 @@ export class BgemployeeMaster implements OnInit {
 
   onSubmit(form: any): void {
     if (!this.validateForm()) return;
+    this.saveErrorMessage = '';
 
     const roleMappings: { category: string; roleName: string }[] = [];
     this.selectedDepartments.forEach(dept => {
@@ -1021,14 +1275,40 @@ export class BgemployeeMaster implements OnInit {
       dateOfBirth:   this.employeeData.dateOfBirth,
       effectiveDate: this.employeeData.effectiveDate,
       reportingTo:   this.employeeData.reportingTo,
+      actingManagerEmployeeId: this.employeeData.actingManagerEmployeeId
+        ? Number(this.employeeData.actingManagerEmployeeId)
+        : null,
+      actingManagerEffectiveFrom: this.employeeData.actingManagerEmployeeId
+        ? this.dateFieldToIso(this.employeeData.actingManagerEffectiveFrom, false)
+        : null,
+      actingManagerEffectiveUntil: this.employeeData.actingManagerEmployeeId && this.employeeData.actingManagerEffectiveUntil
+        ? this.dateFieldToIso(this.employeeData.actingManagerEffectiveUntil, true)
+        : null,
       isActive:      this.employeeData.isActive ?? true,
-      department:    this.employeeData.department,
+      department:    this.employeeData.department ? Number(this.employeeData.department) : null,
+      designationId: this.employeeData.designationId ? Number(this.employeeData.designationId) : null,
+      payrollCode: this.employeeData.payrollCode?.trim() || null,
+      dateOfAnniversary: this.employeeData.dateOfAnniversary || null,
+      panNo: this.employeeData.panNo?.trim() || null,
+      qualification: this.employeeData.qualification?.trim() || null,
+      ledgerCode: this.employeeData.ledgerCode?.trim() || null,
+      methodOfPayment: Number(this.employeeData.methodOfPayment ?? 0),
+      bankName: this.employeeData.bankName?.trim() || null,
+      ifscCode: this.employeeData.ifscCode?.trim() || null,
+      micrCode: this.employeeData.micrCode?.trim() || null,
+      accountNo: this.employeeData.accountNo?.trim() || null,
+      loginRequired: this.employeeData.loginRequired?.trim() || null,
+      dateOfExit: this.employeeData.dateOfExit || null,
+      baseLocation: this.employeeData.baseLocation?.trim() || null,
+      zoneCode: this.employeeData.zoneCode?.trim() || null,
 
       profileId:    this.pendingProfileId > 0 ? this.pendingProfileId : null,
       profileImage: this.imagePreview as string,
+      email: this.employeeData.email?.trim() || null,
 
       mappedZones:   zones.join(','),
       mappedZoneIds: dealerIds.join(','),
+      mappedZoneMasterIds: [...this.currentHierarchyZoneIds].sort((a, b) => a - b).join(','),
       dealerCode:    dealerCodes.join(','),
       locationCode:  dealerCodes.join(','),
 
@@ -1057,21 +1337,65 @@ export class BgemployeeMaster implements OnInit {
         this.afterSave();
       },
       error: (err) => {
-        console.error('Save error', err);
-        // 26.11.2026 - show the server's reason (e.g. login / password problem) instead of a generic text
-        const e = err?.error;
-        const reason = (typeof e === 'string' && e.trim()) ? e : (e?.message || e?.title || '');
-        alert((this.isEditMode ? 'Failed to update employee.' : 'Failed to save employee.') + (reason ? '\n\n' + reason : ''));
+        const action = this.isEditMode ? 'update' : 'save';
+        this.saveErrorMessage = `Could not ${action} employee. ${this.extractSaveError(err)}`;
+        console.error('BG employee save failed.', { status: err?.status });
       },
     });
   }
 
-  private afterSave(): void {
-    if (this.isPopupMode) {
-      this.closed.emit();
-    } else {
-      this.router.navigate(['/bgemployee-master']);
+  private extractSaveError(error: any): string {
+    const body = error?.error ?? error;
+    if (typeof body === 'string') {
+      const text = body.trim();
+      if (!text) return this.saveErrorFallback(error);
+      try {
+        return this.extractProblemMessage(JSON.parse(text)) ?? this.saveErrorFallback(error);
+      } catch {
+        return text;
+      }
     }
+    return this.extractProblemMessage(body) ?? this.saveErrorFallback(error);
+  }
+
+  private extractProblemMessage(body: any): string | null {
+    const validationErrors = body?.errors;
+    if (validationErrors && typeof validationErrors === 'object') {
+      const messages = Object.values(validationErrors)
+        .flatMap(value => Array.isArray(value) ? value : [value])
+        .filter(value => typeof value === 'string' && value.trim());
+      if (messages.length) return messages.join(' ');
+    }
+    const message = body?.message || body?.detail || body?.title;
+    if (typeof message !== 'string' || !message.trim()) return null;
+    try {
+      const nested = JSON.parse(message);
+      if (nested && typeof nested === 'object') {
+        const nestedMessage = nested.message || nested.detail || nested.title;
+        if (typeof nestedMessage === 'string' && nestedMessage.trim()) return nestedMessage;
+        const nestedErrors = nested.errors;
+        if (nestedErrors && typeof nestedErrors === 'object') {
+          const nestedMessages = Object.values(nestedErrors)
+            .flatMap(value => Array.isArray(value) ? value : [value])
+            .filter(value => typeof value === 'string' && value.trim());
+          if (nestedMessages.length) return nestedMessages.join(' ');
+        }
+        return null;
+      }
+    } catch {
+      return message;
+    }
+    return message;
+  }
+
+  private saveErrorFallback(error: any): string {
+    return error?.status
+      ? `The server returned HTTP ${error.status}. Check the API logs for the underlying error.`
+      : 'The server returned an unreadable error response. Check the API logs for details.';
+  }
+
+  private afterSave(): void {
+    this.router.navigate(['/bgemployee-master']);
   }
 
   // =====================================================
@@ -1127,15 +1451,18 @@ export class BgemployeeMaster implements OnInit {
     return `${yyyy}-${mm}-${dd}`;
   }
 
+  private dateFieldToIso(value: string, endOfDay: boolean): string | null {
+    if (!value) return null;
+    const time = endOfDay ? '23:59:59.999' : '00:00:00';
+    const date = new Date(`${value}T${time}`);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+
   // =====================================================
   // BACK / CANCEL
   // =====================================================
 
   backToList(): void {
-    if (this.isPopupMode) {
-      this.closed.emit();
-    } else {
-      this.router.navigate(['/bgemployee-master']);
-    }
+    this.router.navigate(['/bgemployee-master']);
   }
 }

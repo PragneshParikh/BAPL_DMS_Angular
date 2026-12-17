@@ -106,9 +106,13 @@
           <th>Profile</th>
           <th>Emp Code</th>
           <th>Employee Name</th>
+          <th>Department</th>
+          <th>Email</th>
           <th>Dealer Code</th>
           <th>Dealer Name</th>
           <th>Zone</th>
+          <th>Ticket Zones</th>
+          <th>Designation</th>
           <th>Job Roles</th>
           <th>Created On</th>
           <th>Updated On</th>
@@ -123,14 +127,14 @@
 
         <!-- NO DATA -->
         <tr *ngIf="filteredList.length === 0">
-          <td colspan="14" class="text-center text-muted">
+          <td colspan="18" class="text-center text-muted">
             No Employee Data Found
           </td>
         </tr>
 
         <!-- EMPLOYEE ROWS -->
         <tr *ngFor="let emp of filteredList; let i = index"
-            class="cursor-pointer" (click)="openEditPopup(emp)">
+            [class.cursor-pointer]="canEdit" (click)="openEditPage(emp)">
 
           <!-- SR -->
           <td>{{ i + 1 }}</td>
@@ -151,6 +155,17 @@
 
           <!-- EMPLOYEE NAME -->
           <td class="fw-semibold" [title]="emp.employeeName">{{ emp.employeeName || '—' }}</td>
+
+          <!-- DEPARTMENT -->
+          <td>{{ emp.departmentName || '—' }}</td>
+
+          <!-- EMAIL USED FOR TICKET NOTIFICATIONS -->
+          <td>
+            <a *ngIf="emp.email" [href]="'mailto:' + emp.email" (click)="$event.stopPropagation()">
+              {{ emp.email }}
+            </a>
+            <span *ngIf="!emp.email">—</span>
+          </td>
 
           <!-- DEALER CODE (27.11.2026: first 2 + "+N more" instead of the full comma list) -->
           <td class="emp-dealer-cell">
@@ -181,6 +196,9 @@
             <span *ngIf="!emp.zone">—</span>
           </td>
 
+          <td>{{ emp.hierarchyZones || '—' }}</td>
+          <td>{{ emp.designationName || '—' }}</td>
+
           <!-- JOB ROLES -->
           <td [title]="emp.jobRoles">{{ emp.jobRoles || '—' }}</td>
 
@@ -207,7 +225,7 @@
           <!-- ACTION -->
           <td class="text-center">
             <button *ngIf="canEdit" class="btn btn-sm btn-soft-primary"
-                (click)="openEditPopup(emp); $event.stopPropagation()">
+                (click)="openEditPage(emp); $event.stopPropagation()">
                 <i class="ri-pencil-fill fs-12"></i> Edit
             </button>
             <button *ngIf="canDelete" class="btn btn-sm btn-soft-danger ms-1" [disabled]="deletingId === emp.id"
@@ -258,36 +276,4 @@
       <button type="button" class="btn btn-light btn-sm border" (click)="closeDealers()">Close</button>
     </div>
   </div>
-</div>
-
-<!-- ===================================================== -->
-<!-- EDIT EMPLOYEE MODAL -->
-<!-- ===================================================== -->
-<div *ngIf="showModal" class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);">
-
-  <div class="modal-dialog modal-xl modal-dialog-scrollable">
-
-    <div class="modal-content">
-
-      <div class="modal-header">
-        <h5 class="modal-title">
-          <i class="ri-pencil-line"></i>
-          Edit Employee
-        </h5>
-        <button type="button" class="btn-close" (click)="closePopup()"></button>
-      </div>
-
-      <div class="modal-body">
-        <app-bgemployee-master
-          *ngIf="selectedEmployee"
-          [popupData]="selectedEmployee"
-          [isPopupMode]="true"
-          (closed)="closePopup()">
-        </app-bgemployee-master>
-      </div>
-
-    </div>
-
-  </div>
-
 </div>

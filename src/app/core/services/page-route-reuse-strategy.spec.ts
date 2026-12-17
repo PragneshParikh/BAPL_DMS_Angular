@@ -102,6 +102,21 @@ describe('PageRouteReuseStrategy', () => {
     expect(strategy.routeKey(listing)).not.toBe(strategy.routeKey(form));
   });
 
+  it('uses the route identity when a page has no persisted menu id', () => {
+    const routeWithoutMenuId: Route = {
+      path: 'support/tickets',
+      component: TestPageComponent,
+      data: [0]
+    };
+    const snapshot = {
+      ...pageSnapshot({}, 'support/tickets'),
+      routeConfig: routeWithoutMenuId
+    } as ActivatedRouteSnapshot;
+
+    expect(strategy.menuId(snapshot)).toBeNull();
+    expect(strategy.tabKey(snapshot)).toBe('route:/support/tickets');
+  });
+
   it('reattaches the stored instance and destroys every cached module route on close', () => {
     const listing = pageSnapshot({}, 'ffirlisting');
     const form = pageSnapshot({}, 'ffir');

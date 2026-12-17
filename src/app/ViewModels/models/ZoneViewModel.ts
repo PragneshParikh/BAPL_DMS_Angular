@@ -5,6 +5,11 @@ export interface ZoneViewModel {
   isActive: boolean;
 }
 
+export interface HierarchyZoneOption {
+  zone: string;
+  zoneMasterIds: number[];
+}
+
 // Matches ZoneDealerViewModel returned by GET /api/ZoneMaster/GetDealersByZone/{zone}
 export interface ZoneDealerViewModel {
   zoneMasterId: number;

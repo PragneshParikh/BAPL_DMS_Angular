@@ -44,4 +44,21 @@ describe('PageTabsService', () => {
       { state: { pageTabSwitch: true } }
     );
   });
+
+  it('switches to the Support module when activating a support page tab', () => {
+    const pageTabs = TestBed.inject(PageTabsService);
+    const tab: OpenPageTab = {
+      id: 'route:/support/tickets',
+      title: 'Tickets',
+      url: '/support/tickets',
+      menuId: null,
+      routeKey: '/support/tickets',
+      dirty: false
+    };
+    spyOn(router, 'navigateByUrl').and.returnValue(Promise.resolve(true));
+
+    pageTabs.activateTab(tab);
+
+    expect(menuService.filterMenu).toHaveBeenCalledOnceWith('Support');
+  });
 });

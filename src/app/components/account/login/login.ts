@@ -2,7 +2,7 @@
 import { AfterViewInit, Component, ElementRef, EventEmitter, NgZone, OnDestroy, Output, ViewChild } from '@angular/core';
 import { FormsModule, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { AuthenticationService } from '../../../core/services/auth.service';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { StorageService } from '../../../core/services/storage';
@@ -34,6 +34,7 @@ export class Login implements AfterViewInit, OnDestroy {
   constructor(private formBuilder: UntypedFormBuilder,
     private zone: NgZone,
     private authenticationService: AuthenticationService,
+    private route: ActivatedRoute,
     private router: Router,
     public toastService: ToastService,
     private storageService: StorageService,
@@ -41,13 +42,13 @@ export class Login implements AfterViewInit, OnDestroy {
   ) {
     // redirect to home if already logged in
     if (this.authenticationService.currentUserValue) {
-      this.router.navigate(['/']);
+      this.redirectAfterLogin();
     }
   }
 
   ngOnInit(): void {
     if (localStorage.getItem('currentUser')) {
-      this.router.navigate(['/']);
+      this.redirectAfterLogin();
     }
 
     this.loginForm = this.formBuilder.group({
@@ -214,7 +215,7 @@ export class Login implements AfterViewInit, OnDestroy {
         this.menuService.loadMyAccess().subscribe({
           next: () => {
             this.isLoading = false;
-            this.router.navigate(['/']);
+            this.redirectAfterLogin();
           }
           // no error branch needed — loadMyAccess() catches internally and always emits
         });
@@ -223,6 +224,7 @@ export class Login implements AfterViewInit, OnDestroy {
       } else {
         this.toastService.show(data.message, { classname: 'bg-danger text-white', delay: 2000 });
       }
+
       this.isLoading = false;
     }, error => {
       console.error('Login error:', error);
@@ -242,5 +244,14 @@ export class Login implements AfterViewInit, OnDestroy {
       return;
     }
 
+  }
+
+  private redirectAfterLogin(): void {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    if (returnUrl?.startsWith('/') && !returnUrl.startsWith('//')) {
+      this.router.navigateByUrl(returnUrl);
+      return;
+    }
+    this.router.navigate(['/']);
   }
 }

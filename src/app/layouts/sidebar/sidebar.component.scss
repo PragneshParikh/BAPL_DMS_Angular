@@ -37,9 +37,10 @@
 .sidebar-footer-user {
   display: flex;
   align-items: center;
-  gap: .6rem;
+  gap: .5rem;
   min-width: 0;
-  flex: 1 1 auto;
+  width: 0;
+  flex: 1 1 0;
 }
 .sidebar-footer-avatar {
   flex: 0 0 36px;
@@ -53,8 +54,9 @@
   color: #fff;
   background: linear-gradient(145deg, #6366f1, #4338ca);
 }
-.sidebar-footer-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.sidebar-footer-text { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; line-height: 1.2; }
 .sidebar-footer-name {
+  display: block;
   color: #e2e8f0;
   font-size: .82rem;
   font-weight: 600;
@@ -62,14 +64,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sidebar-footer-code { color: #94a3b8; font-size: .72rem; }
+.sidebar-footer-code {
+  display: block;
+  color: #94a3b8;
+  font-size: .68rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .sidebar-logout {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: .35rem;
+  gap: .25rem;
   height: 36px;
-  padding: 0 .75rem;
+  padding: 0 .55rem;
   border: 1px solid rgba(248, 113, 113, .35);
   border-radius: 10px;
   background: rgba(248, 113, 113, .1);

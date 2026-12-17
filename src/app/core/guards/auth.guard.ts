@@ -19,7 +19,7 @@ export class AuthGuard {
         const currentUser = this.authService.currentUserValue;
 
         if (!currentUser) {
-            this.router.navigate(['/login']);
+            this.router.navigate(['/login'], { queryParams: { returnUrl: state.url } });
             return false;
         }
 

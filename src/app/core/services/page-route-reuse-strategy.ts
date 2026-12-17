@@ -116,7 +116,7 @@ export class PageRouteReuseStrategy implements RouteReuseStrategy {
       ? routeData[0]
       : routeData?.['menuId'] ?? routeData?.['pageMenuId'];
     const id = Number(rawId);
-    return Number.isSafeInteger(id) && id >= 0 ? id : null;
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
   }
 
   tabKey(route: ActivatedRouteSnapshot): string {

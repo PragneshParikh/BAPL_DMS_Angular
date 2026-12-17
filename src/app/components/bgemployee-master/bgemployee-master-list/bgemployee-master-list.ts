@@ -1,10 +1,9 @@
 //src\app\components\bgemployee-master\bgemployee-master-list\bgemployee-master-list.ts
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
-import { BgemployeeMaster } from '../bgemployee-master';
 import { BgemployeeMasterService } from '../../../core/services/bgemployee-master.service';
 import { LocationMasterService } from '../../../core/services/location-master-service';
 import { DepartmentService } from '../../../core/services/department';
@@ -21,7 +20,6 @@ import { DealerService } from '../../../core/services/dealer-service';
     CommonModule,
     RouterLink,
     FormsModule,
-    BgemployeeMaster,
   ],
   templateUrl: './bgemployee-master-list.html',
   styleUrl: './bgemployee-master-list.scss',
@@ -49,12 +47,9 @@ export class BgemployeeMasterList implements OnInit {
   selectedDept   = '';
   selectedStatus = '';
 
-  showModal        = false;
-  selectedEmployee: any = null;
-
   get activeCount():     number { return this.employeeList.filter(e =>  e.isActive).length; }
   get inactiveCount():   number { return this.employeeList.filter(e => !e.isActive).length; }
-  get departmentCount(): number { return new Set(this.employeeList.map(e => e.department)).size; }
+  get departmentCount(): number { return new Set(this.employeeList.map(e => e.departmentId).filter(Boolean)).size; }
 
   constructor(
     private bgEmployeeService: BgemployeeMasterService,
@@ -64,7 +59,8 @@ export class BgemployeeMasterList implements OnInit {
     private roleService: RoleService,
     private toaster: ToastService,
     private loader: LoaderService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private router: Router
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
@@ -255,6 +251,9 @@ export class BgemployeeMasterList implements OnInit {
       const matchQuery = !q || [
         emp.employeeName,
         emp.employeeCode,
+        emp.email,
+        emp.departmentName,
+        emp.designationName,
         emp.dealerCode,
         emp.dealerName,
         emp.zone,
@@ -262,30 +261,16 @@ export class BgemployeeMasterList implements OnInit {
         emp.reportingTo,
       ].some(v => String(v ?? '').toLowerCase().includes(q));
 
-      const matchDept   = !this.selectedDept   || String(emp.department) === this.selectedDept;
+      const matchDept   = !this.selectedDept   || String(emp.departmentId) === this.selectedDept;
       const matchStatus = !this.selectedStatus || String(emp.isActive)   === this.selectedStatus;
 
       return matchQuery && matchDept && matchStatus;
     });
   }
 
-  openEditPopup(employee: any): void {
-    this.bgEmployeeService.getEmployeeById(employee.id).subscribe({
-      next: (full: any) => {
-        this.selectedEmployee = { ...full };
-        this.showModal = true;
-      },
-      error: () => {
-        this.selectedEmployee = { ...employee };
-        this.showModal = true;
-      },
-    });
-  }
-
-  closePopup(): void {
-    this.showModal        = false;
-    this.selectedEmployee = null;
-    this.loadEmployees();
+  openEditPage(employee: any): void {
+    if (!this.canEdit || !employee?.id) return;
+    this.router.navigate(['/bgemployee-master/edit', employee.id]);
   }
 
   /** 27.11.2026 - delete an employee (its role mappings + menu rights go too; its login is locked) */
