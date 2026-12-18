@@ -78,6 +78,8 @@ export class TopbarComponent implements OnInit, OnDestroy {
   isAdminOrSuperAdmin = false;
   removeInvoiceNo = '';
   deletingInvoice = false;
+  removePartInvoiceNo = '';
+  deletingPartInvoice = false;
   supportTicketToasts: SupportTicketNotificationItem[] = [];
   supportTicketUnreadCount = 0;
   supportTicketNotifications: SupportTicketNotificationItem[] = [];
@@ -684,8 +686,9 @@ export class TopbarComponent implements OnInit, OnDestroy {
       }
     });
   }
-  getPartsInwardNotification() {
-    this.partInwardService.getPendingNotificationByDealer(this.dealerCode).subscribe({
+ getPartsInwardNotification() {
+    const targetDealer = this.isAdminOrSuperAdmin ? 'ALL' : this.dealerCode;
+    this.partInwardService.getPendingNotificationByDealer(targetDealer).subscribe({
       next: (res: any) => {
         this.partsInward = res;
         // Group by invoice number
@@ -695,6 +698,8 @@ export class TopbarComponent implements OnInit, OnDestroy {
             acc[invoiceNo] = {
               invoiceNumber: invoiceNo,
               invoiceDate: item.invoiceDate,
+              dealerCode: item.dealerCode,
+              dealerName: item.dealerName || '',
               numberOfItems: 0,
               status: 'Received'
             };
@@ -717,7 +722,7 @@ export class TopbarComponent implements OnInit, OnDestroy {
     });
   }
 
-  getEbwNotifications() {
+ getEbwNotifications() {
     this.partInwardService.getPendingEbwNotificationByDealer(this.dealerCode).subscribe({
       next: (res: any) => {
         const groupedEbwInvoices = res.reduce((acc: any, item: any) => {
@@ -726,6 +731,8 @@ export class TopbarComponent implements OnInit, OnDestroy {
             acc[invoiceNo] = {
               invoiceNumber: invoiceNo,
               invoiceDate: item.invoiceDate,
+              dealerCode: item.dealerCode,
+              dealerName: item.dealerName || '',
               numberOfItems: 0,
               status: 'Received'
             };
@@ -927,6 +934,45 @@ export class TopbarComponent implements OnInit, OnDestroy {
       error: (err: any) => {
         this.deletingInvoice = false;
         const msg = err?.error?.description || err?.error?.Description || err?.error?.message || 'Error deleting invoice.';
+        this.toastService.show(msg, {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    });
+  }
+
+
+ onRemovePartInvoiceFromNotification(): void {
+    const invoiceNo = (this.removePartInvoiceNo || '').trim();
+    if (!invoiceNo || this.deletingPartInvoice) return;
+
+    this.deletingPartInvoice = true;
+    this.partInwardService.deleteSelectedInvoices([invoiceNo], true).subscribe({
+      next: (res: any) => {
+        this.deletingPartInvoice = false;
+        const ok = res?.valid === true || res?.Valid === true;
+        const msg = res?.description || res?.Description || res?.message;
+        if (ok) {
+          this.removePartInvoiceNo = '';
+          this.partsNotifications = this.partsNotifications.filter(
+            x => (x.invoiceNumber || '').toString().trim().toLowerCase() !== invoiceNo.toLowerCase()
+          );
+          this.toastService.show(msg || `Invoice ${invoiceNo} deleted permanently from DB.`, {
+            classname: 'bg-success text-white',
+            delay: 4000
+          });
+          this.getPartsInwardNotification();
+        } else {
+          this.toastService.show(msg || 'Part already sold for this invoice. Cannot delete.', {
+            classname: 'bg-danger text-white',
+            delay: 5000
+          });
+        }
+      },
+      error: (err: any) => {
+        this.deletingPartInvoice = false;
+        const msg = err?.error?.description || err?.error?.Description || err?.error?.message || 'Error deleting part invoice.';
         this.toastService.show(msg, {
           classname: 'bg-danger text-white',
           delay: 5000

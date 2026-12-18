@@ -286,6 +286,29 @@
                                         <ng-template ngbNavContent>
                                             <div class="tab-pane fade show active py-2 ps-2" id="all-noti-tab"
                                                 role="tabpanel">
+
+                                                 @if (isAdminOrSuperAdmin) {
+                                                <div class="pe-2 pb-2 mb-2 border-bottom" (click)="$event.stopPropagation()">
+                                                    <div class="input-group input-group-sm">
+                                                        <input type="text" class="form-control"
+                                                            placeholder="Enter Part Invoice No to delete..."
+                                                            [(ngModel)]="removePartInvoiceNo"
+                                                            [ngModelOptions]="{ standalone: true }"
+                                                            [disabled]="deletingPartInvoice"
+                                                            (keydown.enter)="onRemovePartInvoiceFromNotification()">
+                                                        <button type="button" class="btn btn-danger"
+                                                            [disabled]="deletingPartInvoice || !removePartInvoiceNo.trim()"
+                                                            (click)="onRemovePartInvoiceFromNotification()">
+                                                            @if (deletingPartInvoice) {
+                                                                <span class="spinner-border spinner-border-sm"></span>
+                                                            } @else {
+                                                                Delete
+                                                            }
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                }
+
                                                 <ngx-simplebar style="max-height: 300px;">
                                                     <div class="pe-2">
                                                         @for(item of partsNotifications; track $index){
@@ -305,6 +328,10 @@
                                                                             {{ item.numberOfItems }}
                                                                         </p>
                                                                     </div>
+                                                                    <p
+                                                                        class="mb-0 fs-11 fw-medium text-uppercase text-muted">
+                                                                        <span>Dealer: &nbsp; {{ item.dealerName || item.dealerCode || '-' }}</span>
+                                                                    </p>
                                                                     <p
                                                                         class="mb-0 fs-11 fw-medium text-uppercase text-muted">
                                                                         <span>Invoice Date: &nbsp; {{ item.invoiceDate

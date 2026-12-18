@@ -347,6 +347,8 @@ export const routes: Routes = [
       {path: 'line-order-report',data: [149],loadComponent: () => import('./components/Reports/line-order-report/line-order-report').then(m => m.LineOrderReport)},
       { path: 'historical-repair-bill', data: [151], loadComponent: () => import('./components/Historical/historical-repair-bill/historical-repair-bill').then(m => m.HistoricalRepairBill) },
       { path: 'historical-material-transfer', data: [152], loadComponent: () => import('./components/Historical/historical-material-transfer/historical-material-transfer').then(m => m.HistoricalMaterialTransfer) },
+      { path: 'part-dispatch-report', data: [175],  loadComponent: () => import('./components/Reports/part-dispatch-report/part-dispatch-report').then(m => m.PartDispatchReportComponent)},
+      { path: 'invoices-deleted', data: [177],  loadComponent: () => import('./components/Reports/deleted-invoices-report/deleted-invoices-report').then(m => m.DeletedInvoicesReportComponent)},
       { path: 'historical-job-report', data: [154], loadComponent: () => import('./components/Historical/historical-job-report/historical-job-report').then(m => m.HistoricalJobReport) },
       { path: 'historical-free-service-claim-report',data: [166],loadComponent: () => import('./components/Historical/historical-free-service-claim-report/historical-free-service-claim-report').then(m => m.HistoricalFreeServiceClaimReportComponent)},     
       { path: 'historical-ebw-report', data: [173], loadComponent: () => import('./components/Historical/historical-ebw-report/historical-ebw-report').then(m => m.HistoricalEbwReport) },

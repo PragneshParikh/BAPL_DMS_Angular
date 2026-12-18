@@ -1,0 +1,220 @@
+<div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent">
+  <h4 class="mb-sm-0">Invoices Deleted Report</h4>
+</div>
+
+<div class="row">
+  <div class="col-lg-12">
+
+    <!-- FILTERS -->
+    <div class="card">
+      <div class="card-header">
+        <h5 class="card-title mb-0">Filters</h5>
+      </div>
+      <div class="card-body">
+        <form [formGroup]="filterForm" (ngSubmit)="onSearch()">
+          <div class="row g-2 align-items-end">
+
+            <div class="col-xl-2 col-md-4">
+              <label class="form-label">Invoice Type</label>
+              <select formControlName="moduleType" class="form-select form-select-sm">
+                <option value="">-- All --</option>
+                <option *ngFor="let m of moduleTypes" [value]="m">{{ m }}</option>
+              </select>
+            </div>
+
+            <!-- <div class="col-xl-2 col-md-4">
+              <label class="form-label">Deleted From</label>
+              <select formControlName="deletedFrom" class="form-select form-select-sm">
+                <option value="">-- All --</option>
+                <option value="Inward Grid">Inward Grid</option>
+                <option value="Notification">Notification</option>
+              </select>
+            </div> -->
+
+            <div class="col-xl-2 col-md-4">
+              <label class="form-label">Dealer</label>
+              <select formControlName="dealerCode" class="form-select form-select-sm">
+                <option *ngIf="isAdminOrSuperAdmin" value="">-- All Dealers --</option>
+                <option *ngFor="let d of dealerList" [value]="d.dealerCode">{{ d.dealerCode }} - {{ d.dealerName }}</option>
+              </select>
+            </div>
+
+            <div class="col-xl-2 col-md-4">
+              <label class="form-label">Deleted From Date</label>
+              <input type="date" formControlName="fromDate" class="form-control form-control-sm">
+            </div>
+
+            <div class="col-xl-2 col-md-4">
+              <label class="form-label">Deleted To Date</label>
+              <input type="date" formControlName="toDate" class="form-control form-control-sm">
+            </div>
+
+            <div class="col-xl-2 col-md-4">
+              <label class="form-label">Invoice No</label>
+              <input type="text" formControlName="invoiceNo" class="form-control form-control-sm" placeholder="Invoice No">
+            </div>
+
+            <div class="col-xl-4 col-md-6">
+              <label class="form-label">Search</label>
+              <input type="text" formControlName="search" class="form-control form-control-sm" placeholder="Invoice, dealer, user...">
+            </div>
+
+            <div class="col-xl-4 col-md-6 d-flex gap-2 mt-1 align-items-end">
+              <button type="submit" class="btn btn-primary btn-sm">
+                <i class="ri-search-line me-1"></i>Search
+              </button>
+              <button type="button" class="btn btn-light btn-sm border" (click)="onReset()">Reset</button>
+              <button type="button" class="btn btn-success btn-sm" (click)="exportToCSV()"
+                      [disabled]="!totals?.totalRecords || exporting" title="Export all matching rows to CSV">
+                <i class="ri-file-excel-2-line" [class.ri-loader-4-line]="exporting"></i>
+              </button>
+            </div>
+
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div *ngIf="errorMessage" class="alert alert-danger">
+      <i class="ri-error-warning-line me-1"></i>{{ errorMessage }}
+    </div>
+
+    <!-- TOTALS CARDS -->
+    <div *ngIf="!isLoading && totals && totals.totalRecords > 0" class="row g-2 mb-2">
+      <div class="col-6 col-md-4">
+        <div class="card card-body py-2 px-3">
+          <p class="text-muted mb-1" style="font-size:11px">Deleted Invoices</p>
+          <h6 class="mb-0 fw-semibold text-primary">{{ num(totals.totalInvoices) }}</h6>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="card card-body py-2 px-3">
+          <p class="text-muted mb-1" style="font-size:11px">Total Items</p>
+          <h6 class="mb-0">{{ num(totals.totalItems) }}</h6>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="card card-body py-2 px-3">
+          <p class="text-muted mb-1" style="font-size:11px">Total Amount</p>
+          <h6 class="mb-0">{{ num(totals.totalAmount) }}</h6>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card">
+      <div class="card-body p-0">
+
+        <div *ngIf="isLoading" class="text-center p-5">
+          <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+          </div>
+          <p class="text-muted mt-2">Loading report data...</p>
+        </div>
+
+        <div class="table-responsive" *ngIf="!isLoading" style="max-height: 65vh;">
+          <table class="table table-bordered table-hover table-striped align-middle text-nowrap mb-0" style="font-size:11px">
+            <thead class="table-dark" style="position: sticky; top: 0; z-index: 1;">
+              <tr>
+                <th>Sr</th>
+                <th>Deleted Date</th>
+                <th>Invoice Type</th>
+                <!-- <th>Deleted From</th> -->
+                <th>Invoice No</th>
+                <th>Invoice Date</th>
+                <th>Dealer</th>
+                <th>Location</th>
+                <th class="text-end">Items</th>
+                <th class="text-end">Amount</th>
+                <th>Deleted By</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let x of reportData">
+                <td>{{ x.srNo }}</td>
+                <td>{{ formatDateTime(x.deletedDate) }}</td>
+                <td><span class="badge bg-primary-subtle text-primary">{{ x.moduleType }}</span></td>
+                <!-- <td>
+                  <span class="badge" [ngClass]="x.deletedFrom === 'Notification' ? 'bg-danger-subtle text-danger' : 'bg-warning-subtle text-warning'">
+                    {{ x.deletedFrom }}
+                  </span>
+                </td> -->
+                <td class="fw-medium">{{ x.invoiceNo }}</td>
+                <td>{{ formatDate(x.invoiceDate) }}</td>
+                <td>{{ x.dealerCode || '-' }} - {{ x.dealerName || '-' }}</td>
+                <td>{{ x.locCode || '-' }}</td>
+                <td class="text-end">{{ num(x.itemCount) }}</td>
+                <td class="text-end">{{ num(x.totalAmount) }}</td>
+                <td>{{ x.deletedBy || '-' }}</td>
+                <td>
+                  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-1" (click)="openDetails(x)">View</button>
+                </td>
+              </tr>
+              <tr *ngIf="!reportData.length && !errorMessage">
+                <td colspan="11" class="text-center text-muted py-4">No deleted invoices found.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- PAGINATION -->
+        <div *ngIf="!isLoading && totals && totals.totalRecords > 0"
+             class="d-flex justify-content-between align-items-center flex-wrap gap-2 p-2 border-top">
+          <small class="text-muted">
+            Showing {{ num((pageIndex - 1) * pageSize + 1) }}–{{ num((pageIndex - 1) * pageSize + reportData.length) }} of {{ num(totals.totalRecords) }}
+          </small>
+          <div class="d-flex align-items-center gap-2">
+            <select class="form-select form-select-sm" style="width:auto" [(ngModel)]="pageSize" [ngModelOptions]="{standalone:true}" (change)="onPageSizeChange()">
+              <option *ngFor="let s of pageSizes" [ngValue]="s">{{ s }} / page</option>
+            </select>
+            <button type="button" class="btn btn-light btn-sm border" (click)="goTo(1)" [disabled]="pageIndex === 1">&laquo;</button>
+            <button type="button" class="btn btn-light btn-sm border" (click)="goTo(pageIndex - 1)" [disabled]="pageIndex === 1">&lsaquo;</button>
+            <small>Page {{ pageIndex }} of {{ totalPages }}</small>
+            <button type="button" class="btn btn-light btn-sm border" (click)="goTo(pageIndex + 1)" [disabled]="pageIndex >= totalPages">&rsaquo;</button>
+            <button type="button" class="btn btn-light btn-sm border" (click)="goTo(totalPages)" [disabled]="pageIndex >= totalPages">&raquo;</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Details Modal -->
+<div *ngIf="selectedRow" class="modal fade show d-block" style="background: rgba(0,0,0,.5);">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title">Deleted Invoice Details — {{ selectedRow.invoiceNo }} ({{ selectedRow.moduleType }})</h6>
+        <button type="button" class="btn-close" (click)="closeDetails()"></button>
+      </div>
+      <!-- <div class="modal-body">
+        <pre class="bg-light p-2 rounded small mb-0" style="max-height: 60vh; overflow:auto;">{{ selectedDetails | json }}</pre>
+      </div> -->
+
+      <div class="modal-body">
+  <div *ngIf="selectedDetails?.length; else emptyJson" class="table-responsive" style="max-height: 60vh; overflow:auto;">
+    <table class="table table-bordered table-sm table-striped align-middle text-nowrap mb-0" style="font-size:12px">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th *ngFor="let col of detailColumns">{{ col }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let item of selectedDetails; let i = index">
+          <td>{{ i + 1 }}</td>
+          <td *ngFor="let col of detailColumns">{{ item?.[col] ?? '-' }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <ng-template #emptyJson>
+    <p class="text-muted small mb-0">No details available.</p>
+  </ng-template>
+</div>
+    </div>
+  </div>
+</div>
