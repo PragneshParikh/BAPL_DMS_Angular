@@ -60,8 +60,7 @@ export class SidebarComponent implements OnInit {
   }
 
   private ensureSupportCategoryMasterMenu(items: MenuItem[]): void {
-    const role = (this.storageService.getRole() || '').trim().toLowerCase();
-    if (role !== 'admin' && role !== 'superadmin') return;
+    if (!this.storageService.hasFullAccessRole()) return;
 
     const categoryMasterPath = '/masters/support-category-master';
     if (this.hasRouteRecursive(items, categoryMasterPath)) return;
@@ -89,11 +88,36 @@ export class SidebarComponent implements OnInit {
     }];
   }
 
+  private ensureRoleConfigurationMenu(items: MenuItem[]): void {
+    const role = (this.storageService.getRole() || '').trim().toLowerCase();
+    if (role !== 'admin' && role !== 'superadmin') return;
+
+    let mastersGroup = this.findMenuGroup(items, 'master') ??
+      this.findMenuGroup(items, 'masters');
+    if (!mastersGroup) {
+      mastersGroup = {
+        id: -1620,
+        label: 'Masters',
+        icon: 'ri-database-2-line',
+        isCollapsed: true,
+        subItems: []
+      };
+      items.push(mastersGroup);
+    }
+
+    const rolePages: MenuItem[] = [
+      { id: -1621, label: 'Role Master', link: '/role-master', parentId: mastersGroup.id },
+      { id: -1622, label: 'Role Menu Rights', link: '/role-menu-rights', parentId: mastersGroup.id }
+    ];
+    mastersGroup.subItems = [...(mastersGroup.subItems ?? []),
+      ...rolePages.filter(page => !this.hasRouteRecursive(items, page.link!))];
+  }
+
   private ensureDealerLedgerMenu(items: MenuItem[]): void {
     if (this.hasRouteRecursive(items, '/dealer-ledger')) return;
 
     const role = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
-    if (!['dealer', 'bgemployee', 'admin', 'superadmin'].includes(role)) return;
+    if (!this.storageService.hasFullAccessRole() && !['dealer', 'bgemployee'].includes(role)) return;
 
     let accountsGroup = this.findMenuGroup(items, 'accounts');
     if (!accountsGroup) {
@@ -455,8 +479,7 @@ export class SidebarComponent implements OnInit {
     // 27.11.2026 - this link was added for EVERY login, so it showed even after its rights were removed in
     // Role Menu Rights. The page is a normal MenuMaster page (rights id 158) and comes from /api/menu when
     // granted. Only SuperAdmin / Admin still get this fallback.
-    const role = (this.storageService.getRole() || '').toLowerCase().trim();
-    if (role !== 'superadmin' && role !== 'admin') return;
+    if (!this.storageService.hasFullAccessRole()) return;
 
     const reportGroup = this.findMenuGroup(items, 'reports');
     const reportLink: MenuItem = {
@@ -483,7 +506,7 @@ export class SidebarComponent implements OnInit {
 
   private ensureFFIRReportsMenu(items: MenuItem[]): void {
     const role = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
-    if (!['dealer', 'bgemployee', 'admin', 'superadmin'].includes(role)
+    if (!this.storageService.hasFullAccessRole() && !['dealer', 'bgemployee'].includes(role)
       || this.hasRouteRecursive(items, '/ffir-report')) {
       return;
     }
@@ -514,7 +537,7 @@ export class SidebarComponent implements OnInit {
     if (this.hasRouteRecursive(items, '/item-ledger')) return;
 
     const role = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
-    if (!['dealer', 'bgemployee', 'admin', 'superadmin'].includes(role)) return;
+    if (!this.storageService.hasFullAccessRole() && !['dealer', 'bgemployee'].includes(role)) return;
 
     let stocksGroup = this.findMenuGroup(items, 'stocks');
     if (!stocksGroup) {
@@ -542,7 +565,7 @@ export class SidebarComponent implements OnInit {
     if (this.hasRouteRecursive(items, '/vehicle-transfer-report')) return;
 
     const role = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
-    if (!['dealer', 'bgemployee', 'admin', 'superadmin'].includes(role)) return;
+    if (!this.storageService.hasFullAccessRole() && !['dealer', 'bgemployee'].includes(role)) return;
 
     let reportGroup = this.findMenuGroupByModule(items, 'reports', 'showroom');
     if (!reportGroup) {
@@ -656,7 +679,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
       return;
     }
 
-    const isSuperAdmin = (this.storageService.getRole() || '').toLowerCase().trim() === 'superadmin';
+    const isSuperAdmin = this.storageService.hasFullAccessRole();
 
     const filteredMenu = JSON.parse(JSON.stringify(this.menuItems)) // deep copy
       .map((menu: any) => {
@@ -719,6 +742,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           this.ensureVehicleTransferReportMenu(this.menuItems);
           this.ensureSupportTicketsMenu(this.menuItems);
           this.ensureSupportCategoryMasterMenu(this.menuItems);
+          this.ensureRoleConfigurationMenu(this.menuItems);
           this.ensureDealerLedgerMenu(this.menuItems);
           this.pageTabs.setMenuLabels(
             this.menuLabelMap(this.menuItems),
@@ -744,7 +768,12 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
   }
   get userName(): string {
     const u: any = this.authService.currentUserValue ?? {};
-    if (u.compName && this.footerCodes.length <= 1) return u.compName.toString();
+    if (this.storageService.isEmployeeRole()) {
+      const employeeName = (u.employeeName || u.displayName || '').toString().trim();
+      if (employeeName) return employeeName;
+    } else if (u.compName && this.footerCodes.length <= 1) {
+      return u.compName.toString();
+    }
     const local = (u.email || u.userName || '').toString().split('@')[0];
     const pretty = local.split(/[._-]+/).filter(Boolean).map((p: string) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
     return pretty || (u.compName || u.firstName || 'User').toString();
@@ -752,7 +781,8 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
   get userCode(): string {
     const u: any = this.authService.currentUserValue ?? {};
     const codes = this.footerCodes;
-    if (u.employeeCode) return codes.length > 1 ? `${u.employeeCode} · ${codes.length} dealers` : u.employeeCode.toString();
+    const employeeCode = u.bgEmployeeCode || u.employeeCode;
+    if (employeeCode) return codes.length > 1 ? `${employeeCode} · ${codes.length} dealers` : employeeCode.toString();
     return codes.length > 1 ? `${codes.length} dealers` : (codes[0] || '');
   }
   get userInitial(): string { return this.userName.charAt(0).toUpperCase() || 'U'; }

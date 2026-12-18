@@ -213,6 +213,7 @@
           
           
 
+          <!-- Temporary manager coverage is disabled; use Reporting To for reassignment.
           <div class="section-card mb-3">
             <div class="section-header">
               <i class="ri-user-shared-line"></i> Acting Manager (Temporary Coverage)
@@ -250,6 +251,7 @@
               </div>
             </div>
           </div>
+          -->
 
           <div class="section-card mb-3">
             <div class="section-header">
@@ -639,18 +641,26 @@
               <small *ngIf="errors.password" class="text-danger">{{ errors.password }}</small>
             </div>
 
-            <!-- CATEGORY CHECKBOXES -->
+            <!-- CATEGORY MULTI-SELECT -->
             <div class="col-md-6">
-              <label class="form-label mb-1 d-block">Category</label>
-              <div class="d-flex flex-wrap gap-3 pt-1">
-                <div class="form-check" *ngFor="let dept of departmentOptions">
-                  <input class="form-check-input" type="checkbox"
-                    [id]="'dept_' + dept.id"
-                    [checked]="isDepartmentSelected(dept.name)"
-                    [disabled]="isHierarchyDepartment && !isLoginDepartmentAllowed(dept.name)"
-                    (change)="onDepartmentToggle(dept.name, $event)">
-                  <label class="form-check-label" [for]="'dept_' + dept.id">
-                    {{ dept.name }}
+              <label class="form-label mb-1 d-block" id="categoryLabel">Category</label>
+              <div class="category-multiselect" (click)="$event.stopPropagation()">
+                <button type="button" class="form-select form-select-sm category-multiselect-toggle"
+                  aria-labelledby="categoryLabel" aria-controls="categoryOptions"
+                  [attr.aria-expanded]="isCategoryDropdownOpen"
+                  (click)="isCategoryDropdownOpen = !isCategoryDropdownOpen">
+                  <span class="category-multiselect-value">
+                    {{ selectedDepartments.length ? selectedDepartments.join(', ') : 'Select categories' }}
+                  </span>
+                </button>
+                <div *ngIf="isCategoryDropdownOpen" id="categoryOptions" class="category-multiselect-menu">
+                  <label class="form-check category-multiselect-option" *ngFor="let dept of departmentOptions">
+                    <input class="form-check-input" type="checkbox"
+                      [id]="'dept_' + dept.id"
+                      [checked]="isDepartmentSelected(dept.name)"
+                      [disabled]="isHierarchyDepartment && !isLoginDepartmentAllowed(dept.name)"
+                      (change)="onDepartmentToggle(dept.name, $event)">
+                    <span class="form-check-label">{{ dept.name }}</span>
                   </label>
                 </div>
               </div>

@@ -1,5 +1,5 @@
 // src\app\components\bgemployee-master\bgemployee-master.ts
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -110,6 +110,7 @@ export class BgemployeeMaster implements OnInit {
   allRoles:            { name: string }[] = [];
   rolesByDepartment:   { [dept: string]: { name: string }[] } = {};
   selectedRoles:       string[] = [];
+  isCategoryDropdownOpen = false;
   reportingToOptions: any[] = [];
 
   // =====================================================
@@ -994,6 +995,11 @@ export class BgemployeeMaster implements OnInit {
   // =====================================================
   // DEPARTMENT -> ROLES
   // =====================================================
+
+  @HostListener('document:click')
+  closeCategoryDropdown(): void {
+    this.isCategoryDropdownOpen = false;
+  }
 
   loadDepartmentOptions(): void {
     this.departmentService.get().subscribe({

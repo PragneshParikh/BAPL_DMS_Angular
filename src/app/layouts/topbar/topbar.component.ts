@@ -174,7 +174,12 @@ export class TopbarComponent implements OnInit, OnDestroy {
   }
   get profileName(): string {
     const u = this.userData || {};
-    if (u.compName && this.profileCodes.length <= 1) return u.compName;
+    const isEmployee = this.storageService.isEmployeeRole();
+    if (!isEmployee && u.compName && this.profileCodes.length <= 1) return u.compName;
+    if (isEmployee) {
+      const employeeName = (u.employeeName || u.displayName || '').toString().trim();
+      if (employeeName) return employeeName;
+    }
     const mail = (u.email || u.userName || '').toString();
     const local = mail.split('@')[0] || '';
     // sajeed.khan -> Sajeed Khan
@@ -184,13 +189,26 @@ export class TopbarComponent implements OnInit, OnDestroy {
   get profileInitial(): string {
     return (this.profileName || 'U').charAt(0).toUpperCase();
   }
+  get profileEmployeeCode(): string {
+    const user = this.userData || {};
+    return (user.bgEmployeeCode || user.employeeCode || '').toString().trim();
+  }
   get profileSub(): string {
     const codes = this.profileCodes;
-    if (this.userData?.employeeCode) return codes.length > 1 ? `${this.userData.employeeCode} · ${this.workingDealer}` : this.userData.employeeCode;
+    if (this.storageService.isEmployeeRole()) {
+      const designation = this.profileRole || 'Employee';
+      return this.profileEmployeeCode
+        ? `${designation} · ${this.profileEmployeeCode}`
+        : designation;
+    }
+    if (this.profileEmployeeCode) return codes.length > 1 ? `${this.profileEmployeeCode} · ${this.workingDealer}` : this.profileEmployeeCode;
     if (codes.length > 1) return `${this.workingDealer} · ${codes.length} dealers`;
     return codes[0] || (this.userData?.role || '');
   }
   get profileRole(): string {
+    if (this.storageService.isEmployeeRole()) {
+      return (this.userData?.employeeDesignation ?? '').toString().trim();
+    }
     const roles: string[] = this.userData?.roles?.length ? this.userData.roles : (this.userData?.role ? [this.userData.role] : []);
     return roles.join(', ');
   }

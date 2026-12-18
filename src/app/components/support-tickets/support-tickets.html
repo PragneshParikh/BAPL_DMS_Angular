@@ -5,6 +5,11 @@
       <p class="text-muted mb-0">Submit a request and track its resolution.</p>
     </div>
     <div class="d-flex gap-2">
+      @if (detailTicketId) {
+        <button type="button" class="btn btn-outline-secondary" (click)="closeTicketDetails()">
+          <i class="ri-arrow-left-line me-1"></i>Back
+        </button>
+      }
       @if (canCreateTicket) {
         <button type="button" class="btn btn-primary" (click)="toggleCreateForm()">
           {{ showCreateForm ? 'Close form' : 'Create ticket' }}
@@ -23,7 +28,7 @@
         (click)="dismissSuccessMessage()"></button>
     </div>
   }
-  @if (notificationMessage && (isAdmin || isSupportAgent)) {
+  @if (notificationMessage) {
     <div class="alert" role="status"
       [ngClass]="notificationStatus === 'sent' ? 'alert-success' : notificationStatus === 'failed' ? 'alert-danger' : 'alert-warning'">
       <strong>Notification status:</strong> {{ notificationMessage }}
@@ -36,7 +41,7 @@
     <div class="alert alert-success" role="status">{{ permissionSuccessMessage }}</div>
   }
 
-  @if (isSupportAgent) {
+  @if (isSupportAgent && !isEmployee) {
     <div class="card mb-4">
       <div class="card-header">
         <h5 class="mb-0">Request application access</h5>
@@ -127,43 +132,40 @@
     </div>
   }
 
-  @if (isAdmin || isSupportAgent) {
+  @if (!permissionLoading && permissionInbox.length && (isAdmin || (isSupportAgent && !isEmployee))) {
     <div class="card mb-4">
-      <div class="card-header"><h5 class="mb-0">Application access approvals</h5></div>
+      <div class="card-header">
+        <h5 class="mb-0">Page access approvals</h5>
+        <small class="text-muted">Manage employee access requests for DMS application pages. This is separate from support tickets.</small>
+      </div>
       <div class="card-body">
-        @if (permissionLoading) {
-          <div class="text-muted">Loading approval inbox…</div>
-        } @else if (permissionInbox.length) {
-          <div class="mb-3">
-            <label class="form-label" for="permission-decision-note">Decision note (optional)</label>
-            <input id="permission-decision-note" class="form-control" maxlength="2000"
-              [(ngModel)]="permissionDecisionNote" name="permissionDecisionNote">
-          </div>
-          <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-              <thead><tr><th>Employee</th><th>Page</th><th>Requested</th><th>Reason</th><th>Submitted</th><th></th></tr></thead>
-              <tbody>
-                @for (request of permissionInbox; track request.id) {
-                  <tr>
-                    <td>{{ request.requestedByDisplayName }}</td>
-                    <td>{{ request.pageName }}</td>
-                    <td>{{ permissionSummary(request.requestedPermission) }}</td>
-                    <td>{{ request.reason }}</td>
-                    <td>{{ request.createdAt | date:'mediumDate' }}</td>
-                    <td class="text-nowrap">
-                      <button type="button" class="btn btn-sm btn-success me-1" [disabled]="isSaving"
-                        (click)="decideApplicationPermission(request, 'Approved')">Approve</button>
-                      <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="isSaving"
-                        (click)="decideApplicationPermission(request, 'Rejected')">Reject</button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <div class="text-muted">No application access requests are waiting for your approval.</div>
-        }
+        <div class="mb-3">
+          <label class="form-label" for="permission-decision-note">Decision note (optional)</label>
+          <input id="permission-decision-note" class="form-control" maxlength="2000"
+            [(ngModel)]="permissionDecisionNote" name="permissionDecisionNote">
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Employee</th><th>Page</th><th>Requested</th><th>Reason</th><th>Submitted</th><th></th></tr></thead>
+            <tbody>
+              @for (request of permissionInbox; track request.id) {
+                <tr>
+                  <td>{{ request.requestedByDisplayName }}</td>
+                  <td>{{ request.pageName }}</td>
+                  <td>{{ permissionSummary(request.requestedPermission) }}</td>
+                  <td>{{ request.reason }}</td>
+                  <td>{{ request.createdAt | date:'mediumDate' }}</td>
+                  <td class="text-nowrap">
+                    <button type="button" class="btn btn-sm btn-success me-1" [disabled]="isSaving"
+                      (click)="decideApplicationPermission(request, 'Approved')">Approve</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="isSaving"
+                      (click)="decideApplicationPermission(request, 'Rejected')">Reject</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   }
@@ -333,9 +335,50 @@
     </div>
   }
 
+  @if (!detailTicketId && (isAdmin || isEmployee || isDealer)) {
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label" for="ticket-filter-from">From date</label>
+            <input id="ticket-filter-from" class="form-control" type="date"
+              [(ngModel)]="filterFromDate" name="filterFromDate">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="ticket-filter-to">To date</label>
+            <input id="ticket-filter-to" class="form-control" type="date"
+              [(ngModel)]="filterToDate" name="filterToDate">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="ticket-filter-search">Search</label>
+            <input id="ticket-filter-search" class="form-control" type="search"
+              [(ngModel)]="filterSearchTerm" name="filterSearchTerm"
+              placeholder="Ticket no., category, status, or remarks"
+              (keydown.enter)="applyFilters()">
+          </div>
+          @if (isAdmin || isEmployee) {
+            <div class="col-md-4">
+              <label class="form-label" for="ticket-filter-dealer">Dealer</label>
+              <select id="ticket-filter-dealer" class="form-select"
+                [(ngModel)]="filterDealerCode" name="filterDealerCode">
+                <option value="">All mapped dealers</option>
+                @for (dealer of dealerOptions; track dealer.dealerCode) {
+                  <option [value]="dealer.dealerCode">{{ dealer.dealerName }} ({{ dealer.dealerCode }})</option>
+                }
+              </select>
+            </div>
+          }
+          <div class="col-12 d-flex justify-content-end gap-2">
+            <button type="button" class="btn btn-primary" [disabled]="isLoading" (click)="applyFilters()">Search</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
   <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-      <h5 class="mb-0">{{ isAdmin ? 'Ticket queue' : isSupportAgent ? 'Assigned tickets' : 'My tickets' }}</h5>
+      <h5 class="mb-0">{{ detailTicketId ? 'Ticket details' : (isAdmin ? 'Ticket queue' : isEmployee ? 'Mapped dealer tickets' : isSupportAgent ? 'Assigned tickets' : 'My tickets') }}</h5>
       @if (isAdmin && activeTicketCount > 0) {
         <span class="badge bg-danger">{{ activeTicketCount }} active</span>
       }
@@ -343,6 +386,7 @@
     <div class="table-responsive support-ticket-table-wrap">
       <table class="table table-hover align-middle mb-0 support-ticket-table"
         [class.support-ticket-admin-table]="isAdmin || isSupportAgent">
+        @if (!detailTicketId) {
         <thead class="table-light">
           <tr>
             <th>Ticket no.</th>
@@ -351,14 +395,24 @@
             @if (isAdmin || isSupportAgent) { <th>Team</th> }
             <th>Priority</th>
             <th>Status</th>
+            @if (isAdmin || isEmployee) { <th>TAT</th> }
             <th>Assigned</th>
             <th>Created</th>
             <th></th>
           </tr>
         </thead>
+        }
         <tbody>
+          @if (detailTicketId && !selectedTicket) {
+            <tr>
+              <td [attr.colspan]="ticketColumnCount" class="text-center text-muted py-4">
+                {{ isLoading ? 'Loading ticket details…' : 'Ticket details are unavailable.' }}
+              </td>
+            </tr>
+          }
           @for (ticket of tickets; track ticket.id) {
-            <tr [class.table-warning]="ticket.hasUnreadUpdates">
+            @if (!detailTicketId) {
+            <tr [class.table-warning]="ticket.hasUnreadUpdates" (dblclick)="openTicketDetails(ticket)">
               <td class="fw-semibold">
                 <div class="support-ticket-number-cell">
                   <span>{{ ticket.ticketNumber }}</span>
@@ -382,23 +436,42 @@
                   {{ ticket.status }}
                 </span>
               </td>
+              @if (isAdmin || isEmployee) {
+                <td>
+                  <span class="badge" [ngClass]="hasTatAlert(ticket) ? 'bg-danger' : 'bg-light text-dark'">
+                    {{ tatDays(ticket) }} day{{ tatDays(ticket) === 1 ? '' : 's' }}
+                  </span>
+                  @if (hasTatAlert(ticket)) {
+                    <small class="d-block text-danger fw-semibold">Over 3 days</small>
+                  }
+                </td>
+              }
               <td>
-                  @if (ticket.assignedUser) {
-                    <div>{{ ticket.assignedUser.displayName }}</div>
-                    <small class="text-muted">{{ ticket.assignedUser.roleName }}</small>
-                    @if (ticket.assignedUser.phoneNumber) {
-                      <a class="d-block" [href]="'tel:' + ticket.assignedUser.phoneNumber">{{ ticket.assignedUser.phoneNumber }}</a>
+                @if (isDealer) {
+                  <span class="badge bg-light text-dark">DMS Support Team</span>
+                  @if (ticket.assignedUser?.roleName?.toLowerCase()?.includes('dms support team')) {
+                    <small class="d-block text-muted">{{ ticket.assignedUser?.displayName }}</small>
+                  } @else {
+                    <small class="d-block text-muted">Awaiting support assignment</small>
+                  }
+                } @else if (ticket.assignedUser) {
+                  <div>{{ ticket.assignedUser.displayName }}</div>
+                  <small class="text-muted">{{ ticket.assignedUser.roleName }}</small>
+                  @if (ticket.assignedUser.phoneNumber) {
+                    <a class="d-block" [href]="'tel:' + ticket.assignedUser.phoneNumber">{{ ticket.assignedUser.phoneNumber }}</a>
                   }
                 } @else {
                   <span class="text-muted">Not assigned</span>
                 }
               </td>
               <td>{{ ticket.createdAt | date:'medium' }}</td>
-              <td><button type="button" class="btn btn-sm btn-outline-primary" (click)="selectTicket(ticket)">Details</button></td>
+              <td><button type="button" class="btn btn-sm btn-outline-primary"
+                (click)="openTicketDetails(ticket)" (dblclick)="$event.stopPropagation()">Details</button></td>
             </tr>
+            }
             @if (selectedTicket?.id === ticket.id) {
               <tr>
-                <td [attr.colspan]="isAdmin || isSupportAgent ? 9 : 7">
+                <td [attr.colspan]="ticketColumnCount">
                   @let details = selectedTicket ?? ticket;
                   <div class="p-3 bg-light rounded">
                     <div class="row g-3">
@@ -425,6 +498,81 @@
                       }
                       @if (details.remarks) {
                         <div class="col-12"><strong>Remarks:</strong><div class="text-break">{{ details.remarks }}</div></div>
+                      }
+                      @if (isEmployee) {
+                        <div class="col-12 border-top pt-3">
+                          <h6>Employee remark</h6>
+                          <label class="form-label" [for]="'employee-remark-' + ticket.id">Add an update for the support team</label>
+                          <textarea class="form-control" [id]="'employee-remark-' + ticket.id" rows="2"
+                            maxlength="2000" [(ngModel)]="employeeRemark"
+                            [name]="'employee-remark-' + ticket.id"></textarea>
+                          <button type="button" class="btn btn-primary mt-2" [disabled]="isSaving || !employeeRemark.trim()"
+                            (click)="saveEmployeeRemark(details)">Save remark</button>
+                        </div>
+                        @if (activityRecipients.length) {
+                          <div class="col-12 border-top pt-3">
+                            <h6>Ask reporting manager</h6>
+                            <label class="form-label d-block">Send to mapped manager(s)</label>
+                            <details class="support-ticket-recipient-dropdown">
+                              <summary>
+                                {{ selectedActivityRecipientIds.length
+                                  ? selectedActivityRecipientIds.length + ' manager(s) selected'
+                                  : 'Select reporting managers' }}
+                              </summary>
+                              <div class="support-ticket-recipient-options">
+                                @for (manager of activityRecipients; track manager.userId) {
+                                  <label class="support-ticket-recipient-option">
+                                    <input type="checkbox" class="form-check-input"
+                                      [ngModel]="selectedActivityRecipientIds.includes(manager.userId)"
+                                      (ngModelChange)="toggleActivityRecipient(manager.userId, $event)"
+                                      [ngModelOptions]="{ standalone: true }">
+                                    <span>{{ manager.displayName }} — {{ manager.roleName }}</span>
+                                  </label>
+                                }
+                              </div>
+                            </details>
+                            <label class="form-label mt-2" [for]="'superior-question-' + ticket.id">Remarks for your reporting manager</label>
+                            <textarea class="form-control" [id]="'superior-question-' + ticket.id" rows="2"
+                              maxlength="2000" [(ngModel)]="superiorQuestion"
+                              [name]="'superior-question-' + ticket.id"></textarea>
+                            <button type="button" class="btn btn-outline-primary mt-2"
+                              [disabled]="isSaving || !superiorQuestion.trim() || !selectedActivityRecipientIds.length"
+                              (click)="askSuperior(details)">Send remark</button>
+                          </div>
+                        }
+                      }
+                      @if (canAskZsm) {
+                        <div class="col-12 border-top pt-3">
+                          <h6>Send a remark to the mapped ZSM</h6>
+                          @if (activityRecipients.length) {
+                            <div class="row g-2">
+                              <div class="col-md-5">
+                                <label class="form-label" [for]="'zsm-recipient-' + ticket.id">ZSM</label>
+                                <select class="form-select" [id]="'zsm-recipient-' + ticket.id"
+                                  [(ngModel)]="supportQuestionRecipientId"
+                                  [name]="'zsm-recipient-' + ticket.id">
+                                  <option value="">Select ZSM</option>
+                                  @for (zsm of activityRecipients; track zsm.userId) {
+                                    <option [value]="zsm.userId">{{ zsm.displayName }} — {{ zsm.roleName }}</option>
+                                  }
+                                </select>
+                              </div>
+                              <div class="col-md-7">
+                                <label class="form-label" [for]="'support-question-' + ticket.id">Remarks</label>
+                                <textarea class="form-control" [id]="'support-question-' + ticket.id" rows="2"
+                                  maxlength="2000" [(ngModel)]="supportQuestion"
+                                  [name]="'support-question-' + ticket.id"></textarea>
+                              </div>
+                              <div class="col-12">
+                                <button type="button" class="btn btn-outline-primary"
+                                  [disabled]="isSaving || !supportQuestion.trim() || !supportQuestionRecipientId"
+                                  (click)="askZsm(details)">Send remark</button>
+                              </div>
+                            </div>
+                          } @else {
+                            <div class="small text-muted">No mapped ZSM is available for this ticket's dealer.</div>
+                          }
+                        </div>
                       }
                       @if (details.history.length) {
                         <div class="col-12">
@@ -516,7 +664,7 @@
                       @if (isAdmin) {
                         <div class="col-12">
                           @if (assignmentOptionsLoading) {
-                            <span class="text-muted">Loading dealer hierarchy assignees…</span>
+                            <span class="text-muted">Loading configured SuperAdmin assignees…</span>
                           } @else if (assignmentOptions) {
                             <div class="small text-muted mb-2">
                               Department: <strong>{{ assignmentOptions.departmentName }}</strong>
@@ -526,7 +674,7 @@
                             </div>
                             @if (!assignmentOptions.hasHierarchyMapping) {
                               <div class="alert alert-warning py-2 mb-2">
-                                No unique Commando or Engineer is mapped to this dealer. SuperAdmins can still view and assign the ticket; add the dealer to the responsible employee in BG Employee Master.
+                                No employee hierarchy is mapped to this dealer. The two configured SuperAdmins can still view and assign the ticket.
                               </div>
                             }
                           }
@@ -645,15 +793,19 @@
               </tr>
             }
           } @empty {
-            @if (!isLoading) {
-              <tr><td [attr.colspan]="isAdmin || isSupportAgent ? 9 : 7" class="text-center text-muted py-4">No tickets found.</td></tr>
+            @if (!isLoading && !detailTicketId) {
+              <tr>
+                <td [attr.colspan]="ticketColumnCount" class="text-center text-muted py-4">
+                  {{ hasSearched || !(isAdmin || isEmployee || isDealer) ? 'No tickets found.' : 'Click Search to load tickets.' }}
+                </td>
+              </tr>
             }
           }
         </tbody>
       </table>
     </div>
   </div>
-  @if (tickets.length < totalTickets) {
+  @if (!detailTicketId && tickets.length < totalTickets) {
     <div class="text-center mt-3">
       <button type="button" class="btn btn-outline-primary" [disabled]="isLoading" (click)="loadMoreTickets()">
         {{ isLoading ? 'Loading…' : 'Load more tickets' }}

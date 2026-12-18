@@ -15,6 +15,16 @@ export class AuthGuard {
         private storageService: StorageService
     ) { }
 
+    canActivate(_route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean {
+        const currentUser = this.authService.currentUserValue;
+        if (!currentUser) {
+            this.router.navigate(['/login'], { queryParams: { returnUrl: state.url } });
+            return false;
+        }
+
+        return true;
+    }
+
     canActivateChild(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean {
         const currentUser = this.authService.currentUserValue;
 
@@ -26,19 +36,18 @@ export class AuthGuard {
         const requestedUrl = state.url;
         const requestedPath = requestedUrl.split(/[?#]/, 1)[0];
 
+        const role = (this.storageService.getRole() || '').toLowerCase().trim();
         if (requestedUrl === '/' || requestedUrl === '') {
             return true;
         }
-
-        const role = (this.storageService.getRole() || '').toLowerCase().trim();
-        if (requestedPath === '/api-tracking' && role !== 'superadmin') {
+        if (requestedPath === '/api-tracking' && role !== 'superadmin' && !this.storageService.isEmployeeRole()) {
             this.router.navigate(['/']);
             return false;
         }
 
-        // SuperAdmin / Admin can open every page - same rule the API applies
-        // to the sidebar (/api/menu), so menu and page access stay consistent.
-        if (role === 'superadmin' || role === 'admin') {
+        // Temporary access rule: Employee/BG Employee users have SuperAdmin-level
+        // page access until role-wise permissions are enabled for employees.
+        if (this.storageService.hasFullAccessRole()) {
             return true;
         }
 

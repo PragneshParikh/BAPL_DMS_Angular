@@ -117,6 +117,11 @@ export const routes: Routes = [
   { path: 'forgot-password', loadComponent: () => import('./components/account/forgot-password/forgot-password').then(m => m.ForgotPassword) },
   { path: 'reset-password', loadComponent: () => import('./components/account/reset-password/reset-password').then(m => m.ResetPassword) },
   {
+    path: 'employee/tickets',
+    redirectTo: 'support/tickets',
+    pathMatch: 'full'
+  },
+  {
     path: '', component: LayoutComponent,
     canActivateChild: [AuthGuard],
     data: { pageTabsWorkspace: true },

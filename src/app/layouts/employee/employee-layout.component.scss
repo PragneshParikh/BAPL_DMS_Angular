@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+.employee-layout {
+  --employee-accent: #245c9f;
+}
+
+.employee-layout ::ng-deep #page-topbar {
+  border-bottom: 3px solid var(--employee-accent);
+}
+
+.employee-layout ::ng-deep .navbar-brand-box {
+  background: #f8fbff;
+}
