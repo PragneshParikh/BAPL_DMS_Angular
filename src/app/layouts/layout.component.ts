@@ -10,12 +10,14 @@ import { RouterModule } from '@angular/router';
 import { HorizontalComponent } from './horizontal/horizontal.component';
 import { VerticalComponent } from './vertical/vertical.component';
 import { TwoColumnComponent } from './two-column/two-column.component';
+import { EmployeeLayoutComponent } from './employee/employee-layout.component';
+import { StorageService } from '../core/services/storage';
 
 @Component({
     selector: 'app-layout',
     templateUrl: './layout.component.html',
     styleUrls: ['./layout.component.scss'],
-    imports: [CommonModule, RouterModule, HorizontalComponent, VerticalComponent, TwoColumnComponent],
+    imports: [CommonModule, RouterModule, HorizontalComponent, VerticalComponent, TwoColumnComponent, EmployeeLayoutComponent],
     standalone: true
 })
 
@@ -26,7 +28,14 @@ export class LayoutComponent implements OnInit {
 
   layoutType!: string;
 
-  constructor(private store: Store<RootReducerState>) { }
+  constructor(
+    private store: Store<RootReducerState>,
+    private storage: StorageService
+  ) { }
+
+  isEmployeeLogin(): boolean {
+    return (this.storage.getRole() || '').trim().toLowerCase() === 'employee';
+  }
 
   ngOnInit(): void {
     this.store.select('layout').subscribe((data) => {

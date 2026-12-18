@@ -1,5 +1,6 @@
-<!-- Vertical layout -->
-@if(isVerticalLayoutRequested()){
+@if(isEmployeeLogin()){
+<app-employee-layout></app-employee-layout>
+} @else if(isVerticalLayoutRequested()){
 <app-vertical></app-vertical>
 }
 

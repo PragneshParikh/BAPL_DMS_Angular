@@ -1,5 +1,5 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
@@ -7,6 +7,9 @@ import {
   SupportTicketPage,
   SupportTicketLookup,
   SupportTicketAssignmentOptions,
+  SupportTicketAgent,
+  SupportTicketDealerOption,
+  SupportTicketActivityType,
   CreateSupportTicketResponse,
   UpdateSupportTicketResponse,
   SupportTicketCategoryMaster,
@@ -63,8 +66,21 @@ export class SupportTicketService {
     );
   }
 
-  getTickets(page = 1, pageSize = 100): Observable<SupportTicketPage> {
-    return this.http.get<SupportTicketPage>(this.baseUrl, { params: { page, pageSize } });
+  getDealerOptions(): Observable<SupportTicketDealerOption[]> {
+    return this.http.get<SupportTicketDealerOption[]>(`${this.baseUrl}/dealer-options`);
+  }
+
+  getTickets(
+    page = 1,
+    pageSize = 100,
+    filters: { dealerCode?: string; fromDate?: string; toDate?: string; search?: string } = {}
+  ): Observable<SupportTicketPage> {
+    let params = new HttpParams().set('page', page).set('pageSize', pageSize);
+    if (filters.dealerCode) params = params.set('dealerCode', filters.dealerCode);
+    if (filters.fromDate) params = params.set('fromDate', filters.fromDate);
+    if (filters.toDate) params = params.set('toDate', filters.toDate);
+    if (filters.search) params = params.set('search', filters.search);
+    return this.http.get<SupportTicketPage>(this.baseUrl, { params });
   }
 
   getTicketById(ticketId: string): Observable<SupportTicket> {
@@ -112,6 +128,26 @@ export class SupportTicketService {
   getAssignmentOptions(ticketId: string): Observable<SupportTicketAssignmentOptions> {
     return this.http.get<SupportTicketAssignmentOptions>(
       `${this.baseUrl}/${ticketId}/assignment-options`
+    );
+  }
+
+  getActivityRecipients(ticketId: string, supportQuestion = false): Observable<SupportTicketAgent[]> {
+    const params = new HttpParams().set('supportQuestion', supportQuestion);
+    return this.http.get<SupportTicketAgent[]>(
+      `${this.baseUrl}/${ticketId}/activity-recipients`,
+      { params }
+    );
+  }
+
+  addActivity(
+    ticketId: string,
+    activityType: SupportTicketActivityType,
+    message: string,
+    recipientUserIds: string[]
+  ): Observable<UpdateSupportTicketResponse> {
+    return this.http.post<UpdateSupportTicketResponse>(
+      `${this.baseUrl}/${ticketId}/activity`,
+      { activityType, message, recipientUserIds }
     );
   }
 

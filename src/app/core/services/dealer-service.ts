@@ -11,6 +11,10 @@ export class DealerService {
 
   constructor(private httpClient: HttpClient) { }
 
+  getAllDealers(): Observable<any[]> {
+    return this.httpClient.get<any[]>(`${this.baseUrl}/DealerMaster`);
+  }
+
   getDealerByPaged(
     searchTerm: string | null = null,
     pageIndex: number,

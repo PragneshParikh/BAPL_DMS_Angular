@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { forkJoin, Subscription } from 'rxjs';
 import { StorageService } from '../../core/services/storage';
@@ -14,6 +14,9 @@ import {
   SupportTicketPriority,
   SupportTicketNotification,
   SupportTicketStatus,
+  SupportTicketActivityType,
+  SupportTicketAgent,
+  SupportTicketDealerOption,
   ApplicationPermissionOption,
   ApplicationPermissionRequest
 } from './support-ticket.model';
@@ -46,7 +49,19 @@ export class SupportTickets implements OnInit, OnDestroy {
   totalTickets = 0;
   currentPage = 1;
   selectedTicket: SupportTicket | null = null;
+  hasSearched = false;
   assignmentOptions: SupportTicketAssignmentOptions | null = null;
+  dealerOptions: SupportTicketDealerOption[] = [];
+  activityRecipients: SupportTicketAgent[] = [];
+  selectedActivityRecipientIds: string[] = [];
+  filterDealerCode = '';
+  filterFromDate = '';
+  filterToDate = '';
+  filterSearchTerm = '';
+  employeeRemark = '';
+  superiorQuestion = '';
+  supportQuestion = '';
+  supportQuestionRecipientId = '';
   permissionOptions: ApplicationPermissionOption[] = [];
   myPermissionRequests: ApplicationPermissionRequest[] = [];
   permissionInbox: ApplicationPermissionRequest[] = [];
@@ -82,6 +97,9 @@ export class SupportTickets implements OnInit, OnDestroy {
   approvalReason = '';
   approvalNote = '';
   isAdmin = false;
+  canAskZsm = false;
+  isEmployee = false;
+  isDealer = false;
   isSupportAgent = false;
   isLoading = false;
   isSaving = false;
@@ -97,24 +115,38 @@ export class SupportTickets implements OnInit, OnDestroy {
   private successMessageTimeout: ReturnType<typeof setTimeout> | null = null;
   private attachmentPreviewRequestId = 0;
   private ticketRouteSubscription?: Subscription;
+  detailTicketId: string | null = null;
 
   constructor(
     private readonly ticketsApi: SupportTicketService,
     private readonly storage: StorageService,
     private readonly route: ActivatedRoute,
+    private readonly router: Router,
     private readonly sanitizer: DomSanitizer
   ) {}
 
   ngOnInit(): void {
     this.pendingTicketId = this.route.snapshot.queryParamMap.get('ticketId');
+    this.detailTicketId = this.pendingTicketId;
     this.ticketRouteSubscription = this.route.queryParamMap.subscribe(params => {
       const ticketId = params.get('ticketId');
-      if (!ticketId || ticketId === this.pendingTicketId) return;
+      this.detailTicketId = ticketId;
+      if (!ticketId) {
+        this.selectedTicket = null;
+        this.assignmentOptions = null;
+        return;
+      }
+      if (ticketId === this.pendingTicketId) return;
       this.pendingTicketId = ticketId;
       if (this.lookup) this.openLinkedTicket(ticketId);
     });
     const role = (this.storage.getRole() || '').trim().toLowerCase();
     this.isAdmin = role === 'admin' || role === 'superadmin';
+    this.isEmployee = role === 'employee';
+    this.isDealer = role === 'dealer';
+    const today = new Date();
+    this.filterFromDate = this.dateInputValue(new Date(today.getFullYear(), today.getMonth(), 1));
+    this.filterToDate = this.dateInputValue(today);
     this.loadPage();
   }
 
@@ -173,6 +205,11 @@ export class SupportTickets implements OnInit, OnDestroy {
     return !this.isAdmin && !this.isSupportAgent && !!this.lookup?.dealer;
   }
 
+  get ticketColumnCount(): number {
+    return 7 + (this.isAdmin || this.isSupportAgent ? 2 : 0) +
+      (this.isAdmin || this.isEmployee ? 1 : 0);
+  }
+
   toggleCreateForm(): void {
     if (this.showCreateForm) {
       this.showCreateForm = false;
@@ -194,7 +231,8 @@ export class SupportTickets implements OnInit, OnDestroy {
       next: lookup => {
         this.lookup = lookup;
         this.isSupportAgent = lookup.isSupportAgent;
-        this.loadApplicationPermissionWorkflow();
+        this.canAskZsm = lookup.canAskZsm;
+        if (!this.isEmployee) this.loadApplicationPermissionWorkflow();
         const selectedLocationIsValid = this.ticketLocations.some(
           location => location.locationCode === this.selectedLocationCode
         );
@@ -203,7 +241,22 @@ export class SupportTickets implements OnInit, OnDestroy {
             ? this.ticketLocations[0].locationCode
             : '';
         }
-        this.loadTickets();
+        if (this.isAdmin || this.isEmployee) {
+          this.ticketsApi.getDealerOptions().subscribe({
+            next: options => {
+              this.dealerOptions = options;
+              this.finishPageLoad();
+            },
+            error: error => {
+              this.errorMessage = this.errorText(error, 'Could not load mapped dealers.');
+              this.isLoading = false;
+            }
+          });
+        } else if (this.isDealer) {
+          this.finishPageLoad();
+        } else {
+          this.loadTickets();
+        }
       },
       error: error => {
         this.errorMessage = this.errorText(error, 'Could not load ticketing information.');
@@ -212,9 +265,18 @@ export class SupportTickets implements OnInit, OnDestroy {
     });
   }
 
-  loadTickets(): void {
+  private finishPageLoad(): void {
+    this.isLoading = false;
+    if (this.pendingTicketId) this.openLinkedTicket(this.pendingTicketId);
+  }
+
+  loadTickets(reset = true): void {
     this.isLoading = true;
-    this.ticketsApi.getTickets(1, this.pageSize).subscribe({
+    if (reset) {
+      this.tickets = [];
+      this.currentPage = 1;
+    }
+    this.ticketsApi.getTickets(1, this.pageSize, this.ticketFilters).subscribe({
       next: page => {
         this.tickets = page?.items ?? [];
         this.totalTickets = page?.totalCount ?? this.tickets.length;
@@ -231,6 +293,68 @@ export class SupportTickets implements OnInit, OnDestroy {
         this.isLoading = false;
       }
     });
+  }
+
+  get ticketFilters(): { dealerCode?: string; fromDate?: string; toDate?: string; search?: string } {
+    return {
+      dealerCode: this.isAdmin || this.isEmployee ? this.filterDealerCode || undefined : undefined,
+      fromDate: this.isAdmin || this.isEmployee || this.isDealer ? this.filterFromDate || undefined : undefined,
+      toDate: this.isAdmin || this.isEmployee || this.isDealer ? this.filterToDate || undefined : undefined,
+      search: this.filterSearchTerm.trim() || undefined
+    };
+  }
+
+  applyFilters(): void {
+    if (this.filterFromDate && this.filterToDate && this.filterFromDate > this.filterToDate) {
+      this.errorMessage = 'The start date must be on or before the end date.';
+      return;
+    }
+    this.selectedTicket = null;
+    this.errorMessage = '';
+    this.hasSearched = true;
+    this.loadTickets();
+  }
+
+  openTicketDetails(ticket: SupportTicket): void {
+    this.detailTicketId = ticket.id;
+    this.router.navigate(['/support/tickets'], {
+      queryParams: { ticketId: ticket.id }
+    });
+  }
+
+  closeTicketDetails(): void {
+    this.selectedTicket = null;
+    this.assignmentOptions = null;
+    this.detailTicketId = null;
+    this.pendingTicketId = null;
+    if (!this.hasSearched) {
+      this.tickets = [];
+      this.totalTickets = 0;
+    }
+    this.router.navigate(['/support/tickets'], {
+      queryParams: {}
+    });
+  }
+
+  tatDays(ticket: SupportTicket): number {
+    const created = new Date(ticket.createdAt);
+    const startOfCreatedDay = new Date(created.getFullYear(), created.getMonth(), created.getDate());
+    const today = new Date();
+    const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    return Math.max(0, Math.floor(
+      (startOfToday.getTime() - startOfCreatedDay.getTime()) / 86_400_000
+    ));
+  }
+
+  hasTatAlert(ticket: SupportTicket): boolean {
+    return !['Completed', 'Rejected', 'Closed'].includes(ticket.status) && this.tatDays(ticket) > 3;
+  }
+
+  private dateInputValue(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   get selectedPermissionOption(): ApplicationPermissionOption | undefined {
@@ -354,7 +478,7 @@ export class SupportTickets implements OnInit, OnDestroy {
     if (this.isLoading || this.tickets.length >= this.totalTickets) return;
     const nextPage = this.currentPage + 1;
     this.isLoading = true;
-    this.ticketsApi.getTickets(nextPage, this.pageSize).subscribe({
+    this.ticketsApi.getTickets(nextPage, this.pageSize, this.ticketFilters).subscribe({
       next: page => {
         const existingTicketIds = new Set(this.tickets.map(ticket => ticket.id));
         this.tickets = [
@@ -487,14 +611,10 @@ export class SupportTickets implements OnInit, OnDestroy {
 
   selectTicket(ticket: SupportTicket): void {
     this.errorMessage = '';
-    if (this.selectedTicket?.id === ticket.id) {
-      this.selectedTicket = null;
-      this.assignmentOptions = null;
-      this.assignmentOptionsLoading = false;
-      return;
-    }
+    if (this.selectedTicket?.id === ticket.id) return;
 
     this.selectedTicket = ticket;
+    this.isLoading = true;
     this.assignmentOptions = null;
     this.assignmentOptionsLoading = false;
     this.assignedUserId = ticket.assignedUser?.userId ?? '';
@@ -505,11 +625,13 @@ export class SupportTickets implements OnInit, OnDestroy {
       next: details => {
         if (this.selectedTicket?.id !== ticket.id) return;
         this.activateTicket(details);
+        this.isLoading = false;
       },
       error: error => {
         if (this.selectedTicket?.id === ticket.id) {
           this.errorMessage = this.errorText(error, 'Could not load ticket details.');
         }
+        this.isLoading = false;
       }
     });
   }
@@ -522,13 +644,16 @@ export class SupportTickets implements OnInit, OnDestroy {
       return;
     }
 
+    this.isLoading = true;
     this.ticketsApi.getTicketById(ticketId).subscribe({
       next: details => {
         this.tickets = [details, ...this.tickets.filter(ticket => ticket.id !== details.id)];
         this.activateTicket(details);
+        this.isLoading = false;
       },
       error: error => {
         this.errorMessage = this.errorText(error, 'Could not load the linked ticket.');
+        this.isLoading = false;
       }
     });
   }
@@ -539,6 +664,10 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.statusUpdate = this.statusOptions(ticket)[0] ?? ticket.status;
     this.statusNote = '';
     this.reopenReason = '';
+    this.employeeRemark = '';
+    this.superiorQuestion = '';
+    this.supportQuestion = '';
+    this.loadActivityRecipients(ticket);
     if (this.isAdmin) this.loadAssignmentOptions(ticket.id);
     this.ticketsApi.markRead(ticket.id).subscribe({
       next: () => {
@@ -612,13 +741,14 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   canRequestApproval(ticket: SupportTicket): boolean {
-    return this.isSupportAgent && ticket.approval?.status !== 'Pending';
+    return this.isSupportAgent && !this.isEmployee && ticket.approval?.status !== 'Pending';
   }
 
   canDecideApproval(ticket: SupportTicket): boolean {
     const approval = ticket.approval;
     return approval?.status === 'Pending' &&
-      (this.isAdmin || approval.currentApproverUserId === this.storage.getUserId());
+      (this.isAdmin || (!this.isEmployee &&
+        approval.currentApproverUserId === this.storage.getUserId()));
   }
 
   requestApproval(ticket: SupportTicket): void {
@@ -690,7 +820,101 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   canUpdateTicket(ticket: SupportTicket): boolean {
-    return this.isAdmin || ticket.assignedUser?.userId === this.storage.getUserId();
+    return this.isAdmin || (!this.isEmployee &&
+      ticket.assignedUser?.userId === this.storage.getUserId());
+  }
+
+  loadActivityRecipients(ticket: SupportTicket): void {
+    if (!this.canAskZsm && !this.isEmployee) return;
+    this.activityRecipients = [];
+    this.selectedActivityRecipientIds = [];
+    this.supportQuestionRecipientId = '';
+    this.ticketsApi.getActivityRecipients(ticket.id, this.canAskZsm).subscribe({
+      next: recipients => {
+        if (this.selectedTicket?.id !== ticket.id) return;
+        this.activityRecipients = recipients;
+      },
+      error: error => {
+        if (this.selectedTicket?.id === ticket.id) {
+          this.errorMessage = this.errorText(error, 'Could not load reporting contacts.');
+        }
+      }
+    });
+  }
+
+  saveEmployeeRemark(ticket: SupportTicket): void {
+    this.saveActivity(ticket, 'EmployeeRemark', this.employeeRemark, [], 'Remark saved.');
+  }
+
+  askSuperior(ticket: SupportTicket): void {
+    this.saveActivity(
+      ticket,
+      'AskSuperior',
+      this.superiorQuestion,
+      this.selectedActivityRecipientIds,
+      'Remark sent to the selected reporting managers.'
+    );
+  }
+
+  toggleActivityRecipient(userId: string, selected: boolean): void {
+    this.selectedActivityRecipientIds = selected
+      ? [...new Set([...this.selectedActivityRecipientIds, userId])]
+      : this.selectedActivityRecipientIds.filter(id => id !== userId);
+  }
+
+  askZsm(ticket: SupportTicket): void {
+    this.saveActivity(
+      ticket,
+      'SupportQuestion',
+      this.supportQuestion,
+      this.supportQuestionRecipientId ? [this.supportQuestionRecipientId] : [],
+      'Remark sent to the selected ZSM.'
+    );
+  }
+
+  private saveActivity(
+    ticket: SupportTicket,
+    activityType: SupportTicketActivityType,
+    message: string,
+    recipientUserIds: string[],
+    successMessage: string
+  ): void {
+    if (!message.trim()) {
+      this.errorMessage = 'Enter a message before saving.';
+      return;
+    }
+    if (activityType !== 'EmployeeRemark' && !recipientUserIds.length) {
+      this.errorMessage = 'Select at least one recipient.';
+      return;
+    }
+    this.isSaving = true;
+    this.errorMessage = '';
+    this.clearNotificationResult();
+    this.ticketsApi.addActivity(ticket.id, activityType, message.trim(), recipientUserIds).subscribe({
+      next: response => {
+        this.isSaving = false;
+        this.showSuccessMessage(successMessage);
+        this.showNotificationResult(response.notification);
+        response.ticket.hasUnreadUpdates = false;
+        response.ticket.unreadActivityCount = 0;
+        this.selectedTicket = response.ticket;
+        this.tickets = this.tickets.map(item =>
+          item.id === response.ticket.id ? response.ticket : item);
+        if (activityType === 'EmployeeRemark') this.employeeRemark = '';
+        if (activityType === 'AskSuperior') {
+          this.superiorQuestion = '';
+          this.selectedActivityRecipientIds = [];
+        }
+        if (activityType === 'SupportQuestion') {
+          this.supportQuestion = '';
+          this.supportQuestionRecipientId = '';
+        }
+        this.ticketsApi.markRead(ticket.id).subscribe({
+          error: error => console.error('Unable to mark ticket as read.', error)
+        });
+      },
+      error: error => this.actionFailed(error, 'Could not save this ticket update.')
+    });
   }
 
   reopen(ticket: SupportTicket): void {

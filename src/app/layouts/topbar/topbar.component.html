@@ -560,7 +560,7 @@
                             <span class="tb-avatar">{{ profileInitial }}</span>
                             <span class="text-start ms-2 d-none d-xl-block tb-user">
                                 <span class="tb-user-name" [title]="profileName">{{ profileName }}</span>
-                                <span class="tb-user-sub" [title]="profileCodes.join(', ')">{{ profileSub }}</span>
+                                <span class="tb-user-sub" [title]="profileSub">{{ profileSub }}</span>
                             </span>
                         </span>
                     </button>
@@ -573,8 +573,9 @@
                                 <div class="tb-profile-role" *ngIf="profileRole">{{ profileRole }}</div>
                             </div>
                         </div>
-                        <div class="tb-profile-row" *ngIf="userData?.employeeCode">
-                            <span>Employee Code</span><b>{{ userData?.employeeCode }}</b>
+                        <div class="tb-profile-row" *ngIf="profileEmployeeCode">
+                            <span>{{ userData?.bgEmployeeCode ? 'BG Employee Code' : 'Employee Code' }}</span>
+                            <b>{{ profileEmployeeCode }}</b>
                         </div>
                         <!-- 03.12.2026 multi-dealer login: pages work for one dealer at a time -->
                         <div class="tb-profile-row" *ngIf="profileCodes.length > 1">
@@ -582,7 +583,7 @@
                             <b class="d-flex align-items-center gap-1">{{ workingDealer }}
                                 <a href="javascript:void(0)" class="small fw-normal" (click)="openMappedDealers()">Change</a></b>
                         </div>
-                        <div class="tb-profile-row" *ngIf="profileCodes.length === 1 && !userData?.employeeCode">
+                        <div class="tb-profile-row" *ngIf="profileCodes.length === 1 && !profileEmployeeCode">
                             <span>Dealer Code</span><b>{{ profileCodes[0] }}</b>
                         </div>
                         <div class="tb-profile-row">
