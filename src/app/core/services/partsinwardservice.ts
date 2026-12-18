@@ -68,4 +68,18 @@ export class PartsInwardService {
 
     return this.httpClient.get(`${this.baseUrl}/parts-inward/DownloadPartsInwardExcel`, { params, responseType: 'blob' });
   }
+
+  // deleteInvoice(invoiceNo: string): Observable<any> {
+  //   return this.httpClient.post(
+  //     `${this.baseUrl}/parts-inward/DeleteInvoice?invoiceNo=${encodeURIComponent(invoiceNo)}`,
+  //     {}
+  //   );
+  // }
+
+  deleteSelectedInvoices(invoiceNos: string[], fromNotification: boolean = false): Observable<any> {
+    return this.httpClient.post(
+      `${this.baseUrl}/parts-inward/DeleteSelectedInvoices?fromNotification=${fromNotification}`,
+      invoiceNos
+    );
+  }
 }

@@ -83,6 +83,33 @@
 
                 </form>
 
+               <!-- @if (isAdminOrSuperAdmin) {
+                <hr class="my-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-xl-3 col-lg-4 col-md-6">
+                        <label class="form-label">Delete Part Invoice (Invoice No)</label>
+                        <input type="text"
+                               class="form-control form-control-sm"
+                               placeholder="Enter Invoice No..."
+                               [(ngModel)]="deleteInvoiceNo"
+                               [ngModelOptions]="{ standalone: true }"
+                               [disabled]="deletingInvoice"
+                               (keydown.enter)="onDeletePartInvoice()">
+                    </div>
+                    <div class="col-auto">
+                        <button type="button"
+                                class="btn btn-danger btn-sm"
+                                [disabled]="deletingInvoice || !deleteInvoiceNo.trim()"
+                                (click)="onDeletePartInvoice()">
+                            @if (deletingInvoice) {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            Delete
+                        </button>
+                    </div>
+                </div>
+                } -->
+
             </div>
         </div>
 
@@ -90,12 +117,32 @@
         <div class="card">
             <div class="card-body">
                 <!-- Table -->
+                 @if (isAdminOrSuperAdmin && selectedInvoiceNos.size > 0) {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-medium text-muted">{{ selectedInvoiceNos.size }} invoice(s) selected</span>
+                    <button type="button" class="btn btn-danger btn-sm"
+                            [disabled]="deletingSelected"
+                            (click)="deleteSelectedInvoices()">
+                        <i class="ri-delete-bin-line me-1"></i>
+                        Delete Selected
+                    </button>
+                </div>
+                }
                 <div class="table-responsive">
 
                     <table class="table table-bordered table-sm table-striped align-middle text-nowrap mb-0">
 
                         <thead class="table-light sticky-top" style="z-index: 1;">
                             <tr>
+
+                                @if (isAdminOrSuperAdmin) {
+                                <th style="width: 36px;">
+                                    <input type="checkbox" class="form-check-input"
+                                           [checked]="allUnsoldSelected"
+                                           (change)="toggleSelectAll($event)">
+                                </th>
+                                }
+
                                 <th>Sr No</th>
                                 <th>Invoice No</th>
                                 <th>Invoice Date</th>
@@ -122,6 +169,16 @@
                             <!-- Data Rows -->
                             <tr *ngFor="let item of partsInwardData; let i = index" (dblclick)="goToInvoice(item)" (click)="goToInvoice(item)"
                                 style="cursor: pointer;">
+
+                                @if (isAdminOrSuperAdmin) {
+                                <td (click)="$event.stopPropagation()">
+                                    <input type="checkbox" class="form-check-input"
+                                           [disabled]="isRowSold(item)"
+                                           [checked]="isSelected(item)"
+                                           (change)="toggleRowSelection(item, $event)">
+                                </td>
+                                }
+
                                 <td>{{ i + 1 }}</td>
                                 <td>{{ item.invoiceNo }}</td>
                                 <td>{{ item.invoiceDate | date:'dd-MM-yyyy'}}</td>
@@ -133,6 +190,13 @@
                                 <td class="text-end">{{ item.totalAmount }}</td>
                                 <td class="text-end">{{ item.totalQty }}</td>
                                 <td class="text-end">{{ item.gst }}%</td>
+
+                                <td>
+                                    <span class="badge" [ngClass]="isRowSold(item) ? 'bg-danger' : 'bg-success'">
+                                        {{ isRowSold(item) ? 'Sold' : 'Not Sold' }}
+                                    </span>
+                                </td>
+                                
                             </tr>
                         </tbody>
                     </table>

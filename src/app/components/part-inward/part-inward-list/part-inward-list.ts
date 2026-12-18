@@ -26,6 +26,12 @@ export class PartInwardList implements OnInit {
   readonly SUBMENU_ID = 99;
   canDownload = false;
 
+  isAdminOrSuperAdmin: boolean = false;
+  // deleteInvoiceNo: string = '';
+  selectedInvoiceNos = new Set<string>();
+  deletingSelected: boolean = false;
+  // deletingInvoice: boolean = false;
+
   dealerCode: string = '';
   isSuperAdmin: boolean = false;
 
@@ -52,6 +58,31 @@ export class PartInwardList implements OnInit {
     if (!this.isSuperAdmin) {
       this.dealerCode = this.storageService.getDealerCode();
     }
+
+    // const user = this.storageService.getUser?.() || JSON.parse(localStorage.getItem('currentUser') || '{}');
+    // const roles: string[] = Array.isArray(user?.roles) && user.roles.length
+    //   ? user.roles
+    //   : (user?.role ? [user.role] : []);
+
+    // this.isAdminOrSuperAdmin =
+    //   this.isSuperAdmin ||
+    //   !!user?.employeeCode ||
+    //   roles.some((r: string) =>
+    //     ['superadmin', 'admin', 'administrator'].includes((r || '').toString().trim().toLowerCase())
+    //   );
+
+    const user = this.storageService.getUser?.() || JSON.parse(localStorage.getItem('currentUser') || '{}');
+    const roles: string[] = Array.isArray(user?.roles) && user.roles.length
+      ? user.roles
+      : (user?.role ? [user.role] : []);
+
+    this.isAdminOrSuperAdmin =
+      this.isSuperAdmin ||
+      !!user?.employeeCode ||
+      roles.some((r: string) =>
+        ['superadmin', 'admin', 'administrator'].includes((r || '').toString().trim().toLowerCase())
+      );
+
     this.initDefaultDates();
 
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);   // ADDED
@@ -234,6 +265,133 @@ export class PartInwardList implements OnInit {
       },
       complete: () => {
         this.loader.hide();
+      }
+    });
+  }
+
+  // onDeletePartInvoice(): void {
+  //   const invoiceNo = (this.deleteInvoiceNo || '').trim();
+  //   if (!invoiceNo || this.deletingInvoice) {
+  //     return;
+  //   }
+
+  //   this.deletingInvoice = true;
+  //   this.loader.show();
+
+  //   this.partsInwardService.deleteInvoice(invoiceNo).subscribe({
+  //     next: (res: any) => {
+  //       this.deletingInvoice = false;
+  //       this.loader.hide();
+
+  //       const isValid = res?.valid === true || res?.Valid === true;
+  //       const message = res?.description || res?.Description || res?.message;
+
+  //       if (isValid) {
+  //         this.deleteInvoiceNo = '';
+  //         this.toast.show(message || `Invoice ${invoiceNo} deleted successfully.`, {
+  //           classname: 'bg-success text-white',
+  //           delay: 4000
+  //         });
+  //         if (this.partInwardfilterForm?.valid) {
+  //           this.getPartsInwardDetails();
+  //         }
+  //       } else {
+  //         this.toast.show(message || 'Part already sold for this invoice. Cannot delete.', {
+  //           classname: 'bg-danger text-white',
+  //           delay: 5000
+  //         });
+  //       }
+  //     },
+  //     error: (err: any) => {
+  //       this.deletingInvoice = false;
+  //       this.loader.hide();
+
+  //       const message =
+  //         err?.error?.description ||
+  //         err?.error?.Description ||
+  //         err?.error?.message ||
+  //         'Failed to delete part invoice.';
+
+  //       this.toast.show(message, {
+  //         classname: 'bg-danger text-white',
+  //         delay: 5000
+  //       });
+  //     }
+  //   });
+  // }
+
+  isRowSold(item: any): boolean {
+    return Boolean(item?.isSold || item?.IsSold);
+  }
+
+  isSelected(item: any): boolean {
+    return !!item?.invoiceNo && this.selectedInvoiceNos.has(item.invoiceNo);
+  }
+
+  toggleRowSelection(item: any, event: any): void {
+    if (this.isRowSold(item) || !item?.invoiceNo) return;
+    if (event?.target?.checked) {
+      this.selectedInvoiceNos.add(item.invoiceNo);
+    } else {
+      this.selectedInvoiceNos.delete(item.invoiceNo);
+    }
+  }
+
+  toggleSelectAll(event: any): void {
+    const checked = !!event?.target?.checked;
+    this.selectedInvoiceNos.clear();
+    if (checked) {
+      for (const item of this.partsInwardData || []) {
+        if (!this.isRowSold(item) && item?.invoiceNo) {
+          this.selectedInvoiceNos.add(item.invoiceNo);
+        }
+      }
+    }
+  }
+
+  get allUnsoldSelected(): boolean {
+    const unsold = (this.partsInwardData || []).filter(x => !this.isRowSold(x) && x?.invoiceNo);
+    return unsold.length > 0 && unsold.every(x => this.selectedInvoiceNos.has(x.invoiceNo));
+  }
+
+  deleteSelectedInvoices(): void {
+    const list = Array.from(this.selectedInvoiceNos);
+    if (!list.length || this.deletingSelected) return;
+
+    this.deletingSelected = true;
+    this.loader.show();
+
+    this.partsInwardService.deleteSelectedInvoices(list, false).subscribe({
+      next: (res: any) => {
+        this.deletingSelected = false;
+        this.loader.hide();
+
+        const ok = res?.valid === true || res?.Valid === true;
+        const msg = res?.description || res?.Description || res?.message;
+
+        if (ok) {
+          this.partsInwardData = (this.partsInwardData || []).filter(
+            x => !list.includes(x.invoiceNo)
+          );
+          this.selectedInvoiceNos.clear();
+          this.toast.show(msg || 'Selected invoice(s) deleted successfully.', {
+            classname: 'bg-success text-white',
+            delay: 4000
+          });
+        } else {
+          this.toast.show(msg || 'Cannot delete sold invoice(s).', {
+            classname: 'bg-danger text-white',
+            delay: 5000
+          });
+        }
+      },
+      error: (err: any) => {
+        this.deletingSelected = false;
+        this.loader.hide();
+        this.toast.show(
+          err?.error?.description || err?.error?.message || 'Error deleting selected invoices.',
+          { classname: 'bg-danger text-white', delay: 5000 }
+        );
       }
     });
   }
