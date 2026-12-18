@@ -118,6 +118,16 @@ export class StorageService {
         return localStorage.getItem('role') || '';
     }
 
+    isEmployeeRole(): boolean {
+        const normalizedRole = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
+        return normalizedRole === 'employee' || normalizedRole === 'bgemployee';
+    }
+
+    hasFullAccessRole(): boolean {
+        const normalizedRole = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
+        return normalizedRole === 'superadmin' || normalizedRole === 'admin' || this.isEmployeeRole();
+    }
+
     setSelectedModule(module: string) {
         const encoded = this.encode(module);
         localStorage.setItem('selectedModule', encoded);

@@ -28,16 +28,13 @@ export class MenuAccessService {
   // menuRights array — even if it's populated (e.g. stale from a previous
   // dealer session, or the backend happens to return rows for this role
   // too). This check must run BEFORE anything looks at rights.length.
-  private isDealerRole(): boolean {
+  private isRestrictedRole(): boolean {
     const role = (this.storageService.getRole() || '').toLowerCase().trim();
-    // 27.11.2026 - BG employees (login role Employee) also follow their rights: the role / employee-wise
-    // rights set in Role Menu Rights now decide their Add / Edit / Delete / Print buttons.
-    // 27.11.2026 - same rule as AuthGuard: everyone except SuperAdmin / Admin follows the rights
-    return !!role && role !== 'superadmin' && role !== 'admin';
+    return !!role && !this.storageService.hasFullAccessRole();
   }
 
   hasPermission(subMenuId: number, bit: MenuPermissionBit): boolean {
-    if (!this.isDealerRole()) {
+    if (!this.isRestrictedRole()) {
       return true;
     }
 

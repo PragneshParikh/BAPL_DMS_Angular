@@ -18,6 +18,11 @@ export interface SupportTicketDealer {
   email: string;
 }
 
+export interface SupportTicketDealerOption {
+  dealerCode: string;
+  dealerName: string;
+}
+
 export interface SupportTicketLocation {
   locationCode: string;
   locationName: string;
@@ -60,6 +65,8 @@ export interface SupportTicketAgent {
   hierarchyOrder: number;
 }
 
+export type SupportTicketActivityType = 'EmployeeRemark' | 'AskSuperior' | 'SupportQuestion';
+
 export interface SupportTicketAssignmentOptions {
   departmentName: string;
   zoneNames: string[];
@@ -74,6 +81,7 @@ export interface SupportTicketLookup {
   priorities: SupportTicketPriority[];
   statuses: SupportTicketStatus[];
   isSupportAgent: boolean;
+  canAskZsm: boolean;
 }
 
 export interface SupportTicketAttachment {
@@ -163,6 +171,7 @@ export interface SupportTicketNotificationItem {
   status: string;
   updatedAt: string;
   unreadActivityCount: number;
+  latestUpdate?: string | null;
 }
 
 export interface CreateSupportTicketResponse {

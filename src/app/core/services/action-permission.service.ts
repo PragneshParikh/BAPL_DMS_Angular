@@ -75,7 +75,7 @@ export class ActionPermissionService {
 
   private permission(): number {
     const role = (this.storage.getRole() || '').toLowerCase().trim();
-    if (!role || role === 'superadmin' || role === 'admin') return 31;
+    if (!role || this.storage.hasFullAccessRole()) return 31;
     const id = this.currentSubMenuId();
     if (!id) return 31;                       // dashboard / pages without a SubMenuId
     const rights = this.storage.getMenuRights() || [];
