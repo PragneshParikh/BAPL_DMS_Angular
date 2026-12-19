@@ -25,6 +25,8 @@ export interface RoleSubMenuRight {
   moduleName?: string | null;
   serialNo?: number | null;
   permission: number;
+  /** 19.12.2026 set on a sub-page (3rd level): the page it sits under */
+  parentSubMenuId?: number | null;
 }
 
 export interface RoleMenuGroup {

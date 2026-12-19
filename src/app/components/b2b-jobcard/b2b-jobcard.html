@@ -4,6 +4,14 @@
   <span class="badge bg-light text-dark border">Source: JobCardScanner</span>
 </div>
 
+<!-- 19.12.2026 opened from a dashboard count -->
+@if (filter.statusGroup) {
+<div class="alert alert-info py-2 d-flex align-items-center justify-content-between">
+  <span><i class="ri-filter-3-line me-1"></i>From dashboard: <b>{{ drillLabel }}</b> · {{ drillRange }} · {{ totalRecords }} job card(s)</span>
+  <button type="button" class="btn btn-sm btn-light border" (click)="clearDrill()"><i class="ri-close-line me-1"></i>Show all</button>
+</div>
+}
+
 <!-- Filter Card -->
 <div class="card">
   <div class="card-body">

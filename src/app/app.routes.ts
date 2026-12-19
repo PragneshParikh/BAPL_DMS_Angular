@@ -160,6 +160,9 @@ export const routes: Routes = [
       { path: 'b2bjobcards/add', component: AddB2BJobcard, data: [160] },
       { path: 'b2bjobcards/:id', component: AddB2BJobcard, data: [160] },
       { path: 'b2b-jobcard', redirectTo: 'b2bjobcards', pathMatch: 'full' },
+      // 19.12.2026 B2B Repair Bills / Material Transfers (JobCardScanner, read-only) - MenuMaster 180 / 181
+      { path: 'b2b-repair-bill-list', data: [180], loadComponent: () => import('./components/b2b-docs/b2b-repair-bill-list').then(m => m.B2BRepairBillList) },
+      { path: 'b2b-material-transfer', data: [181], loadComponent: () => import('./components/b2b-docs/b2b-material-transfer-list').then(m => m.B2BMaterialTransferList) },
       { path: 'add-vehicle-sale-bill/delivery-certificate/:id', data: [22], loadComponent: () => import('./components/Reports/delivery-certificate/delivery-certificate').then(m => m.DeliveryCertificate) },
       { path: 'add-vehicle-sale-bill/performaInvoice/:saleBillNo', component: PerformaInvoice, data: [27] },
       { path: 'chassis-search', data: [39], loadComponent: () => import('../app/components/chassis-search/chassis-search').then(m => m.ChassisSearch) },
@@ -336,6 +339,10 @@ export const routes: Routes = [
       { path: 'stock-analytics', data: [135], loadComponent: () => import('./components/dashboard/stock-analytics/stock-analytics').then(m => m.StockAnalytics) },
       // Job Card Dashboard (MenuMaster 138, WorkShop) and Account Dashboard (MenuMaster 144, Account) - both under Dashboard (131)
       { path: 'workshop-analytics', data: [138], loadComponent: () => import('./components/dashboard/workshop-analytics/workshop-analytics').then(m => m.WorkshopAnalytics) },
+      // 19.12.2026 separate B2C / B2B Job Card dashboards (job cards + Material Transfer + Repair Bill). Same right as the Job Card Dashboard (138)
+      // until their own MenuMaster rows exist - then put the new SubMenuIds here.
+      { path: 'b2c-jobcard-dashboard', data: [138], loadComponent: () => import('./components/dashboard/jobcard-type-dashboard/jobcard-type-dashboard').then(m => m.B2cJobCardDashboard) },
+      { path: 'b2b-jobcard-dashboard', data: [138], loadComponent: () => import('./components/dashboard/jobcard-type-dashboard/jobcard-type-dashboard').then(m => m.B2bJobCardDashboard) },
       { path: 'account-dashboard', data: [144], loadComponent: () => import('./components/dashboard/account-analytics/account-analytics').then(m => m.AccountAnalytics) },
       // Cogxim (old DMS) sale register Excel import - MenuMaster 137 (Utility). API allows Admin/SuperAdmin only.
       { path: 'vehicle-sale-import', data: [137], loadComponent: () => import('./components/vehicle-sale-import/vehicle-sale-import').then(m => m.VehicleSaleImport) },

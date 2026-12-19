@@ -110,10 +110,32 @@ export class MenuMasterPanel implements OnInit {
       .sort((a, b) => (a.serialNo ?? 999) - (b.serialNo ?? 999) || a.menuName.localeCompare(b.menuName));
   }
 
+  /** 19.12.2026 pages of the selected menu, each followed by its own sub-pages (3rd level) */
   get pages(): MenuAdminRow[] {
     const q = (this.pageSearch || this.menuSearch).trim().toLowerCase();
-    return this.pagesOf(this.selectedMenuId)
-      .filter(p => !q || `${p.menuName} ${p.pathName ?? ''} ${p.moduleName ?? ''} ${p.id}`.toLowerCase().includes(q));
+    const hit = (p: MenuAdminRow) => !q || `${p.menuName} ${p.pathName ?? ''} ${p.moduleName ?? ''} ${p.id}`.toLowerCase().includes(q);
+    const list: MenuAdminRow[] = [];
+    for (const p of this.pagesOf(this.selectedMenuId)) {
+      const subs = this.pagesOf(p.id).filter(hit);
+      if (hit(p) || subs.length) list.push(p, ...subs);
+    }
+    return list;
+  }
+
+  /** a sub-page (3rd level) in the pages table */
+  isSub(p: MenuAdminRow): boolean { return p.parentMenuId !== null && p.parentMenuId !== this.selectedMenuId; }
+
+  hasSubPages(p: MenuAdminRow): boolean { return this.rows.some(r => r.parentMenuId === p.id); }
+
+  /** top-level menu a row belongs to */
+  private topOf(id: number | null): number | null {
+    let row = this.rows.find(r => r.id === id);
+    while (row && row.parentMenuId !== null) {
+      const up = this.rows.find(r => r.id === row!.parentMenuId);
+      if (!up) break;
+      row = up;
+    }
+    return row?.id ?? id;
   }
 
   /** Pages whose parent no longer exists (cannot show in the sidebar). */
@@ -161,6 +183,15 @@ export class MenuMasterPanel implements OnInit {
     if (sa?.id) this.newPageRoles[sa.id] = ALL_RIGHTS;
   }
 
+  /** 19.12.2026 new page under a page (Menu > Page > Sub-page) */
+  newSubPage(parent: MenuAdminRow): void {
+    this.newPage();
+    if (this.form) {
+      this.form.parentMenuId = parent.id;
+      this.form.moduleName = (parent.moduleName ?? '').toLowerCase();
+    }
+  }
+
   edit(r: MenuAdminRow): void {
     this.rolesFor = null;
     this.lastCreated = null;
@@ -172,14 +203,38 @@ export class MenuMasterPanel implements OnInit {
 
   get isPageForm(): boolean { return !!this.form && this.form.parentMenuId !== null; }
 
-  /** Parents a page can go under: top-level menus (never itself). */
+  /** Parents a page can go under: top-level menus and, 19.12.2026, their pages (a sub-page; never itself). */
   get parentOptions(): MenuAdminRow[] {
-    return this.topMenus.filter(m => m.id !== this.form?.id);
+    const self = this.form?.id ?? null;
+    const selfHasSubs = self !== null && this.rows.some(r => r.parentMenuId === self);
+    const list: MenuAdminRow[] = [];
+    for (const m of this.topMenus) {
+      if (m.id === self) continue;
+      list.push(m);
+      if (selfHasSubs) continue;   // a page with sub-pages cannot go under another page
+      list.push(...this.pagesOf(m.id).filter(p => p.id !== self));
+    }
+    return list;
   }
 
-  /** Editing a menu that has pages: it must stay top-level. */
+  parentLabel(p: MenuAdminRow): string {
+    if (p.parentMenuId === null) return `Page under: ${p.menuName}`;
+    const top = this.rows.find(r => r.id === p.parentMenuId);
+    return `Sub-page under: ${top ? top.menuName + ' › ' : ''}${p.menuName}`;
+  }
+
+  /** Editing a top-level menu that has pages: it must stay top-level. */
   get lockTopLevel(): boolean {
-    return !!this.form?.id && this.rows.some(r => r.parentMenuId === this.form!.id);
+    const id = this.form?.id;
+    if (!id) return false;
+    const row = this.rows.find(r => r.id === id);
+    return row?.parentMenuId === null && this.rows.some(r => r.parentMenuId === id);
+  }
+
+  /** 19.12.2026 a page that holds sub-pages may be a group only (no path) */
+  get pathOptional(): boolean {
+    const id = this.form?.id;
+    return !!id && this.rows.some(r => r.parentMenuId === id);
   }
 
   onPathBlur(): void {
@@ -199,12 +254,12 @@ export class MenuMasterPanel implements OnInit {
     const f = this.form;
     if (!f) return;
     if (!f.menuName.trim()) { this.warn('Enter a menu / page name.'); return; }
-    if (f.parentMenuId !== null && !f.pathName.trim()) { this.warn('Enter the page path, e.g. /vehicle-sale-report.'); return; }
+    if (f.parentMenuId !== null && !f.pathName.trim() && !this.pathOptional) { this.warn('Enter the page path, e.g. /vehicle-sale-report.'); return; }
 
     const body: MenuAdminSave = {
       menuName: f.menuName.trim(),
       parentMenuId: f.parentMenuId,
-      pathName: f.parentMenuId !== null ? f.pathName.trim() : null,
+      pathName: f.parentMenuId !== null && f.pathName.trim() ? f.pathName.trim() : null,
       moduleName: f.moduleName || null,
       serialNo: f.serialNo === null || (f.serialNo as any) === '' ? null : Number(f.serialNo)
     };
@@ -221,7 +276,7 @@ export class MenuMasterPanel implements OnInit {
         const saved = res?.data ?? null;
         this.lastCreated = f.id === null && saved?.parentMenuId !== null ? saved : null;
         this.form = null;
-        if (saved) this.selectedMenuId = saved.parentMenuId ?? saved.id;
+        if (saved) this.selectedMenuId = this.topOf(saved.parentMenuId ?? saved.id);
         this.load();
         this.changed.emit();
       },
@@ -231,6 +286,10 @@ export class MenuMasterPanel implements OnInit {
 
   remove(r: MenuAdminRow): void {
     const isMenu = r.parentMenuId === null;
+    if (!isMenu && this.hasSubPages(r)) {
+      this.warn(`"${r.menuName}" has sub-pages. Move or delete them first.`);
+      return;
+    }
     if (isMenu && r.childCount > 0) {
       this.warn(`"${r.menuName}" has ${r.childCount} page(s). Move or delete them first.`);
       return;

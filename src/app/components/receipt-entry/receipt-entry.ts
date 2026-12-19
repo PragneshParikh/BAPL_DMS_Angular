@@ -14,6 +14,7 @@ import { debounceTime, Subject, switchMap } from 'rxjs';
 import { LocationMasterService } from '../../core/services/location-master-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { readDashboardDrill } from '../../shared/dashboard-drill';
 @Component({
   selector: 'app-receipt-entry',
   templateUrl: './receipt-entry.html',
@@ -67,6 +68,9 @@ export class ReceiptEntry implements OnInit {
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
   }
 
+  /** 19.12.2026 dashboard drill-down (dates) */
+  private readonly drill = readDashboardDrill();
+
   ngOnInit(): void {
     this.isSuperAdmin=this.storageService.getRole().toLowerCase() === 'superadmin';
     if(!this.isSuperAdmin)
@@ -79,8 +83,10 @@ export class ReceiptEntry implements OnInit {
      sevenDaysBefore.setDate(today.getDate() - 7);
 
    // this.loadReceiptEntries();
-  this.filter.fromDate = sevenDaysBefore.toISOString().split('T')[0];
-this.filter.toDate = today.toISOString().split('T')[0]; 
+  // 19.12.2026 opened from a dashboard: use its dates
+  const drill = this.drill;
+  this.filter.fromDate = drill.from ?? sevenDaysBefore.toISOString().split('T')[0];
+this.filter.toDate = drill.to ?? today.toISOString().split('T')[0]; 
     this.setupSearch(); 
     this.fetchLocations();
       this.searchSubject.next(''); // initial load
@@ -332,4 +338,4 @@ downloadReceiptExcel(): void {
     this.updatePagination();
   }
 
-}
+}

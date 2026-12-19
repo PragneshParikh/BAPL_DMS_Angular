@@ -11,7 +11,7 @@ import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewCh
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subscription } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import ApexCharts from 'apexcharts';
 import Swal from 'sweetalert2';
@@ -23,7 +23,18 @@ import {
   DashboardSalesService, DealerSales, ModelSales, MonthlySales, SaleSource, VehicleTypeSales
 } from '../../core/services/dashboard-sales.service';
 import { DashboardFilter, monthStart } from './dashboard-filter';
+import { MenuService } from '../../core/services/menu-service';
+import { StorageService } from '../../core/services/storage';
+import { DashboardWorkshopService, JobMonthly, JobSource, WorkshopSummary } from '../../core/services/dashboard-workshop.service';
 import { DateRange, fmtRange, isoDate } from './dashboard-kit';
+
+/** 19.12.2026 job card pages the WorkShop overview opens */
+const WS_LINKS = {
+  historical: '/historical-zero-hours-job-data',
+  b2c: '/job-card',
+  b2b: '/b2bjobcards',
+  materialTransfer: '/material-transfer'
+};
 
 /** Report pages each dashboard element drills into (existing routes). */
 export const DASHBOARD_LINKS = {
@@ -41,6 +52,8 @@ const C = {
 };
 const PALETTE = [C.blue, C.green, C.amber, C.purple, C.pink, C.teal, C.orange, C.sky];
 const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
+interface YearStats { total: number; avg: number; peakMonth: string; peak: number; lastLabel: string; lastChange: number | null; prevPct: number; curPct: number; }
+type JobDoneView = 'original' | 'trend' | 'cumulative' | 'change';
 type TrendView = 'original' | 'trend' | 'cumulative' | 'change' | 'mix';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -55,6 +68,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('trendChart') trendChartEl?: ElementRef<HTMLDivElement>;
   @ViewChild('modelChart') modelChartEl?: ElementRef<HTMLDivElement>;
   @ViewChild('typeChart') typeChartEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('jobCmpChart') jobCmpEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('jobDoneChart') jobDoneEl?: ElementRef<HTMLDivElement>;
 
   readonly links = DASHBOARD_LINKS;
   /** Selected range (yyyy-MM-dd) - default this month (1st - today). */
@@ -96,10 +111,227 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     private report: ReportService,
     private sales: DashboardSalesService,
     private router: Router,
-    private zone: NgZone
+    private zone: NgZone,
+    private menuService: MenuService,
+    private storage: StorageService,
+    private workshopApi: DashboardWorkshopService
   ) { }
 
-  ngOnInit(): void { this.load(); }
+  // ---------------------------------------------------------------- 19.12.2026 ShowRoom / WorkShop tab
+  /** WorkShop tab selected in the top bar: the overview shows job cards instead of vehicle sales */
+  isWorkshop = false;
+  private moduleSub?: Subscription;
+  ws: WorkshopSummary | null = null;
+  wsLoading = false;
+  wsFailed = false;
+  wsMonthLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+
+  ngOnInit(): void {
+    this.isWorkshop = this.isWorkshopModule(this.storage.getSelectedModule());
+    this.moduleSub = this.menuService.activeModule$.subscribe(m => {
+      const w = this.isWorkshopModule(m);
+      if (w === this.isWorkshop) return;
+      this.isWorkshop = w;
+      this.load();
+      if (!w) {
+        ['jobCmp', 'jobDone'].forEach(k => { this.charts[k]?.destroy(); this.charts[k] = undefined; });
+        this.later(() => this.renderAll());   // sales charts were hidden - draw them again at full width
+      }
+    });
+    this.load();
+  }
+
+  private isWorkshopModule(m: string | null | undefined): boolean {
+    return (m || '').replace(/\s+/g, '').toLowerCase() === 'workshop';
+  }
+
+  loadWorkshop(): void {
+    this.wsLoading = true;
+    this.wsFailed = false;
+    this.workshopApi.summary(this.from, this.to)
+      .pipe(catchError(() => { this.wsFailed = true; return of(null); }))
+      .subscribe(r => { this.ws = r; this.wsLoading = false; this.lastUpdated = new Date(); });
+    this.loadJobMonthly();
+  }
+
+  // ---------------------------------------------------------------- 19.12.2026 WorkShop job charts
+  readonly jobSourceOptions: { value: JobSource; label: string }[] = [
+    { value: 'all', label: 'All Jobs (Historical + Current)' },
+    { value: 'current', label: 'Current Jobs (B2C + B2B)' },
+    { value: 'historical', label: 'Historical Jobs' }
+  ];
+  readonly jobDoneViews = [
+    { key: 'original' as JobDoneView, label: 'Original', icon: 'ri-bar-chart-horizontal-line' },
+    { key: 'trend' as JobDoneView, label: 'Trend', icon: 'ri-line-chart-line' },
+    { key: 'cumulative' as JobDoneView, label: 'Cumulative', icon: 'ri-bar-chart-2-line' },
+    { key: 'change' as JobDoneView, label: 'Change %', icon: 'ri-arrow-left-right-line' }
+  ];
+  jobSource: JobSource = 'all';
+  jobMonthly: JobMonthly | null = null;
+  jobLoading = false;
+  jobFailed = false;
+  jobView: TrendView = 'original';
+  jobDoneView: JobDoneView = 'original';
+
+  loadJobMonthly(): void {
+    this.jobLoading = true;
+    this.jobFailed = false;
+    this.workshopApi.monthly(this.trendFyStart, this.jobSource)
+      .pipe(catchError(() => { this.jobFailed = true; return of(null); }))
+      .subscribe(r => { this.jobMonthly = r; this.jobLoading = false; this.later(() => this.renderJobCharts()); });
+  }
+  setJobView(v: TrendView): void { this.jobView = v; this.later(() => this.renderJobCharts()); }
+  setJobDoneView(v: JobDoneView): void { this.jobDoneView = v; this.later(() => this.renderJobCharts()); }
+
+  private get jobAsSales(): MonthlySales | null {
+    const j = this.jobMonthly;
+    return j ? { source: 'current', year: j.year, months: j.months, previousYear: j.previousYear, previousMonths: j.previousMonths } : null;
+  }
+  get hasJobs(): boolean { const j = this.jobMonthly; return !!j && [...j.months, ...j.previousMonths].some(v => v > 0); }
+  get jobStats(): YearStats | null { return this.statsOf(this.jobAsSales); }
+  /** Monthwise Jobs Done: current financial year only */
+  get jobDoneStats(): { total: number; avg: number; peakMonth: string; peak: number; lastLabel: string; lastChange: number | null } | null {
+    const m = this.jobAsSales;
+    if (!m) return null;
+    const c = m.months;
+    const total = c.reduce((a, b) => a + (b || 0), 0);
+    if (!total) return null;
+    let peakI = 0;
+    c.forEach((v, i) => { if (v > c[peakI]) peakI = i; });
+    const li = this.fyMonthCount(m) - 1;
+    return {
+      total, avg: Math.round(total / 12), peakMonth: FY_MONTHS[peakI], peak: c[peakI],
+      lastLabel: li > 0 ? `${FY_MONTHS[li]} vs ${FY_MONTHS[li - 1]}` : FY_MONTHS[li],
+      lastChange: li > 0 && c[li - 1] > 0 ? Math.round(((c[li] - c[li - 1]) / c[li - 1]) * 1000) / 10 : null
+    };
+  }
+
+  private openJobMonth(fyStart: number, i: number): void {
+    if (i < 0) return;
+    const y = i < 9 ? fyStart : fyStart + 1, mo = (i + 3) % 12;
+    const params = { fromDate: isoDate(new Date(y, mo, 1)), toDate: isoDate(new Date(y, mo + 1, 0)) };
+    if (this.jobSource === 'historical') { this.goTo(WS_LINKS.historical, params); return; }
+    // B2C + B2B (and historical when "All Jobs") are added together in the graphs - ask which list to open
+    this.askJobList(params, this.jobSource === 'all', `Open ${FY_MONTHS[i]} ${y} job cards`);
+  }
+
+  private renderJobCharts(): void {
+    if (!this.viewReady || !this.isWorkshop) return;
+    const m = this.jobAsSales;
+    const ok = !!m && this.hasJobs;
+    this.replace('jobCmp', this.jobCmpEl?.nativeElement, ok ? this.yearChart(m!, this.jobView, 'jobs', 'Jobs Count',
+      (s, i) => this.openJobMonth(s === 0 ? m!.previousYear : m!.year, i), 'video') : null);
+    this.replace('jobDone', this.jobDoneEl?.nativeElement, ok ? this.jobDoneChart(m!) : null);
+  }
+
+  /** current FY month by month: bars with the count on top (Original), Trend, Cumulative, Change % */
+  private jobDoneChart(m: MonthlySales): any {
+    const BAR = '#4338ca', UP = '#16a34a', DOWN = '#c81e1e';
+    const n = this.fyMonthCount(m);
+    const name = `Jobs Done (${this.fyLabel(m.year)})`;
+    const open = (_s: number, i: number) => this.openJobMonth(m.year, i);
+    const base = (type: string, onClick?: (s: number, i: number) => void) => ({
+      ...this.chartBase('bar', 320, onClick), type,
+      events: onClick ? {
+        markerClick: (_e: any, _c: any, o: any) => onClick(o.seriesIndex, o.dataPointIndex),
+        dataPointSelection: (_e: any, _c: any, o: any) => onClick(o.seriesIndex, o.dataPointIndex)
+      } : {}
+    });
+    const xaxis = (cats: string[]) => ({ categories: cats, labels: { style: { colors: C.axis, fontSize: '12px' } }, axisBorder: { color: C.grid }, axisTicks: { show: false }, tooltip: { enabled: false } });
+    const yNum = { min: 0, forceNiceScale: true, labels: { style: { colors: C.axis }, formatter: (v: number) => this.short(v) },
+                   title: { text: 'Jobs Count', style: { color: C.axis, fontWeight: 500 } } };
+    const grid = { borderColor: C.grid, strokeDashArray: 4 };
+    const jobs = (v: number) => `${this.num(v)} jobs`;
+    switch (this.jobDoneView) {
+      case 'trend':
+        return { chart: base('line', open), series: [{ name, data: m.months }], colors: [BAR], stroke: { width: 2.5, curve: 'smooth' },
+                 markers: { size: 3, strokeWidth: 0, hover: { size: 6 } }, xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid,
+                 legend: { show: false }, dataLabels: { enabled: false }, tooltip: { y: { formatter: jobs } } };
+      case 'cumulative': {
+        let t = 0;
+        const run = m.months.map((v, i) => (i < n ? (t += v || 0) : null));
+        return { chart: base('area', open), series: [{ name: `${name} (to date)`, data: run }], colors: [BAR],
+                 stroke: { width: 2.5, curve: 'straight' }, fill: { type: 'solid', opacity: 0.12 }, markers: { size: 3.5, strokeWidth: 0 },
+                 xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid, legend: { show: false }, dataLabels: { enabled: false }, tooltip: { y: { formatter: jobs } } };
+      }
+      case 'change': {
+        const c = m.months, cats: string[] = [], data: (number | null)[] = [], labels: string[] = [];
+        for (let i = 1; i < n; i++) {
+          cats.push(FY_MONTHS[i]); labels.push(`${FY_MONTHS[i]} vs ${FY_MONTHS[i - 1]}`);
+          data.push(c[i - 1] > 0 ? Math.round(((c[i] - c[i - 1]) / c[i - 1]) * 1000) / 10 : null);
+        }
+        return { chart: base('bar'), series: [{ name: 'Change %', data }],
+                 plotOptions: { bar: { columnWidth: '42%', borderRadius: 3, colors: { ranges: [{ from: -100000, to: -0.0001, color: DOWN }, { from: 0, to: 100000, color: UP }] }, dataLabels: { position: 'top' } } },
+                 colors: [UP], dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '11px', fontWeight: 600, colors: ['#475569'] },
+                                             formatter: (v: number | null) => (v === null || v === undefined ? '' : `${v}%`) },
+                 xaxis: xaxis(cats), yaxis: { forceNiceScale: true, labels: { style: { colors: C.axis }, formatter: (v: number) => `${Math.round(v)}%` } },
+                 grid, legend: { show: false },
+                 tooltip: { custom: ({ dataPointIndex: i }: any) => `<div class="db-tip"><span>${labels[i]}:</span> <b>${data[i] === null ? 'n/a (0 last month)' : data[i] + '%'}</b></div>` } };
+      }
+      default:
+        return { chart: base('bar', open), series: [{ name, data: m.months }], colors: [BAR],
+                 plotOptions: { bar: { columnWidth: '55%', borderRadius: 3, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
+                 dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '11px', fontWeight: 600, colors: ['#334155'] }, formatter: (v: number) => this.num(v) },
+                 xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid, legend: { show: false }, tooltip: { y: { formatter: jobs } } };
+    }
+  }
+
+  get wsMonthTotal(): number | null {
+    return this.ws ? (this.ws.currentMonth?.b2c ?? 0) + (this.ws.currentMonth?.b2b ?? 0) : null;
+  }
+
+  /** KPI 1: Historical (Zero Hours Job Data) / B2C (/job-card) / B2B (/b2bjobcards) */
+  openWsTotal(): void {
+    Swal.fire({
+      title: 'Open job cards',
+      html: `Period <b>${this.periodLabel}</b>.<br>Which job cards do you want to open?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCancelButton: true,
+      showCloseButton: true,
+      confirmButtonText: 'Historical Job Cards',
+      denyButtonText: 'B2C Job Cards',
+      cancelButtonText: 'B2B Job Cards',
+      confirmButtonColor: C.purple,
+      denyButtonColor: C.blue,
+      cancelButtonColor: C.green
+    }).then(r => {
+      if (r.isConfirmed) this.goTo(WS_LINKS.historical, this.rangeParams);
+      else if (r.isDenied) this.goTo(WS_LINKS.b2c, this.rangeParams);
+      else if (r.dismiss === Swal.DismissReason.cancel) this.goTo(WS_LINKS.b2b, this.rangeParams);
+    });
+  }
+  /** 19.12.2026 the WorkShop figures combine B2C + B2B, so ask which list to open before leaving */
+  askJobList(params: Record<string, string>, withHistorical = false, title = 'Open job cards'): void {
+    const f = (v: string) => v.split('-').reverse().join('.');
+    Swal.fire({
+      title,
+      html: `Period <b>${f(params['fromDate'])} – ${f(params['toDate'])}</b>.<br>This figure includes B2C and B2B job cards. Which list do you want to open?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCancelButton: withHistorical,
+      showCloseButton: true,
+      confirmButtonText: 'B2C Job Cards',
+      denyButtonText: 'B2B Job Cards',
+      cancelButtonText: 'Historical Job Cards',
+      confirmButtonColor: C.blue,
+      denyButtonColor: C.green,
+      cancelButtonColor: C.purple
+    }).then(r => {
+      if (r.isConfirmed) this.goTo(WS_LINKS.b2c, params);
+      else if (r.isDenied) this.goTo(WS_LINKS.b2b, params);
+      else if (withHistorical && r.dismiss === Swal.DismissReason.cancel) this.goTo(WS_LINKS.historical, params);
+    });
+  }
+  openWsMonth(): void { this.askJobList({ fromDate: monthStart(), toDate: isoDate(new Date()) }, false, 'Open this month\'s job cards'); }
+  openWsList(): void { this.askJobList(this.rangeParams); }
+  /** 19.12.2026 Open / Closed cards: the list shows only those job cards (same rules as the count) */
+  openWsStatus(status: 'open' | 'closed'): void {
+    this.askJobList({ ...this.rangeParams, status }, false, status === 'open' ? 'Open job cards' : 'Closed job cards');
+  }
+  /** dashboard dates (+ status) for a Job Card Status table cell */
+  wsq(status?: string): Record<string, string> { return status ? { ...this.rangeParams, status } : this.rangeParams; }
+  readonly wsLinks = WS_LINKS;
 
   ngAfterViewInit(): void {
     this.viewReady = true;
@@ -107,6 +339,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.moduleSub?.unsubscribe();
     Object.values(this.charts).forEach(c => c?.destroy());
     this.charts = {};
   }
@@ -132,6 +365,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   // ---------------------------------------------------------------- data
   load(): void {
+    if (this.isWorkshop) { this.loadWorkshop(); return; }
     this.loading = true;
     this.failed = { sale: false, monthSale: false, proforma: false, stock: false };
     this.sale = this.monthSale = this.proforma = null;
@@ -300,34 +534,34 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   setTrendView(v: TrendView): void { this.trendView = v; this.later(() => this.renderTrend()); }
 
   /** months shown: all 12, or up to this month when it is the running financial year (Apr = 1) */
-  private get trendMonthCount(): number {
-    const m = this.monthly;
+  private fyMonthCount(m: MonthlySales | null): number {
     if (!m) return 12;
     const now = new Date();
     const curFy = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
     return m.year === curFy ? ((now.getMonth() - 3 + 12) % 12) + 1 : 12;
   }
-  /** units per month, both years together */
-  private get combined(): number[] {
-    const m = this.monthly;
-    return m ? FY_MONTHS.map((_, i) => (m.previousMonths[i] || 0) + (m.months[i] || 0)) : [];
+  /** per month, both years together */
+  private combinedOf(m: MonthlySales): number[] {
+    return FY_MONTHS.map((_, i) => (m.previousMonths[i] || 0) + (m.months[i] || 0));
   }
-  get trendStats(): { total: number; avg: number; peakMonth: string; peak: number; lastLabel: string; lastChange: number | null; prevPct: number; curPct: number } | null {
-    const m = this.monthly;
-    if (!m || !this.hasTrend) return null;
-    const c = this.combined;
+  get trendStats(): YearStats | null { return this.hasTrend ? this.statsOf(this.monthly) : null; }
+
+  /** TOTAL / AVG / PEAK / <month> vs <month> / MIX for a previous-vs-current FY series */
+  private statsOf(m: MonthlySales | null): YearStats | null {
+    if (!m) return null;
+    const c = this.combinedOf(m);
     const total = c.reduce((a, b) => a + b, 0);
+    if (!total) return null;
     let peakI = 0;
     c.forEach((v, i) => { if (v > c[peakI]) peakI = i; });
-    const n = this.trendMonthCount;
-    const li = n - 1;
+    const li = this.fyMonthCount(m) - 1;
     const lastChange = li > 0 && c[li - 1] > 0 ? Math.round(((c[li] - c[li - 1]) / c[li - 1]) * 1000) / 10 : null;
-    const prevT = this.trendPrevTotal;
-    const prevPct = total ? Math.round((prevT / total) * 100) : 0;
+    const prevT = m.previousMonths.reduce((a, b) => a + (b || 0), 0);
+    const prevPct = Math.round((prevT / total) * 100);
     return {
       total, avg: Math.round(total / 12), peakMonth: FY_MONTHS[peakI], peak: c[peakI],
       lastLabel: li > 0 ? `${FY_MONTHS[li]} vs ${FY_MONTHS[li - 1]}` : FY_MONTHS[li],
-      lastChange, prevPct, curPct: total ? 100 - prevPct : 0
+      lastChange, prevPct, curPct: 100 - prevPct
     };
   }
 
@@ -336,15 +570,27 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     const m = this.monthly;
     const el = this.trendChartEl?.nativeElement;
     if (!m || !this.hasTrend) { this.replace('trend', el, null); return; }
-    // 19.12.2026 previous FY red, current FY green; months Apr..Mar
-    const PREV = '#dc2626', CUR = '#16a34a', UP = '#16a34a', DOWN = '#c81e1e';
-    const prevName = `Previous Year (${this.fyLabel(m.previousYear)})`, curName = `Current Year (${this.fyLabel(m.year)})`;
     const openMonth = (s: number, i: number) => {
       if (i < 0) return;
       const start = s === 0 ? m.previousYear : m.year;
       const y = i < 9 ? start : start + 1, mo = (i + 3) % 12;
       this.goTo(this.sourceLink(this.trendSource), { fromDate: isoDate(new Date(y, mo, 1)), toDate: isoDate(new Date(y, mo + 1, 0)) });
     };
+    this.replace('trend', el, this.yearChart(m, this.trendView, 'units', 'Secondary Sales', openMonth));
+  }
+
+  /** Previous vs current financial year (Apr..Mar): Original / Trend / Cumulative / Change % / Mix */
+  private yearChart(m: MonthlySales, view: TrendView, unitWord: string, yTitle: string, openMonth?: (s: number, i: number) => void,
+                    style: 'sales' | 'video' = 'sales'): any {
+    // sales: previous FY red, current FY green. video (19.12.2026 job comparison, as in the reference video):
+    // previous blue, current orange, plain "Previous Year" / "Current Year" names, cumulative runs the whole year
+    const video = style === 'video';
+    const PREV = video ? '#3f3fc4' : '#dc2626', CUR = video ? '#e4572e' : '#16a34a', UP = '#16a34a', DOWN = '#c81e1e';
+    const prevName = video ? 'Previous Year' : `Previous Year (${this.fyLabel(m.previousYear)})`;
+    const curName = video ? 'Current Year' : `Current Year (${this.fyLabel(m.year)})`;
+    const lakh = (v: number) => (Math.abs(v) >= 1e5 ? `${Math.round(v / 1e4) / 10} L` : this.short(v));
+    // vertical grey band on the hovered month (Trend / Cumulative)
+    const band = { show: true, width: 'barWidth', position: 'back', fill: { type: 'solid', color: '#e5e7eb' }, stroke: { width: 0 } };
     const base = (type: string, onClick?: (s: number, i: number) => void) => ({
       ...this.chartBase('bar', 320, onClick),
       type,
@@ -357,10 +603,10 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     const yNum = { min: 0, forceNiceScale: true, labels: { style: { colors: C.axis }, formatter: (v: number) => this.short(v) } };
     const grid = { borderColor: C.grid, strokeDashArray: 4 };
     const legend = { position: 'top', horizontalAlign: 'center', fontSize: '13px', markers: { size: 6, shape: 'circle' }, itemMargin: { horizontal: 14 } };
-    const units = (v: number) => `${this.num(v)} units`;
+    const units = (v: number) => `${this.num(v)} ${unitWord}`;
     let opt: any;
 
-    switch (this.trendView) {
+    switch (view) {
       case 'original':
         opt = {
           chart: base('line', openMonth),
@@ -368,37 +614,42 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
           colors: [PREV, CUR], stroke: { width: 2.5, curve: 'straight' },
           markers: { size: 4, strokeWidth: 0, hover: { size: 6 } },
           xaxis: xaxis(FY_MONTHS),
-          yaxis: { ...yNum, title: { text: 'Secondary Sales', style: { color: C.axis, fontWeight: 500 } } },
+          yaxis: { ...yNum, ...(video ? { labels: { style: { colors: C.axis }, formatter: (v: number) => this.num(Math.round(v)) } } : {}),
+                   title: { text: yTitle, style: { color: C.axis, fontWeight: 500 } } },
           grid, legend: { ...legend, position: 'bottom' }, dataLabels: { enabled: false },
-          tooltip: { shared: false, intersect: true, y: { formatter: units } }
+          tooltip: video
+            ? { shared: false, intersect: true, custom: ({ series, seriesIndex: si, dataPointIndex: di }: any) =>
+                `<div class="db-tip"><span>${si === 0 ? prevName : curName} of ${FY_MONTHS[di]}:</span> <b>${this.num(series[si][di])}</b></div>` }
+            : { shared: false, intersect: true, y: { formatter: units } }
         };
         break;
       case 'trend':
         opt = {
           chart: base('line', openMonth),
           series: [{ name: prevName, data: m.previousMonths }, { name: curName, data: m.months }],
-          colors: [PREV, CUR], stroke: { width: 2.5, curve: 'smooth' }, markers: { size: 0, hover: { size: 6 } },
-          xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid, legend, dataLabels: { enabled: false },
+          colors: [PREV, CUR], stroke: { width: 2.5, curve: 'smooth' }, markers: { size: video ? 3 : 0, strokeWidth: 0, hover: { size: 6 } },
+          xaxis: { ...xaxis(FY_MONTHS), crosshairs: band }, yaxis: yNum, grid, legend, dataLabels: { enabled: false },
           tooltip: { shared: true, intersect: false, y: { formatter: units } }
         };
         break;
       case 'cumulative': {
         const run = (a: number[]) => { let t = 0; return a.map(v => (t += v || 0)); };
-        const n = this.trendMonthCount;
-        const cur = run(m.months).map((v, i) => (i < n ? v : null));
+        const n = this.fyMonthCount(m);
+        const cur = video ? run(m.months) : run(m.months).map((v, i) => (i < n ? v : null));
         opt = {
           chart: base('area', openMonth),
           series: [{ name: `${prevName} (to date)`, data: run(m.previousMonths) }, { name: `${curName} (to date)`, data: cur }],
           colors: [PREV, CUR], stroke: { width: 2.5, curve: 'straight' },
           fill: { type: 'solid', opacity: [0.12, 0.12] }, markers: { size: 3.5, strokeWidth: 0, hover: { size: 6 } },
-          xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid, legend, dataLabels: { enabled: false },
+          xaxis: { ...xaxis(FY_MONTHS), crosshairs: band },
+          yaxis: { ...yNum, labels: { style: { colors: C.axis }, formatter: (v: number) => lakh(v) } }, grid, legend, dataLabels: { enabled: false },
           tooltip: { shared: true, intersect: false, y: { formatter: units } }
         };
         break;
       }
       case 'change': {
-        const c = this.combined;
-        const n = this.trendMonthCount;
+        const c = this.combinedOf(m);
+        const n = this.fyMonthCount(m);
         const cats: string[] = [], data: (number | null)[] = [], labels: string[] = [];
         for (let i = 1; i < n; i++) {
           cats.push(FY_MONTHS[i]);
@@ -445,7 +696,13 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
         break;
       }
     }
-    this.replace('trend', el, opt);
+    return opt;
+  }
+
+  /** 3,25,000 -> 3.25 L (stats line totals) */
+  lakhs(v: number | null | undefined): string {
+    if (v === null || v === undefined) return '—';
+    return Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(2)} L` : this.num(v);
   }
 
   /** 1,200 -> 1.2K for axis labels */

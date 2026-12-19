@@ -99,3 +99,45 @@
   .sidebar-footer-user, .sidebar-logout-text { display: none; }
   .sidebar-logout { padding: 0; width: 40px; justify-content: center; }
 }
+
+/* 19.12.2026 3rd level (Menu > Sub-menu > Page, e.g. Dashboard > Job Card Dashboard > B2C / B2B):
+   the pages sit indented under their sub-menu on a tree line, smaller than the 2nd-level items. */
+.app-menu #navbar-nav .menu-dropdown .sub-menu {
+  margin: 0 0 .35rem 1.45rem;
+  padding: 0;
+  border-left: 1px solid rgba(148, 163, 184, .28);
+
+  .nav-item .nav-link {
+    position: relative;
+    padding: .38rem .75rem .38rem 1.15rem !important;
+    font-size: .84rem;
+    color: rgba(203, 213, 225, .78);
+  }
+  /* tree branch instead of the dot bullet */
+  .nav-item .nav-link::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: .75rem;
+    height: 0;
+    border-top: 1px solid rgba(148, 163, 184, .28);
+    border-radius: 0;
+    background: none;
+    opacity: 1;
+  }
+  .nav-item .nav-link:hover,
+  .nav-item .nav-link.active,
+  .nav-item .nav-link.sidebar-page-active {
+    color: #fff;
+  }
+  .nav-item .nav-link.active::before,
+  .nav-item .nav-link.sidebar-page-active::before {
+    border-top-color: #10b981;
+  }
+}
+
+/* the sub-menu heading itself (Job Card Dashboard): a folder, not a page */
+.app-menu #navbar-nav .menu-dropdown .nav-item > a.nav-link[data-bs-toggle="collapse"] {
+  font-weight: 600;
+}

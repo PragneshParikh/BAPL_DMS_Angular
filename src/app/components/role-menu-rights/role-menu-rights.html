@@ -194,7 +194,7 @@
                 <td>
                   <i class="rmr-caret" [class.ri-arrow-down-s-line]="g.expanded" [class.ri-arrow-right-s-line]="!g.expanded"></i>
                   <span class="fw-semibold">{{ g.menuName }}</span>
-                  <span class="rmr-count">{{ assignedInGroup(g) }}/{{ g.subMenus.length }}</span>
+                  <span class="rmr-count">{{ assignedInGroup(g) }}/{{ pagesInGroup(g) }}</span>
                 </td>
                 <td [attr.colspan]="permissionBits.length"></td>
                 <td class="text-center" (click)="$event.stopPropagation()">
@@ -203,9 +203,19 @@
               </tr>
               @if (g.expanded) {
                 @for (s of g.visibleSubs; track trackSub($index, s)) {
-                  <tr [class.rmr-changed]="isChanged(s)">
+                  @if (!isFolded(s)) {
+                  <tr [class.rmr-changed]="isChanged(s)" [class.rmr-submenu]="isSubMenu(s)" [class.rmr-subpage]="isSubPage(s)">
                     <td class="rmr-page">
-                      <span class="rmr-page-name" [title]="s.menuName">{{ s.menuName }}</span>
+                      <span class="rmr-page-name" [title]="s.menuName">
+                        @if (isSubMenu(s)) {
+                          <i class="rmr-caret rmr-sub-caret" role="button" (click)="toggleFold(s)"
+                             [class.ri-arrow-down-s-line]="!collapsedSubs.has(s.subMenuId)" [class.ri-arrow-right-s-line]="collapsedSubs.has(s.subMenuId)"></i>
+                        } @else if (isSubPage(s)) {
+                          <i class="ri-corner-down-right-line rmr-sub-icon"></i>
+                        }
+                        {{ s.menuName }}
+                        @if (isSubMenu(s)) { <span class="rmr-count">{{ assignedChildren(s) }}/{{ childrenOf(s).length }}</span> }
+                      </span>
                       <span class="rmr-page-sub">
                         @switch (moduleKey(s.moduleName)) {
                           @case ('showroom') { <span class="rmr-dot dot-showroom"></span>ShowRoom }
@@ -213,19 +223,28 @@
                           @case ('account')  { <span class="rmr-dot dot-account"></span>Account }
                           @default           { <span class="rmr-dot"></span>All modules }
                         }
-                        @if (s.pathName) { · {{ s.pathName }} }
+                        @if (s.pathName) { · {{ s.pathName }} } @else if (isSubMenu(s)) { · Sub-menu }
                       </span>
                     </td>
-                    @for (bit of permissionBits; track bit.value) {
+                    @if (isGroupOnly(s)) {
+                      <td [attr.colspan]="permissionBits.length" class="rmr-sub-note">Rights are given on its sub-pages below</td>
                       <td class="text-center">
-                        <input type="checkbox" class="form-check-input" [checked]="has(s, bit.value)" (change)="toggle(s, bit.value)"
-                               [attr.aria-label]="bit.label + ' - ' + s.menuName">
+                        <input type="checkbox" class="form-check-input" [checked]="isSubMenuFull(s)" (change)="toggleSubMenu(s)"
+                               [attr.aria-label]="'Full access to all sub-pages - ' + s.menuName" title="Full access to all sub-pages">
+                      </td>
+                    } @else {
+                      @for (bit of permissionBits; track bit.value) {
+                        <td class="text-center">
+                          <input type="checkbox" class="form-check-input" [checked]="has(s, bit.value)" (change)="toggle(s, bit.value)"
+                                 [attr.aria-label]="bit.label + ' - ' + s.menuName">
+                        </td>
+                      }
+                      <td class="text-center">
+                        <input type="checkbox" class="form-check-input" [checked]="isRowFull(s)" (change)="toggleRow(s)" [attr.aria-label]="'All rights - ' + s.menuName">
                       </td>
                     }
-                    <td class="text-center">
-                      <input type="checkbox" class="form-check-input" [checked]="isRowFull(s)" (change)="toggleRow(s)" [attr.aria-label]="'All rights - ' + s.menuName">
-                    </td>
                   </tr>
+                  }
                 }
               }
             } @empty {

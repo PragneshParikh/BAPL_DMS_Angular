@@ -1,0 +1,15 @@
+// src\app\components\dashboard\jobcard-type-dashboard\jobcard-type-dashboard.scss
+@use '../dashboard-shared';
+
+.jcd-section {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #405189;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  i { font-size: 16px; }
+}

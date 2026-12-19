@@ -14,6 +14,8 @@ import {
   hBarChart, trendChart, donutChart, radialChart, COLORS
 } from '../dashboard-kit';
 import { DashboardFilter } from '../dashboard-filter';
+import Swal from 'sweetalert2';
+import { DashboardWorkshopService, WorkshopSummary } from '../../../core/services/dashboard-workshop.service';
 
 @Component({
   selector: 'app-workshop-analytics',
@@ -38,7 +40,13 @@ export class WorkshopAnalytics extends DashboardBase implements OnInit, AfterVie
   hasData = false;
   private viewReady = false;
 
-  constructor(private report: ReportService, private storage: StorageService, zone: NgZone, router: Router) {
+  // 19.12.2026 KPI cards: B2C + B2B job cards, Closed, Open, Material Transfer done / Repair Bill pending
+  ws: WorkshopSummary | null = null;
+  wsFailed = false;
+  readonly wsLinks = { b2c: '/job-card', b2b: '/b2bjobcards', materialTransfer: '/material-transfer' };
+
+  constructor(private report: ReportService, private storage: StorageService, private workshopApi: DashboardWorkshopService,
+              zone: NgZone, router: Router) {
     super(zone, router);
   }
 
@@ -48,6 +56,9 @@ export class WorkshopAnalytics extends DashboardBase implements OnInit, AfterVie
   load(): void {
     this.loading = true;
     this.failed = false;
+    this.wsFailed = false;
+    this.workshopApi.summary(this.from, this.to).pipe(catchError(() => { this.wsFailed = true; return of(null); }))
+      .subscribe(r => this.ws = r);
     const dealerCode = this.storage.getDealerCode() || '';
     const from = new Date(this.from);
     const to = new Date(this.to + 'T23:59:59');
@@ -93,6 +104,27 @@ export class WorkshopAnalytics extends DashboardBase implements OnInit, AfterVie
     return this.isClosed(j) ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning';
   }
   open(): void { this.go(this.links.jobCards); }
+
+  /** 19.12.2026 the cards add B2C + B2B together - ask which list to open */
+  askJobList(status?: 'open' | 'closed' | 'mtPending'): void {
+    // 19.12.2026 the list opens with the dashboard dates and, for Open / Closed / MT pending, only those job cards
+    const params = status ? { ...this.rangeParams, status } : this.rangeParams;
+    const b2cLink = status === 'mtPending' ? this.wsLinks.materialTransfer : this.wsLinks.b2c;
+    Swal.fire({
+      title: 'Open job cards',
+      html: `Period <b>${this.periodLabel}</b>.<br>This figure includes B2C and B2B job cards. Which list do you want to open?`,
+      icon: 'question',
+      showDenyButton: true,
+      showCloseButton: true,
+      confirmButtonText: 'B2C Job Cards',
+      denyButtonText: 'B2B Job Cards',
+      confirmButtonColor: '#405189',
+      denyButtonColor: '#0ab39c'
+    }).then(r => {
+      if (r.isConfirmed) this.go(b2cLink, params);
+      else if (r.isDenied) this.go(this.wsLinks.b2b, params);
+    });
+  }
 
   // ---------------------------------------------------------------- charts
   private render(): void {

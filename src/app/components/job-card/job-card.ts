@@ -14,6 +14,8 @@ import { JobCardSearchModel } from '../../ViewModels/JobCardViewModel';
 import { LocationMasterService } from '../../core/services/location-master-service';
 import { LoaderService } from '../../core/services/loader';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
+import { DashboardJobCardService } from '../../core/services/dashboard-jobcard.service';
 @Component({
   selector: 'app-job-card',
   standalone: true,
@@ -67,13 +69,31 @@ export class JobCard {
     private jobCardService: JobCardService,
     private loader: LoaderService,
     private router: Router,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private dashboardJobCards: DashboardJobCardService
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDelete = this.menuAccess.canDelete(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
    }
+
+  // 19.12.2026 opened from a dashboard count: its dates, and for Open / Closed / MT pending only those job cards
+  readonly drill = readDashboardDrill();
+  drillIds: Set<number> | null = null;
+  drillError = '';
+  get drillLabel(): string { return drillStatusLabel(this.drill.status); }
+  get drillRange(): string { return `${drillDay(this.searchModel.fromDate ?? null)} – ${drillDay(this.searchModel.toDate ?? null)}`; }
+
+  private applyDrill(rows: any[]): any[] {
+    if (!this.drillIds) return rows;
+    return rows.filter(r => this.drillIds!.has(Number(r?.jobCardHeader?.id)));
+  }
+
+  clearDrill(): void {
+    this.drillIds = null;
+    this.search();
+  }
 
   searchModel: JobCardSearchModel = {
     dealerCode: '',
@@ -103,8 +123,15 @@ export class JobCard {
       1
     );
 
-    this.searchModel.fromDate = this.formatDate(firstDayOfMonth);
-    this.searchModel.toDate = this.formatDate(today);
+    this.searchModel.fromDate = this.drill.from ?? this.formatDate(firstDayOfMonth);
+    this.searchModel.toDate = this.drill.to ?? this.formatDate(today);
+    if (this.drill.status) {
+      // the dashboard's own list of job cards for that count, then the normal list filtered to them
+      this.dashboardJobCards.b2cIds(this.searchModel.fromDate, this.searchModel.toDate, this.drill.status).subscribe({
+        next: r => { this.drillIds = new Set((r?.ids ?? []).map(Number)); this.search(); },
+        error: e => { this.drillError = e?.error?.message || 'Could not apply the dashboard filter - showing all job cards.'; }
+      });
+    }
     this.loadJobCardList();
     // this.setUserRole();
     this.fetchLocations();
@@ -193,9 +220,9 @@ export class JobCard {
         next: (res) => {
           this.jobCardList = res;
 
-          this.filteredData = Array.isArray(res)
+          this.filteredData = this.applyDrill(Array.isArray(res)
             ? res
-            : (res.data || []);
+            : (res.data || []));
 
           this.collectionSize = this.filteredData.length;
           this.page = 1;
@@ -344,9 +371,9 @@ export class JobCard {
     this.jobCardService.getJobCardList(payload).subscribe({
       next: (res) => {
         this.jobCardList = res;
-        this.filteredData = Array.isArray(res)
+        this.filteredData = this.applyDrill(Array.isArray(res)
             ? res
-            : (res.data || []);
+            : (res.data || []));
 
           this.collectionSize = this.filteredData.length;
           this.page = 1;
