@@ -299,24 +299,37 @@ export class BgemployeeMasterList implements OnInit {
     });
   }
 
+  /** 19.12.2026 row whose status is being saved (switch disabled meanwhile) */
+  statusBusyId: number | null = null;
+
   toggleStatus(emp: any, event: Event): void {
     event.stopPropagation();
-
-    const newStatus  = !emp.isActive;
+    const box = event.target as HTMLInputElement | null;
+    const newStatus = !emp.isActive;
+    const name = emp.employeeName || emp.employeeCode || 'this employee';
     const confirmMsg = newStatus
-      ? 'Make this employee Active?'
-      : 'Make this employee Inactive?';
+      ? `Make ${name} Active? The employee can log in again.`
+      : `Make ${name} Inactive? The employee will not be able to log in.`;
 
-    if (!confirm(confirmMsg)) return;
+    if (!confirm(confirmMsg)) {
+      if (box) box.checked = !!emp.isActive;   // put the switch back
+      return;
+    }
 
+    this.statusBusyId = emp.id;
     this.bgEmployeeService.updateStatus(emp.id, newStatus).subscribe({
       next: () => {
         emp.isActive = newStatus;
+        this.statusBusyId = null;
         this.applyFilters();
+        this.toaster.show(`${name} is now ${newStatus ? 'Active' : 'Inactive'}.`,
+          { classname: newStatus ? 'bg-success text-white' : 'bg-danger text-white', delay: 2500 });
       },
       error: (err) => {
         console.error('Status update error', err);
-        alert('Failed to update status.');
+        this.statusBusyId = null;
+        if (box) box.checked = !!emp.isActive;
+        this.toaster.show(err?.error?.message || 'Failed to update status.', { classname: 'bg-danger text-white', delay: 4000 });
       },
     });
   }

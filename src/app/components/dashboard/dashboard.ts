@@ -40,6 +40,8 @@ const C = {
   axis: '#64748b', grid: '#eef2f7', font: 'Inter, sans-serif'
 };
 const PALETTE = [C.blue, C.green, C.amber, C.purple, C.pink, C.teal, C.orange, C.sky];
+const FY_MONTHS = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar'];
+type TrendView = 'original' | 'trend' | 'cumulative' | 'change' | 'mix';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 @Component({
@@ -120,6 +122,13 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   get rangeParams(): Record<string, string> { return { fromDate: this.from, toDate: this.to }; }
   /** the trend compares the year of the "To" date with the year before */
   get trendYear(): number { return Number(this.to.slice(0, 4)) || new Date().getFullYear(); }
+  /** 19.12.2026 the chart runs on the financial year (01.04 - 31.03) that holds the "To" date */
+  get trendFyStart(): number {
+    const [y, mo] = this.to.split('-').map(Number);
+    if (!y) { const n = new Date(); return n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1; }
+    return mo >= 4 ? y : y - 1;
+  }
+  fyLabel(start: number): string { return `FY ${start}-${String(start + 1).slice(2)}`; }
 
   // ---------------------------------------------------------------- data
   load(): void {
@@ -156,7 +165,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   loadTrend(): void {
     this.chartLoading.trend = true; this.chartFailed.trend = false;
-    this.sales.monthly(this.trendSource, this.trendYear)
+    this.sales.monthly(this.trendSource, this.trendFyStart, true)
       .pipe(catchError(() => { this.chartFailed.trend = true; return of(null); }))
       .subscribe(r => { this.monthly = r; this.chartLoading.trend = false; this.later(() => this.renderTrend()); });
   }
@@ -277,39 +286,174 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     return p > 0 ? Math.round(((this.trendTotal - p) / p) * 1000) / 10 : null;
   }
 
-  /** Jan-Dec units: last year vs this year; a bar opens that month in the source report */
+  // ---------------------------------------------------------------- Previous Vs. Current Year Secondary Sales
+  // 19.12.2026 design as in the reference video: views Original / Trend / Cumulative / Change % / Mix and a stats line
+  // (TOTAL, AVG / PERIOD, PEAK, <month> VS <month>, MIX). No "Data" tab.
+  readonly trendViews: { key: TrendView; label: string; icon: string }[] = [
+    { key: 'original', label: 'Original', icon: 'ri-bar-chart-horizontal-line' },
+    { key: 'trend', label: 'Trend', icon: 'ri-line-chart-line' },
+    { key: 'cumulative', label: 'Cumulative', icon: 'ri-bar-chart-2-line' },
+    { key: 'change', label: 'Change %', icon: 'ri-arrow-left-right-line' },
+    { key: 'mix', label: 'Mix', icon: 'ri-list-ordered-2' }
+  ];
+  trendView: TrendView = 'original';
+  setTrendView(v: TrendView): void { this.trendView = v; this.later(() => this.renderTrend()); }
+
+  /** months shown: all 12, or up to this month when it is the running financial year (Apr = 1) */
+  private get trendMonthCount(): number {
+    const m = this.monthly;
+    if (!m) return 12;
+    const now = new Date();
+    const curFy = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    return m.year === curFy ? ((now.getMonth() - 3 + 12) % 12) + 1 : 12;
+  }
+  /** units per month, both years together */
+  private get combined(): number[] {
+    const m = this.monthly;
+    return m ? FY_MONTHS.map((_, i) => (m.previousMonths[i] || 0) + (m.months[i] || 0)) : [];
+  }
+  get trendStats(): { total: number; avg: number; peakMonth: string; peak: number; lastLabel: string; lastChange: number | null; prevPct: number; curPct: number } | null {
+    const m = this.monthly;
+    if (!m || !this.hasTrend) return null;
+    const c = this.combined;
+    const total = c.reduce((a, b) => a + b, 0);
+    let peakI = 0;
+    c.forEach((v, i) => { if (v > c[peakI]) peakI = i; });
+    const n = this.trendMonthCount;
+    const li = n - 1;
+    const lastChange = li > 0 && c[li - 1] > 0 ? Math.round(((c[li] - c[li - 1]) / c[li - 1]) * 1000) / 10 : null;
+    const prevT = this.trendPrevTotal;
+    const prevPct = total ? Math.round((prevT / total) * 100) : 0;
+    return {
+      total, avg: Math.round(total / 12), peakMonth: FY_MONTHS[peakI], peak: c[peakI],
+      lastLabel: li > 0 ? `${FY_MONTHS[li]} vs ${FY_MONTHS[li - 1]}` : FY_MONTHS[li],
+      lastChange, prevPct, curPct: total ? 100 - prevPct : 0
+    };
+  }
+
   private renderTrend(): void {
     if (!this.viewReady) return;
     const m = this.monthly;
-    if (!m || !this.hasTrend) { this.replace('trend', this.trendChartEl?.nativeElement, null); return; }
-    // 03.12.2026 two bars in EVERY month (last year | this year). A month with 0 units gets a thin stub bar so
-    // both bars are always visible; labels and tooltip always show the real figure (0 stays 0).
-    const real = [m.previousMonths, m.months];
-    const max = Math.max(1, ...m.previousMonths, ...m.months);
-    const stub = max * 0.02;
-    const shown = real.map(arr => arr.map(v => (v > 0 ? v : stub)));
-    const realOf = (s: number, i: number) => real[s]?.[i] ?? 0;
-    this.replace('trend', this.trendChartEl?.nativeElement, {
-      chart: this.chartBase('bar', 340, (s, i) => {
-        const y = s === 0 ? m.previousYear : m.year;
-        this.goTo(this.sourceLink(this.trendSource), { fromDate: isoDate(new Date(y, i, 1)), toDate: isoDate(new Date(y, i + 1, 0)) });
-      }),
-      series: [
-        { name: String(m.previousYear), data: shown[0] },
-        { name: String(m.year), data: shown[1] }
-      ],
-      colors: ['#94a3b8', C.blue],
-      plotOptions: { bar: { columnWidth: '78%', borderRadius: 3, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
-      dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '10px', fontWeight: 600, colors: ['#475569'] },
-                    formatter: (_v: number, o: any) => this.num(realOf(o.seriesIndex, o.dataPointIndex)) },
-      stroke: { show: true, width: 2, colors: ['transparent'] },
-      xaxis: { categories: MONTHS, labels: { style: { colors: C.axis, fontSize: '12px' } }, axisBorder: { color: C.grid }, axisTicks: { show: false } },
-      yaxis: { labels: { style: { colors: C.axis }, formatter: (v: number) => this.num(v) }, min: 0, forceNiceScale: true },
-      grid: { borderColor: C.grid, strokeDashArray: 4 },
-      legend: { position: 'top', horizontalAlign: 'center', fontSize: '13px', markers: { size: 7, shape: 'circle' }, itemMargin: { horizontal: 12 } },
-      tooltip: { shared: true, intersect: false,
-                 y: { formatter: (_v: number, o: any) => `${this.num(realOf(o.seriesIndex, o.dataPointIndex))} units` } }
+    const el = this.trendChartEl?.nativeElement;
+    if (!m || !this.hasTrend) { this.replace('trend', el, null); return; }
+    // 19.12.2026 previous FY red, current FY green; months Apr..Mar
+    const PREV = '#dc2626', CUR = '#16a34a', UP = '#16a34a', DOWN = '#c81e1e';
+    const prevName = `Previous Year (${this.fyLabel(m.previousYear)})`, curName = `Current Year (${this.fyLabel(m.year)})`;
+    const openMonth = (s: number, i: number) => {
+      if (i < 0) return;
+      const start = s === 0 ? m.previousYear : m.year;
+      const y = i < 9 ? start : start + 1, mo = (i + 3) % 12;
+      this.goTo(this.sourceLink(this.trendSource), { fromDate: isoDate(new Date(y, mo, 1)), toDate: isoDate(new Date(y, mo + 1, 0)) });
+    };
+    const base = (type: string, onClick?: (s: number, i: number) => void) => ({
+      ...this.chartBase('bar', 320, onClick),
+      type,
+      events: onClick ? {
+        markerClick: (_e: any, _c: any, o: any) => onClick(o.seriesIndex, o.dataPointIndex),
+        dataPointSelection: (_e: any, _c: any, o: any) => onClick(o.seriesIndex, o.dataPointIndex)
+      } : {}
     });
+    const xaxis = (cats: string[]) => ({ categories: cats, labels: { style: { colors: C.axis, fontSize: '12px' } }, axisBorder: { color: C.grid }, axisTicks: { show: false }, tooltip: { enabled: false } });
+    const yNum = { min: 0, forceNiceScale: true, labels: { style: { colors: C.axis }, formatter: (v: number) => this.short(v) } };
+    const grid = { borderColor: C.grid, strokeDashArray: 4 };
+    const legend = { position: 'top', horizontalAlign: 'center', fontSize: '13px', markers: { size: 6, shape: 'circle' }, itemMargin: { horizontal: 14 } };
+    const units = (v: number) => `${this.num(v)} units`;
+    let opt: any;
+
+    switch (this.trendView) {
+      case 'original':
+        opt = {
+          chart: base('line', openMonth),
+          series: [{ name: prevName, data: m.previousMonths }, { name: curName, data: m.months }],
+          colors: [PREV, CUR], stroke: { width: 2.5, curve: 'straight' },
+          markers: { size: 4, strokeWidth: 0, hover: { size: 6 } },
+          xaxis: xaxis(FY_MONTHS),
+          yaxis: { ...yNum, title: { text: 'Secondary Sales', style: { color: C.axis, fontWeight: 500 } } },
+          grid, legend: { ...legend, position: 'bottom' }, dataLabels: { enabled: false },
+          tooltip: { shared: false, intersect: true, y: { formatter: units } }
+        };
+        break;
+      case 'trend':
+        opt = {
+          chart: base('line', openMonth),
+          series: [{ name: prevName, data: m.previousMonths }, { name: curName, data: m.months }],
+          colors: [PREV, CUR], stroke: { width: 2.5, curve: 'smooth' }, markers: { size: 0, hover: { size: 6 } },
+          xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid, legend, dataLabels: { enabled: false },
+          tooltip: { shared: true, intersect: false, y: { formatter: units } }
+        };
+        break;
+      case 'cumulative': {
+        const run = (a: number[]) => { let t = 0; return a.map(v => (t += v || 0)); };
+        const n = this.trendMonthCount;
+        const cur = run(m.months).map((v, i) => (i < n ? v : null));
+        opt = {
+          chart: base('area', openMonth),
+          series: [{ name: `${prevName} (to date)`, data: run(m.previousMonths) }, { name: `${curName} (to date)`, data: cur }],
+          colors: [PREV, CUR], stroke: { width: 2.5, curve: 'straight' },
+          fill: { type: 'solid', opacity: [0.12, 0.12] }, markers: { size: 3.5, strokeWidth: 0, hover: { size: 6 } },
+          xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid, legend, dataLabels: { enabled: false },
+          tooltip: { shared: true, intersect: false, y: { formatter: units } }
+        };
+        break;
+      }
+      case 'change': {
+        const c = this.combined;
+        const n = this.trendMonthCount;
+        const cats: string[] = [], data: (number | null)[] = [], labels: string[] = [];
+        for (let i = 1; i < n; i++) {
+          cats.push(FY_MONTHS[i]);
+          labels.push(`${FY_MONTHS[i]} vs ${FY_MONTHS[i - 1]}`);
+          data.push(c[i - 1] > 0 ? Math.round(((c[i] - c[i - 1]) / c[i - 1]) * 1000) / 10 : null);
+        }
+        opt = {
+          chart: base('bar'),
+          series: [{ name: 'Change %', data }],
+          plotOptions: { bar: { columnWidth: '42%', borderRadius: 3, colors: { ranges: [{ from: -100000, to: -0.0001, color: DOWN }, { from: 0, to: 100000, color: UP }] }, dataLabels: { position: 'top' } } },
+          colors: [UP],
+          dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '11px', fontWeight: 600, colors: ['#475569'] },
+                        formatter: (v: number | null) => (v === null || v === undefined ? '' : `${v}%`) },
+          xaxis: xaxis(cats),
+          yaxis: { forceNiceScale: true, labels: { style: { colors: C.axis }, formatter: (v: number) => `${Math.round(v)}%` } },
+          grid, legend: { show: false },
+          tooltip: { custom: ({ dataPointIndex: i }: any) => {
+            const v = data[i];
+            return `<div class="db-tip"><span>${labels[i]}:</span> <b>${v === null ? 'n/a (0 last month)' : v + '%'}</b></div>`;
+          } }
+        };
+        break;
+      }
+      case 'mix': {
+        const prevSh: number[] = [], curSh: number[] = [];
+        FY_MONTHS.forEach((_, i) => {
+          const p = m.previousMonths[i] || 0, cu = m.months[i] || 0, t = p + cu;
+          prevSh.push(t ? Math.round((p / t) * 10000) / 100 : 0);
+          curSh.push(t ? Math.round((cu / t) * 10000) / 100 : 0);
+        });
+        opt = {
+          chart: { ...base('bar', openMonth), stacked: true, stackType: '100%' },
+          series: [{ name: prevName, data: prevSh }, { name: curName, data: curSh }],
+          colors: [PREV, CUR],
+          plotOptions: { bar: { columnWidth: '55%' } },
+          xaxis: xaxis(FY_MONTHS),
+          yaxis: { max: 100, labels: { style: { colors: C.axis }, formatter: (v: number) => `${Math.round(v)}%` } },
+          grid, legend: { ...legend, markers: { size: 6, shape: 'square' } }, dataLabels: { enabled: false },
+          tooltip: { shared: true, intersect: false, y: { formatter: (v: number, o: any) => {
+            const raw = o.seriesIndex === 0 ? m.previousMonths[o.dataPointIndex] : m.months[o.dataPointIndex];
+            return `${v}% (${this.num(raw || 0)})`;
+          } } }
+        };
+        break;
+      }
+    }
+    this.replace('trend', el, opt);
+  }
+
+  /** 1,200 -> 1.2K for axis labels */
+  private short(v: number): string {
+    const a = Math.abs(v);
+    if (a >= 1e5) return `${Math.round(v / 1e3)}K`;
+    if (a >= 1e3) return `${Math.round(v / 100) / 10}K`;
+    return this.num(Math.round(v));
   }
 
   /** horizontal bars: units by model in the period */
