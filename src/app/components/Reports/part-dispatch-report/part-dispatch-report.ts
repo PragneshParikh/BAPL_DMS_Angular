@@ -12,11 +12,12 @@ import {
   PartsDispatchReportRow,
   PartsDispatch
 } from '../../../core/services/parts-dispatch';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-part-dispatch-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule],
   templateUrl: './part-dispatch-report.html',
   providers: [ReportService]
 })

@@ -66,14 +66,13 @@
         <div class="col-12 col-md-12 col-lg-4">
           <div class="d-flex align-items-center flex-nowrap gap-2">
             <button type="submit" class="btn btn-primary btn-sm">Search</button>
-            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="reset()">Reset</button>
-            <button
+            <button type="button" class="btn btn-primary btn-sm" (click)="reset()">Reset</button>
+           <button
               type="button"
               class="btn btn-success btn-sm"
-              title="Export filtered report to Excel"
-              aria-label="Export filtered report to Excel"
+              [ngbTooltip]="'Export filtered report to Excel'"
               (click)="exportExcel()">
-              <i class="ri-file-excel-2-line me-1"></i>Excel
+              <i class="ri-file-excel-2-line"></i>
             </button>
           </div>
         </div>

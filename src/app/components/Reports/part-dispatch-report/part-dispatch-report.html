@@ -78,11 +78,17 @@
               <button type="submit" class="btn btn-primary btn-sm">
                 <i class="ri-search-line me-1"></i>Search
               </button>
-              <button type="button" class="btn btn-light btn-sm border" (click)="onReset()">Reset</button>
-              <button type="button" class="btn btn-success btn-sm" (click)="exportToCSV()"
+              <button type="button" class="btn btn-primary btn-sm" (click)="onReset()">Reset</button>
+              <!-- <button type="button" class="btn btn-success btn-sm" (click)="exportToCSV()"
                       [disabled]="!totals?.totalRecords || exporting" title="Export all matching rows to CSV">
                 <i class="ri-file-excel-2-line" [class.ri-loader-4-line]="exporting"></i>
-              </button>
+              </button> -->
+                <button type="button" class="btn btn-success btn-sm" (click)="exportToCSV()"
+                        [disabled]="!totals?.totalRecords || exporting"
+                        [ngbTooltip]="exporting ? 'Exporting...' : 'Export to Excel'">
+                        <span *ngIf="exporting" class="spinner-border spinner-border-sm"></span>
+                        <i *ngIf="!exporting" class="ri-file-excel-2-line"></i>
+                </button>
             </div>
 
           </div>
