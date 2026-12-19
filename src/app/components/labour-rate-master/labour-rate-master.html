@@ -24,9 +24,14 @@
                     <i class="ri-search-line"></i>
                 </button>
 
-                <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload" (click)="downloadExcel()" [disabled]="!rateType"
+                <!-- <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload" (click)="downloadExcel()" [disabled]="!rateType"
                     title="Select a Rate Type to export">
                     <i class="ri-file-excel-2-line align-bottom"></i> Export to Excel
+                </button> -->
+
+                <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload" (click)="downloadExcel()"
+                    [disabled]="!rateType" [ngbTooltip]="'Export to Excel'" title="Select a Rate Type to export">
+                    <i class="ri-file-excel-2-line align-bottom"></i>
                 </button>
             </div>
         </div>

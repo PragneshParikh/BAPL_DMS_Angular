@@ -13,6 +13,7 @@ import { ToastService } from '../../../shared/toaster/toast-service';
 import { LoaderService } from '../../../core/services/loader';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { DealerService } from '../../../core/services/dealer-service';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 @Component({
   selector: 'app-bgemployee-master-list',
   standalone: true,
@@ -20,6 +21,7 @@ import { DealerService } from '../../../core/services/dealer-service';
     CommonModule,
     RouterLink,
     FormsModule,
+    NgbTooltipModule
   ],
   templateUrl: './bgemployee-master-list.html',
   styleUrl: './bgemployee-master-list.scss',

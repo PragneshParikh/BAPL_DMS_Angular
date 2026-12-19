@@ -4,11 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { ZeroHoursJobDataService,ZeroHoursJobDataRow} from '../../../core/services/zero-hours-job-data';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-zero-hours-job-data',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule,NgbTooltipModule],
   templateUrl: './zero-hours-job-data.html',
   styleUrl: './zero-hours-job-data.scss'
 })

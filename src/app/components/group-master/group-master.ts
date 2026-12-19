@@ -6,6 +6,7 @@ import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { GroupMasterService } from '../../core/services/group-master-service';
 import Swal from 'sweetalert2';
 import { ToastService } from '../../shared/toaster/toast-service';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
 @Component({
@@ -15,7 +16,8 @@ import { filterRows } from '../../shared/search/table-search';
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-    NgbPagination
+    NgbPagination,
+    NgbTooltipModule
   ],
   templateUrl: './group-master.html',
   styleUrl: './group-master.scss'

@@ -64,7 +64,7 @@
                         <div class="d-flex gap-2">
 
                             <button class="btn btn-primary btn-sm" *ngIf="canCreate" (click)="navigateToAddTransfer()">Add</button>
-                            <button class="btn btn-success btn-sm" *ngIf="canDownload" (click)="downloadExcel()">
+                            <button class="btn btn-success btn-sm" *ngIf="canDownload" [ngbTooltip]="'Export to Excel'" (click)="downloadExcel()">
                                 <i class="ri-file-excel-2-line"></i>
                             </button>
 

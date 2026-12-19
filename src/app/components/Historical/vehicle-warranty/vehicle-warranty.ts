@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 export interface VehicleWarrantyRow {
   id: number;
@@ -37,7 +38,7 @@ export interface VehicleWarrantyRow {
 @Component({
   selector: 'app-vehicle-warranty',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgbTooltipModule],
   templateUrl: './vehicle-warranty.html',
   styleUrl: './vehicle-warranty.scss'
 })

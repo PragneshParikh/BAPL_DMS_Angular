@@ -2,7 +2,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbPagination, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { ToastService } from '../../shared/toaster/toast-service';
 import Swal from 'sweetalert2';
 import { JobTypeService } from '../../core/services/job-type-service';
@@ -11,7 +11,7 @@ import { filterRows } from '../../shared/search/table-search';
 @Component({
   selector: 'app-job-type-master',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule],
   templateUrl: './job-type-master.html',
   styleUrl: './job-type-master.scss',
 })

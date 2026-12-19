@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { LineOrderReportService } from '../../../core/services/line-order-report.service';
 import { LineOrderReportRequest } from '../../../ViewModels/models/line-order-report.model';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 interface Col {
   key: string;
@@ -13,7 +14,7 @@ interface Col {
 @Component({
   selector: 'app-line-order-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgbTooltipModule],
   templateUrl: './line-order-report.html',
   styleUrl: './line-order-report.scss'
 })

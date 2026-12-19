@@ -12,11 +12,12 @@ import {
   HistoricalMaterialTransferItem,
   HistoricalMaterialTransferLabor
 } from '../../../core/services/historical-material-transfer';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-historical-material-transfer',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule],
   templateUrl: './historical-material-transfer.html',
   styleUrl: './historical-material-transfer.scss'
 })

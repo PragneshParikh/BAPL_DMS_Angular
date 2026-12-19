@@ -55,12 +55,23 @@
                 <button type="button" class="btn btn-light btn-sm" (click)="onReset()" [disabled]="isLoading">
                   Reset
                 </button>
-                <button type="button"
+                <!-- <button type="button"
                         class="btn btn-success btn-sm px-3"
                         (click)="exportToExcel()"
                         [disabled]="isLoading || isExporting || totalRecords === 0">
                   {{ isExporting ? 'Exporting...' : 'Export to Excel' }}
+                </button> -->
+
+                <button type="button"
+                        class="btn btn-success btn-sm"
+                        (click)="exportToExcel()"
+                        [disabled]="isLoading || isExporting || totalRecords === 0"
+                        [ngbTooltip]="isExporting ? 'Exporting...' : 'Export to Excel'"
+                        [attr.title]="isExporting ? 'Exporting...' : 'Export to Excel'">
+                  <span *ngIf="isExporting" class="spinner-border spinner-border-sm"></span>
+                  <i *ngIf="!isExporting" class="ri-file-excel-2-line"></i>
                 </button>
+              
               </div>
 
             </div>

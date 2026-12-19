@@ -2,7 +2,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbPagination, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { ServiceHeadService } from '../../core/services/service-head-service';
 import { ServiceTypeService } from '../../core/services/service-type-service';
@@ -11,7 +11,7 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
 @Component({
   selector: 'app-service-type-master',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule],
   templateUrl: './service-type-master.html',
   styleUrl: './service-type-master.scss',
 })

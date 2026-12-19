@@ -11,11 +11,12 @@ import {
   HistoricalRepairBillItem
 } from '../../../core/services/historical-repair-bill';
 import * as XLSX from 'xlsx';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-historical-repair-bill',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule],
   templateUrl: './historical-repair-bill.html',
   styleUrl: './historical-repair-bill.scss'
 })
