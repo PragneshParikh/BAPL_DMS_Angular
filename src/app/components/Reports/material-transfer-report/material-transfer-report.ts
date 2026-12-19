@@ -16,10 +16,11 @@ import {
 import { IssueTypes } from '../../../constant';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 @Component({
   selector: 'app-material-transfer-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchSelect],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchSelect,NgbTooltipModule],
   templateUrl: './material-transfer-report.html'
 })
 export class MaterialTransferReportComponent implements OnInit, OnDestroy {

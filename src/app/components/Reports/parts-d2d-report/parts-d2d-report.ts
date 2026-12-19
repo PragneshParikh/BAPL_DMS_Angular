@@ -16,11 +16,12 @@ import {
   ReportDealerOption,
   ReportLocationOption
 } from '../../../ViewModels/models/stock-reports.model';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-parts-d2d-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule,NgbTooltipModule],
   templateUrl: './parts-d2d-report.html',
   styleUrl: './parts-d2d-report.scss'
 })

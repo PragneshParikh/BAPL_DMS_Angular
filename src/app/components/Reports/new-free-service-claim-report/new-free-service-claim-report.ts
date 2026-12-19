@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
+import { NgbPagination, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { SharedModule } from '../../../shared/shared.module';
 import { StorageService } from '../../../core/services/storage';
 import { LoaderService } from '../../../core/services/loader';
@@ -12,7 +12,7 @@ import { NewFreeServiceClaimReportService } from '../../../core/services/new-fre
 @Component({
   selector: 'app-new-free-service-claim-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbPagination, SharedModule],
+  imports: [CommonModule, FormsModule, NgbPagination, SharedModule,NgbTooltipModule],
   templateUrl: './new-free-service-claim-report.html',
   styleUrl: './new-free-service-claim-report.scss'
 })

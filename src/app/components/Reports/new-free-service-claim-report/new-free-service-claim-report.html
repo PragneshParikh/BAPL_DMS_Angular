@@ -56,10 +56,17 @@
           <button type="submit" class="btn btn-primary btn-sm ">
             <i class="ri-search-line me-1"></i> Search
           </button>
-          <button type="button" class="btn btn-success btn-sm"
+          <!-- <button type="button" class="btn btn-success btn-sm"
             (click)="exportExcel()" [disabled]="exporting || collectionSize === 0">
             <i class="ri-file-excel-2-line me-1"></i> {{ exporting ? 'Exporting...' : 'Excel' }}
-          </button>
+          </button> -->
+            <button type="button" class="btn btn-success btn-sm"
+                    (click)="exportExcel()"
+                    [disabled]="exporting || collectionSize === 0"
+                    [ngbTooltip]="exporting ? 'Exporting...' : 'Export to Excel'">
+                     <span *ngIf="exporting" class="spinner-border spinner-border-sm"></span>
+                     <i *ngIf="!exporting" class="ri-file-excel-2-line"></i>
+            </button>
         </div>
       </div>
     </form>

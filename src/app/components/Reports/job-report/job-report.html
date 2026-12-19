@@ -101,11 +101,11 @@
             <button type="button" class="btn btn-primary btn-sm" (click)="onSearch()">
               <i class="fas fa-search me-1"></i>Search
             </button>
-            <button type="button" class="btn btn-light btn-sm border" (click)="onReset()">
+            <button type="button" class="btn btn-primary btn-sm" (click)="onReset()">
               <i class="fas fa-redo me-1"></i>Reset
             </button>
             <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
-              (click)="exportToExcel()" aria-label="Export to Excel">
+              [ngbTooltip]="'Export to Excel'" (click)="exportToExcel()" aria-label="Export to Excel">
               <i class="ri-file-excel-2-line align-bottom"></i>
           </button>
           </div>
