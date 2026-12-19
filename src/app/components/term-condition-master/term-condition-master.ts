@@ -2,7 +2,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbPagination, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { TermConditionService } from '../../core/services/term-condition-service';
@@ -13,7 +13,7 @@ import { filterRows } from '../../shared/search/table-search';
 @Component({
   selector: 'app-term-condition-master',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule],
   templateUrl: './term-condition-master.html',
   styleUrl: './term-condition-master.scss',
 })

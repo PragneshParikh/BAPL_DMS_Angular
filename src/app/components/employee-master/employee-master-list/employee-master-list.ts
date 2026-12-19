@@ -14,6 +14,7 @@ import { LoaderService } from '../../../core/services/loader';
 import { StorageService } from '../../../core/services/storage';
 import { FormsModule } from '@angular/forms';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-employee-master-list',
@@ -21,7 +22,8 @@ import { MenuAccessService } from '../../../core/services/menu-access.service';
     CommonModule,
     RouterLink,
     FormsModule,
-    EmployeeMasterComponent
+    EmployeeMasterComponent,
+    NgbTooltipModule
   ],
   templateUrl: './employee-master-list.html',
   styleUrl: './employee-master-list.scss',

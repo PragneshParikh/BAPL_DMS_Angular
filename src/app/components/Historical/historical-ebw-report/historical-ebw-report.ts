@@ -3,13 +3,14 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { HistoricalEbwReportService } from '../../../core/services/historical-ebw-report-service';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 type Dealer = { dealerCode: string; dealerName: string };
 
 @Component({
   selector: 'app-historical-ebw-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgbTooltipModule],
   templateUrl: './historical-ebw-report.html',
 })
 export class HistoricalEbwReport implements OnInit {

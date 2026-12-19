@@ -5,7 +5,7 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { NgbDropdownModule, NgbModal, NgbModalModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDropdownModule, NgbModal, NgbModalModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { ReportService } from '../../../core/services/report.service';
@@ -19,7 +19,7 @@ interface DetailGroup { title: string; fields: { label: string; value: string; a
 @Component({
   selector: 'app-historical-vehicle-sale',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgbModalModule, NgbDropdownModule],
+  imports: [CommonModule, FormsModule, RouterModule, NgbModalModule, NgbDropdownModule, NgbTooltipModule],
   templateUrl: './historical-vehicle-sale.html',
   styleUrl: './historical-vehicle-sale.scss'
 })

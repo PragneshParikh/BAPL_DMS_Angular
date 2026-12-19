@@ -5,11 +5,12 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { HistoricalDealerInvoiceReportService } from '../../../core/services/historical-dealer-invoice-report';
 import { LocationMasterService } from '../../../core/services/location-master-service';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-historical-dealer-invoice-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgbTooltipModule],
   templateUrl: './historical-dealer-invoice-report.html',
   styleUrl: './historical-dealer-invoice-report.scss'
 })

@@ -51,8 +51,8 @@
     </h5>
 
     <div class="d-flex align-items-center gap-2">
-      <button *ngIf="canDownload" class="btn btn-success btn-sm" title="Export to Excel" (click)="downloadExcel()">
-          <i class="ri-file-excel-2-line"></i> Export Excel
+      <button *ngIf="canDownload" class="btn btn-success btn-sm" [ngbTooltip]="'Export to Excel'"  (click)="downloadExcel()">
+          <i class="ri-file-excel-2-line"></i>
       </button>
       <button *ngIf="canCreate" class="btn btn-primary btn-sm" routerLink="/bgemployee-master/add">
           <i class="ri-add-line"></i> Add Employee

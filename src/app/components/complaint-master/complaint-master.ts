@@ -5,6 +5,7 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { ComplaintMasterModel } from '../../ViewModels/ComplaintMasterModel';
 import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { ComplaintmasterService } from '../../core/services/complaintmaster-service';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { GroupMasterService } from '../../core/services/group-master-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
@@ -12,7 +13,7 @@ import { filterRows } from '../../shared/search/table-search';
 @Component({
   selector: 'app-complaint-master',
   standalone: true,
-  imports: [FormsModule, CommonModule, ReactiveFormsModule, NgbPagination],
+  imports: [FormsModule, CommonModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule],
   templateUrl: './complaint-master.html',
   styleUrl: './complaint-master.scss',
 })

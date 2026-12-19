@@ -6,6 +6,7 @@ import {
   HistoricalJobReportService,
   HistoricalJobReportRequest
 } from '../../../core/services/historical-job-report';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 interface Col {
   key: string;
@@ -16,7 +17,7 @@ interface Col {
 @Component({
   selector: 'app-historical-job-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, NgbTooltipModule],
   templateUrl: './historical-job-report.html',
   styleUrl: './historical-job-report.scss'
 })

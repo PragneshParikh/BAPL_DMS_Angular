@@ -8,8 +8,14 @@
         <input type="file" accept=".xlsx,.xls,.csv" hidden (change)="onFileSelected($event)" [disabled]="importing" />
       </label>
 
-      <button type="button" class="btn btn-success btn-sm" (click)="exportExcel()" [disabled]="loading || totalRecords === 0">
+      <!-- <button type="button" class="btn btn-success btn-sm" (click)="exportExcel()" [disabled]="loading || totalRecords === 0">
         Export Excel
+      </button> -->
+
+      <button type="button" class="btn btn-success btn-sm" (click)="exportExcel()"
+        [disabled]="loading || totalRecords === 0"
+        [ngbTooltip]="'Export to Excel'">
+        <i class="ri-file-excel-2-line align-bottom"></i>
       </button>
     </div>
   </div>

@@ -70,7 +70,7 @@
             <div class="card-header">
                 <div class="d-flex justify-content-end align-items-center">
                     <button class="btn btn-primary btn-sm me-3" *ngIf="canCreate" (click)="openAddDetails()">Add</button>
-                    <button class="btn btn-success btn-sm me-3" *ngIf="canDownload" (click)="downloadTermConditionMasterExcel()">
+                    <button class="btn btn-success btn-sm me-3" [ngbTooltip]="'Export to Excel'" *ngIf="canDownload" (click)="downloadTermConditionMasterExcel()">
                         <i class="ri-file-excel-2-line"></i>
                     </button>
                     <!-- Search Box -->

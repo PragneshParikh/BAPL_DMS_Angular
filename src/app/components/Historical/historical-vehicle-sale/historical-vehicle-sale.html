@@ -73,10 +73,17 @@
                 <i class="ri-search-line me-1"></i>Search
               </button>
               <button type="button" class="btn btn-light btn-sm border" (click)="onReset()" [disabled]="isLoading">Reset</button>
-              <button type="button" class="btn btn-success btn-sm" (click)="exportToExcel()"
+              <!-- <button type="button" class="btn btn-success btn-sm" (click)="exportToExcel()"
                 [disabled]="isLoading || isExporting || totalRecords === 0">
                 <span *ngIf="isExporting" class="spinner-border spinner-border-sm me-1"></span>
                 <i *ngIf="!isExporting" class="ri-file-excel-2-line me-1"></i>{{ isExporting ? 'Exporting…' : 'Export to Excel' }}
+              </button> -->
+              <button type="button" class="btn btn-success btn-sm" (click)="exportToExcel()"
+                [disabled]="isLoading || isExporting || totalRecords === 0"
+                [ngbTooltip]="isExporting ? 'Exporting…' : 'Export to Excel'"
+                [attr.title]="isExporting ? 'Exporting…' : 'Export to Excel'">
+                <span *ngIf="isExporting" class="spinner-border spinner-border-sm"></span>
+                <i *ngIf="!isExporting" class="ri-file-excel-2-line"></i>
               </button>
             </div>
           </div>

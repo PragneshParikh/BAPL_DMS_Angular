@@ -70,9 +70,14 @@
                     <button *ngIf="canCreate" class="btn btn-primary btn-sm me-3" (click)="openAddDetails()">
                         Add
                     </button>
-                    <button *ngIf="canDownload" class="btn btn-success btn-sm me-3" (click)="downloadComplaintMasterExcel()">
+                    <!-- <button *ngIf="canDownload" class="btn btn-success btn-sm me-3" (click)="downloadComplaintMasterExcel()">
+                        <i class="ri-file-excel-2-line"></i>
+                    </button> -->
+
+                    <button *ngIf="canDownload" class="btn btn-success btn-sm me-3" [ngbTooltip]="'Export to Excel'"  (click)="downloadComplaintMasterExcel()">
                         <i class="ri-file-excel-2-line"></i>
                     </button>
+
                     <!-- Search Box -->
                     <div class="search-box">
                         <input type="text" class="form-control search" placeholder="Search..." [(ngModel)]="searchTerm" [ngModelOptions]="{ standalone: true }" (input)="onSearch()" />

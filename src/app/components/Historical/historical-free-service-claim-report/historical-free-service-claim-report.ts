@@ -7,11 +7,12 @@ import {
   FreeServiceClaimReportService,
   FreeServiceClaimReportRow
 } from '../../../core/services/historical-free-service-claim-report-service';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-historical-free-service-claim-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgbTooltipModule],
   templateUrl: './historical-free-service-claim-report.html',
   styleUrl: './historical-free-service-claim-report.scss'
 })

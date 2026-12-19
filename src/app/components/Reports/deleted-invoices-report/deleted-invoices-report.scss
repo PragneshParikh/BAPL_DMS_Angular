@@ -1,3 +1,8 @@
 .modal.show {
   display: block;
 }
+
+select.form-select-sm {
+  padding-right: 1.75rem !important;
+  background-position: right 0.5rem center !important;
+}

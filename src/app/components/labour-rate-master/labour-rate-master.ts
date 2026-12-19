@@ -7,6 +7,7 @@ import Swal from 'sweetalert2';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { LoaderService } from '../../core/services/loader';
 import { Form22MasterService } from '../../core/services/form22masterservice';
+import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { StorageService } from '../../core/services/storage';
 import { JobCardService } from '../../core/services/job-card-service';
 import { debug } from 'console';
@@ -14,7 +15,7 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
 import { SearchDebouncer } from '../../shared/search/table-search';
 @Component({
   selector: 'app-labour-rate-master',
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, NgbTooltipModule],
   templateUrl: './labour-rate-master.html',
   styleUrl: './labour-rate-master.scss',
 })
