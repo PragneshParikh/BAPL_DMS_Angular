@@ -12,12 +12,189 @@
 <!-- 02.12.2026 Financial Year starts on "Select"; default period = this month -->
 <app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
 
-@if (anyFailed) {
+@if (anyFailed && !isWorkshop) {
   <div class="alert alert-warning py-2">
     <i class="ri-error-warning-line me-1"></i>Some figures could not be loaded. Showing what is available — click Refresh to retry.
   </div>
 }
 
+@if (isWorkshop) {
+<!-- 19.12.2026 WorkShop tab: job cards (Historical = Zero Hours Job Data, B2C = /job-card, B2B = /b2bjobcards) -->
+@if (wsFailed) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Job card figures could not be loaded. Click Refresh to retry.</div>
+}
+@if (ws?.b2bError) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>{{ ws?.b2bError }} B2B counts are left out.</div>
+}
+<div class="row g-4 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openWsTotal()" title="Open job cards for this period">
+      <div class="db-kpi-body">
+        <span class="db-kpi-label">Total Jobcards</span>
+        <!-- 19.12.2026 Historical | Current, each split B2B / B2C with its total underneath -->
+        <div class="wsx">
+          <div class="wsx-col">
+            <span class="wsx-head">Historical</span>
+            <!-- 19.12.2026 one combined count for historical (no B2B / B2C split) -->
+            <span class="wsx-total wsx-single">{{ ws ? num(ws.historical) : '…' }}</span>
+          </div>
+          <div class="wsx-col">
+            <span class="wsx-head">Current</span>
+            <div class="wsx-row"><span><small>B2B</small><b>{{ ws?.b2b ? num(ws?.b2b?.total) : '—' }}</b></span><span><small>B2C</small><b>{{ ws ? num(ws.b2c.total) : '…' }}</b></span></div>
+            <span class="wsx-total">{{ ws ? num(ws.total) : '…' }}</span>
+          </div>
+        </div>
+        <span class="db-kpi-sub"><i class="ri-calendar-2-line me-1"></i>{{ periodLabel }}</span>
+      </div>
+      <span class="db-kpi-icon"><i class="ri-tools-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-green" href="javascript:void(0)" (click)="openWsMonth()" title="Open this month's job cards">
+      <div class="db-kpi-body">
+        <span class="db-kpi-label">Current Month Total Jobcards</span>
+        <span class="db-kpi-value">{{ ws ? num(wsMonthTotal) : '…' }}</span>
+        <span class="db-kpi-sub"><i class="ri-calendar-check-line me-1"></i>{{ wsMonthLabel }} · B2C {{ ws ? num(ws.currentMonth.b2c) : '…' }} · B2B {{ ws?.currentMonth?.b2b ?? '—' }}</span>
+      </div>
+      <span class="db-kpi-icon"><i class="ri-calendar-2-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-amber" href="javascript:void(0)" (click)="openWsStatus('open')" title="Open the open job cards">
+      <div class="db-kpi-body">
+        <span class="db-kpi-label">Open Jobcards</span>
+        <span class="db-kpi-value">{{ ws ? num(ws.open) : '…' }}</span>
+        <span class="db-kpi-sub">B2C {{ ws ? num(ws.b2c.open) : '…' }} · B2B {{ ws?.b2b ? num(ws?.b2b?.open) : '—' }}</span>
+      </div>
+      <span class="db-kpi-icon"><i class="ri-time-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-purple" href="javascript:void(0)" (click)="openWsStatus('closed')" title="Open the closed job cards">
+      <div class="db-kpi-body">
+        <span class="db-kpi-label">Closed Jobcards</span>
+        <span class="db-kpi-value">{{ ws ? num(ws.closed) : '…' }}</span>
+        <span class="db-kpi-sub">B2C {{ ws ? num(ws.b2c.closed) : '…' }} · B2B {{ ws?.b2b ? num(ws?.b2b?.closed) : '—' }}</span>
+      </div>
+      <span class="db-kpi-icon"><i class="ri-checkbox-circle-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+</div>
+
+<!-- 19.12.2026 WorkShop graphs (financial year Apr..Mar) -->
+@if (jobMonthly?.b2bError) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>{{ jobMonthly?.b2bError }} B2B job cards are left out of the graphs.</div>
+}
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head">
+        <h4 class="card-title mb-0 sv-title"><span class="sv-dot"></span>Previous Vs. Current Year Job Comparison
+          <small class="text-muted fw-normal ms-1">{{ fyLabel(trendFyStart - 1) }} vs {{ fyLabel(trendFyStart) }}</small></h4>
+        <div class="db-head-tools">
+          <select class="form-select form-select-sm db-src" [(ngModel)]="jobSource" (ngModelChange)="loadJobMonthly()" aria-label="Job data">
+            @for (o of jobSourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.label }}</option> }
+          </select>
+        </div>
+      </div>
+      <div class="card-body db-chart-body">
+        <div class="sv-views" role="tablist">
+          @for (v of trendViews; track v.key) {
+            <button type="button" role="tab" class="sv-view" [class.active]="jobView === v.key" (click)="setJobView(v.key)"><i [class]="v.icon"></i>{{ v.label }}</button>
+          }
+        </div>
+        @if (jobStats; as st) {
+          <div class="sv-stats">
+            <span><em>Total</em><b>{{ lakhs(st.total) }}</b></span>
+            <span><em>Avg / Period</em><b>{{ num(st.avg) }}</b></span>
+            <span><em>Peak</em><b>{{ st.peakMonth }} · {{ num(st.peak) }}</b></span>
+          </div>
+          <div class="sv-stats">
+            <span><em>{{ st.lastLabel }}</em>
+              @if (st.lastChange !== null) { <b [class.sv-up]="st.lastChange >= 0" [class.sv-down]="st.lastChange < 0">{{ st.lastChange >= 0 ? '+' : '' }}{{ st.lastChange }}%</b> } @else { <b>—</b> }
+            </span>
+            <span><em>Mix</em><b>Previous Year {{ st.prevPct }}% · Current Year {{ st.curPct }}%</b></span>
+          </div>
+        }
+        <div #jobCmpChart class="db-chart db-clickable"></div>
+        @if (!hasJobs) {
+          <div class="db-empty">{{ jobLoading ? 'Loading…' : (jobFailed ? 'Job data unavailable.' : 'No job cards in ' + fyLabel(trendFyStart - 1) + ' or ' + fyLabel(trendFyStart) + '.') }}</div>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head">
+        <h4 class="card-title mb-0 sv-title"><span class="sv-dot"></span>Monthwise Jobs Done
+          <small class="text-muted fw-normal ms-1">{{ fyLabel(trendFyStart) }}</small></h4>
+      </div>
+      <div class="card-body db-chart-body">
+        <div class="sv-views" role="tablist">
+          @for (v of jobDoneViews; track v.key) {
+            <button type="button" role="tab" class="sv-view" [class.active]="jobDoneView === v.key" (click)="setJobDoneView(v.key)"><i [class]="v.icon"></i>{{ v.label }}</button>
+          }
+        </div>
+        @if (jobDoneStats; as st) {
+          <div class="sv-stats">
+            <span><em>Total</em><b>{{ lakhs(st.total) }}</b></span>
+            <span><em>Avg / Period</em><b>{{ num(st.avg) }}</b></span>
+            <span><em>Peak</em><b>{{ st.peakMonth }} · {{ num(st.peak) }}</b></span>
+          </div>
+          <div class="sv-stats">
+            <span><em>{{ st.lastLabel }}</em>
+              @if (st.lastChange !== null) { <b [class.sv-up]="st.lastChange >= 0" [class.sv-down]="st.lastChange < 0">{{ st.lastChange >= 0 ? '+' : '' }}{{ st.lastChange }}%</b> } @else { <b>—</b> }
+            </span>
+          </div>
+        }
+        <div #jobDoneChart class="db-chart db-clickable"></div>
+        @if (!hasJobs) {
+          <div class="db-empty">{{ jobLoading ? 'Loading…' : (jobFailed ? 'Job data unavailable.' : 'No job cards in ' + fyLabel(trendFyStart) + '.') }}</div>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card db-card mb-4">
+  <div class="card-header db-card-head">
+    <h4 class="card-title mb-0"><i class="ri-table-line"></i>Job Card Status <small class="text-muted fw-normal ms-1">{{ periodLabel }}</small></h4>
+    <a href="javascript:void(0)" (click)="askJobList(rangeParams, true)" class="db-link">View job cards <i class="ri-arrow-right-up-line"></i></a>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 db-table">
+        <thead><tr><th>Type</th><th class="text-end">Total</th><th class="text-end">Open</th><th class="text-end">Closed</th><th class="text-end">MT done, Repair Bill pending</th></tr></thead>
+        <tbody>
+          <!-- 19.12.2026 each count opens the list with the dashboard dates and that status -->
+          <tr>
+            <td class="fw-medium db-clickable" [routerLink]="wsLinks.b2c" [queryParams]="wsq()">B2C Job Cards</td>
+            <td class="text-end fw-semibold db-clickable" [routerLink]="wsLinks.b2c" [queryParams]="wsq()">{{ ws ? num(ws.b2c.total) : '…' }}</td>
+            <td class="text-end db-clickable" [routerLink]="wsLinks.b2c" [queryParams]="wsq('open')">{{ ws ? num(ws.b2c.open) : '…' }}</td>
+            <td class="text-end db-clickable" [routerLink]="wsLinks.b2c" [queryParams]="wsq('closed')">{{ ws ? num(ws.b2c.closed) : '…' }}</td>
+            <td class="text-end db-clickable" [routerLink]="wsLinks.materialTransfer" [queryParams]="wsq('mtPending')">{{ ws ? num(ws.b2c.mtPending) : '…' }}</td>
+          </tr>
+          <tr>
+            <td class="fw-medium db-clickable" [routerLink]="wsLinks.b2b" [queryParams]="wsq()">B2B Job Cards</td>
+            <td class="text-end fw-semibold db-clickable" [routerLink]="wsLinks.b2b" [queryParams]="wsq()">{{ ws?.b2b ? num(ws?.b2b?.total) : '—' }}</td>
+            <td class="text-end db-clickable" [routerLink]="wsLinks.b2b" [queryParams]="wsq('open')">{{ ws?.b2b ? num(ws?.b2b?.open) : '—' }}</td>
+            <td class="text-end db-clickable" [routerLink]="wsLinks.b2b" [queryParams]="wsq('closed')">{{ ws?.b2b ? num(ws?.b2b?.closed) : '—' }}</td>
+            <td class="text-end db-clickable" [routerLink]="wsLinks.b2b" [queryParams]="wsq('mtPending')">{{ ws?.b2b ? num(ws?.b2b?.mtPending) : '—' }}</td>
+          </tr>
+          <tr class="db-clickable" [routerLink]="wsLinks.historical" [queryParams]="rangeParams">
+            <td class="fw-medium">Historical Job Cards</td>
+            <td class="text-end fw-semibold">{{ ws ? num(ws.historical) : '…' }}</td><td class="text-end text-muted">—</td><td class="text-end text-muted">—</td><td class="text-end text-muted">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+} @else {
 <!-- KPI tiles: every tile opens its report with the dashboard dates; the two sales tiles ask Historical / Current -->
 <div class="row g-4 mb-4">
   <div class="col-xl-3 col-md-6">
@@ -69,7 +246,10 @@
     </a>
   </div>
 </div>
+}
 
+<!-- sales charts stay in the page (hidden in the WorkShop tab) so their chart containers keep existing -->
+<div [hidden]="isWorkshop">
 <!-- Row 1: Previous Vs. Current Year Secondary Sales (19.12.2026 design) + Sale by Model -->
 <div class="row g-4 mb-4">
   <div class="col-xl-8">
@@ -217,6 +397,7 @@
       </div>
     </div>
   </div>
+</div>
 </div>
 
 @if (lastUpdated) {

@@ -267,28 +267,75 @@ export class RoleMenuRights implements OnInit {
   }
 
   private normalise(res: RoleMenuGroup[]): ViewGroup[] {
+    const bySerial = (a: RoleSubMenuRight, b: RoleSubMenuRight) => (a.serialNo ?? 0) - (b.serialNo ?? 0);
     return res
-      .map(g => ({
-        ...g,
-        subMenus: (g.subMenus || [])
-          .map(s => ({ ...s, permission: Number(s.permission) || 0 }))
-          .sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0)),
-        expanded: true,
-        visibleSubs: [] as RoleSubMenuRight[]
-      }))
+      .map(g => {
+        // 19.12.2026 pages first (by order), each followed by its own sub-pages (3rd level)
+        const all = (g.subMenus || []).map(s => ({ ...s, permission: Number(s.permission) || 0 }));
+        const ids = new Set(all.map(s => s.subMenuId));
+        const isChild = (s: RoleSubMenuRight) => !!s.parentSubMenuId && ids.has(s.parentSubMenuId);
+        const ordered: RoleSubMenuRight[] = [];
+        for (const p of all.filter(s => !isChild(s)).sort(bySerial)) {
+          ordered.push(p, ...all.filter(c => isChild(c) && c.parentSubMenuId === p.subMenuId).sort(bySerial));
+        }
+        return { ...g, subMenus: ordered, expanded: true, visibleSubs: [] as RoleSubMenuRight[] };
+      })
       .sort((a, b) => (a.serialNo ?? 0) - (b.serialNo ?? 0));
+  }
+
+  // ---------------------------------------------------------------- sub-menus (3rd level)
+  /** sub-menus (pages holding sub-pages) whose sub-pages are folded away */
+  collapsedSubs = new Set<number>();
+
+  isSubPage(s: RoleSubMenuRight): boolean { return !!s.parentSubMenuId; }
+
+  childrenOf(s: RoleSubMenuRight): RoleSubMenuRight[] {
+    return this.allSubs().filter(c => c.parentSubMenuId === s.subMenuId);
+  }
+
+  /** a page that holds sub-pages */
+  isSubMenu(s: RoleSubMenuRight): boolean { return this.allSubs().some(c => c.parentSubMenuId === s.subMenuId); }
+
+  /** a sub-menu without its own page (no path): only a heading in the sidebar, rights go on its sub-pages */
+  isGroupOnly(s: RoleSubMenuRight): boolean { return this.isSubMenu(s) && !s.pathName; }
+
+  isFolded(s: RoleSubMenuRight): boolean { return !!s.parentSubMenuId && this.collapsedSubs.has(s.parentSubMenuId); }
+
+  toggleFold(s: RoleSubMenuRight): void {
+    if (this.collapsedSubs.has(s.subMenuId)) this.collapsedSubs.delete(s.subMenuId);
+    else this.collapsedSubs.add(s.subMenuId);
+  }
+
+  assignedChildren(s: RoleSubMenuRight): number { return this.childrenOf(s).filter(c => c.permission > 0).length; }
+
+  isSubMenuFull(s: RoleSubMenuRight): boolean {
+    const list = this.childrenOf(s);
+    return list.length > 0 && list.every(c => this.isRowFull(c));
+  }
+
+  /** All tick on a sub-menu row: gives / removes every right on its sub-pages */
+  toggleSubMenu(s: RoleSubMenuRight): void {
+    const full = this.isSubMenuFull(s);
+    this.childrenOf(s).forEach(c => (c.permission = full ? 0 : this.allBits));
+    if (this.assignedOnly) this.applyFilters();
   }
 
   // ---------------------------------------------------------------- filters
   applyFilters(): void {
     const q = this.search.trim().toLowerCase();
     this.groups.forEach(g => {
-      g.visibleSubs = g.subMenus.filter(s => {
+      const byId = new Map(g.subMenus.map(s => [s.subMenuId, s]));
+      const match = (s: RoleSubMenuRight): boolean => {
         if (this.assignedOnly && s.permission === 0) return false;
         if (this.moduleFilter !== 'all' && this.moduleKey(s.moduleName) !== this.moduleFilter) return false;
-        if (q && !(`${s.menuName} ${s.pathName ?? ''} ${g.menuName}`.toLowerCase().includes(q))) return false;
+        const parent = s.parentSubMenuId ? byId.get(s.parentSubMenuId) : undefined;
+        if (q && !(`${s.menuName} ${s.pathName ?? ''} ${parent?.menuName ?? ''} ${g.menuName}`.toLowerCase().includes(q))) return false;
         return true;
-      });
+      };
+      const hits = new Set(g.subMenus.filter(s => !this.isGroupOnly(s) && match(s)).map(s => s.subMenuId));
+      // 19.12.2026 a shown sub-page always brings its sub-menu row along
+      g.subMenus.forEach(s => { if (hits.has(s.subMenuId) && s.parentSubMenuId && byId.has(s.parentSubMenuId)) hits.add(s.parentSubMenuId); });
+      g.visibleSubs = g.subMenus.filter(s => hits.has(s.subMenuId));
     });
   }
 
@@ -347,12 +394,13 @@ export class RoleMenuRights implements OnInit {
   }
 
   isGroupFull(g: ViewGroup): boolean {
-    return g.visibleSubs.length > 0 && g.visibleSubs.every(s => this.isRowFull(s));
+    const list = g.visibleSubs.filter(s => !this.isGroupOnly(s));
+    return list.length > 0 && list.every(s => this.isRowFull(s));
   }
 
   toggleGroup(g: ViewGroup): void {
     const full = this.isGroupFull(g);
-    g.visibleSubs.forEach(s => (s.permission = full ? 0 : this.allBits));
+    g.visibleSubs.filter(s => !this.isGroupOnly(s)).forEach(s => (s.permission = full ? 0 : this.allBits));
     if (this.assignedOnly) this.applyFilters();
   }
 
@@ -383,13 +431,16 @@ export class RoleMenuRights implements OnInit {
   }
 
   private visibleSubs(): RoleSubMenuRight[] {
-    return this.visibleGroups.flatMap(g => g.visibleSubs);
+    return this.visibleGroups.flatMap(g => g.visibleSubs).filter(s => !this.isGroupOnly(s));
   }
 
-  get totalPages(): number { return this.allSubs().length; }
-  get assignedPages(): number { return this.allSubs().filter(s => s.permission > 0).length; }
-  get fullAccessPages(): number { return this.allSubs().filter(s => this.isRowFull(s)).length; }
-  get viewOnlyPages(): number { return this.allSubs().filter(s => s.permission === PERM.View).length; }
+  /** pages that carry rights (a sub-menu without a path is only a heading) */
+  private pageSubs(): RoleSubMenuRight[] { return this.allSubs().filter(s => !this.isGroupOnly(s)); }
+
+  get totalPages(): number { return this.pageSubs().length; }
+  get assignedPages(): number { return this.pageSubs().filter(s => s.permission > 0).length; }
+  get fullAccessPages(): number { return this.pageSubs().filter(s => this.isRowFull(s)).length; }
+  get viewOnlyPages(): number { return this.pageSubs().filter(s => s.permission === PERM.View).length; }
   get changedCount(): number {
     return this.allSubs().filter(s => (this.original.get(s.subMenuId) ?? 0) !== s.permission).length;
   }
@@ -400,7 +451,11 @@ export class RoleMenuRights implements OnInit {
   }
 
   assignedInGroup(g: ViewGroup): number {
-    return g.subMenus.filter(s => s.permission > 0).length;
+    return g.subMenus.filter(s => !this.isGroupOnly(s) && s.permission > 0).length;
+  }
+
+  pagesInGroup(g: ViewGroup): number {
+    return g.subMenus.filter(s => !this.isGroupOnly(s)).length;
   }
 
   get selectedRoleName(): string {

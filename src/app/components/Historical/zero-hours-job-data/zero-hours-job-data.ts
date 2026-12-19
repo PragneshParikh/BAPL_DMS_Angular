@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { ZeroHoursJobDataService,ZeroHoursJobDataRow} from '../../../core/services/zero-hours-job-data';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { readDashboardDrill } from '../../../shared/dashboard-drill';
 
 @Component({
   selector: 'app-zero-hours-job-data',
@@ -26,8 +27,10 @@ export class ZeroHoursJobDataComponent implements OnInit {
   showDealerDropdown = false;
 
   dealerCode = '';
-  fromDate = '2026-04-01';
-  toDate = new Date().toISOString().split('T')[0];
+  // 19.12.2026 opened from a dashboard: use its dates
+  private readonly drill = readDashboardDrill();
+  fromDate = this.drill.from ?? '2026-04-01';
+  toDate = this.drill.to ?? new Date().toISOString().split('T')[0];
   searchText = '';
   pageIndex = 1;
   pageSize = 25;

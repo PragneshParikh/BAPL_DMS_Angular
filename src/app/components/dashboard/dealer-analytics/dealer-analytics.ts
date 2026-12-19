@@ -73,7 +73,8 @@ export class DealerAnalytics extends DashboardBase implements OnInit, AfterViewI
   }
   share(r: TotalSaleReportDealerWiseRow): number { return pct(r.totalUnitsSold ?? 0, this.units); }
   open(r?: TotalSaleReportDealerWiseRow): void {
-    this.go(this.links.totalSale, r ? { dealerCode: r.dealerCode } : undefined);
+    // 19.12.2026 with the dashboard dates
+    this.go(this.links.totalSale, r ? { ...this.rangeParams, dealerCode: r.dealerCode } : this.rangeParams);
   }
 
   // ---------------------------------------------------------------- charts

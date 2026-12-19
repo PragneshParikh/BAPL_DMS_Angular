@@ -149,6 +149,8 @@ export interface B2BJobCardFilter {
   customerName?: string | null;
   serviceLocationCode?: string | null;
   status?: string | null;
+  /** 19.12.2026 dashboard drill-down: open | closed | mtPending */
+  statusGroup?: string | null;
   pageIndex: number;
   pageSize: number;
 }

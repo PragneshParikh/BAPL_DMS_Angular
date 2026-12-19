@@ -1,0 +1,173 @@
+<!-- src\app\components\b2b-docs\b2b-material-transfer-list.html  (19.12.2026 B2B Material Transfers - JobCardScanner database) -->
+<!--PAGE Title-->
+<div class="page-title-box d-sm-flex align-items-center justify-content-between mb-2">
+    <h5 class="mb-0">B2B Material Transfer List</h5>
+    <span class="badge bg-light text-dark border">Source: JobCardScanner</span>
+</div>
+
+@if (fromDashboard) {
+<div class="alert alert-info py-2 d-flex align-items-center justify-content-between">
+    <span><i class="ri-filter-3-line me-1"></i>From dashboard: {{ drillRange }} · {{ totalRecords }} material transfer(s)</span>
+    <button type="button" class="btn btn-sm btn-light border" (click)="reset()"><i class="ri-close-line me-1"></i>This month</button>
+</div>
+}
+
+<!-- Filter Card -->
+<div class="card">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+
+            @if (isAdmin) {
+            <div class="col-md-3">
+                <label class="form-label">Dealer</label>
+                <select class="form-select form-select-sm text-truncate" [(ngModel)]="filter.dealerCode" (change)="search()">
+                    <option [ngValue]="null">All Dealers</option>
+                    @for (d of dealers; track d.dmsDealerCode) { <option [ngValue]="d.dmsDealerCode">{{ d.name }} ({{ d.dmsDealerCode }})</option> }
+                </select>
+            </div>
+            }
+
+            <div class="col-md-2">
+                <label class="form-label">Date From</label>
+                <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.fromDate" (change)="search()">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Date To</label>
+                <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.toDate" (change)="search()">
+            </div>
+
+            <div class="col-md-2">
+                <label class="form-label">Status</label>
+                <select class="form-select form-select-sm" [(ngModel)]="filter.status" (change)="search()">
+                    <option value="">All (except Cancelled)</option>
+                    @for (s of statuses; track s) { <option [value]="s">{{ s }}</option> }
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="form-label">Search</label>
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="filter.search" (ngModelChange)="onTextChange()"
+                    placeholder="Transfer No, Job Card No, Party">
+            </div>
+
+            <div class="col-auto d-flex gap-2">
+                <button class="btn btn-sm btn-primary" (click)="search()">Search</button>
+                <button class="btn btn-sm btn-light border" (click)="reset()" ngbTooltip="Reset filters"><i class="ri-refresh-line"></i></button>
+                <button class="btn btn-sm btn-success" (click)="exportExcel()" [disabled]="exporting" ngbTooltip="Excel with every line item">
+                    <i class="ri-file-excel-2-line" [class.b2bd-spin]="exporting"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (error) {
+<div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>{{ error }}</div>
+}
+
+<!-- Table Card -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="b2bd-summary">
+            <span><b>{{ totalRecords | number }}</b> transfer(s)</span>
+            <span>Amount <b>₹{{ totalAmount | number:'1.2-2' }}</b></span>
+        </div>
+        <div class="table-responsive table-responsive-sm" style="max-height: 460px; overflow: auto;">
+            <table class="table table-sm table-hover table-bordered mb-0 text-nowrap">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-center">Action</th>
+                        <th>S.No</th>
+                        <th>Issue No</th>
+                        <th>Issue Date</th>
+                        <th>Created Date</th>
+                        <th>Job Card No</th>
+                        <th>Party Name</th>
+                        <th>Location</th>
+                        <th>Transfer Type</th>
+                        <th class="text-end">Amount</th>
+                        <th>Status</th>
+                        <th>Repair Bill</th>
+                        @if (isAdmin) { <th>Dealer</th> }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (item of rows; track item.id; let i = $index) {
+                    <tr (click)="toggleItems(item)" style="cursor:pointer" [class.table-active]="isOpen(item)">
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-soft-primary" [ngbTooltip]="isOpen(item) ? 'Hide items' : 'Show items'"
+                                (click)="toggleItems(item); $event.stopPropagation()">
+                                <i class="fs-12" [class.ri-arrow-down-s-line]="!isOpen(item)" [class.ri-arrow-up-s-line]="isOpen(item)"></i>
+                                <span class="ms-1">{{ item.itemCount }}</span>
+                            </button>
+                        </td>
+                        <td>{{ srNo(i) }}</td>
+                        <td class="fw-medium">{{ item.transferNumber }}</td>
+                        <td>{{ day(item.transferDate) }}</td>
+                        <td>{{ item.createdAt ? (item.createdAt + 'Z' | date:'dd-MM-yyyy') : '-' }}</td>
+                        <td>{{ item.jobCardNumber || '-' }}</td>
+                        <td>{{ item.partyName || '-' }}</td>
+                        <td>{{ item.location || '-' }}</td>
+                        <td>{{ item.transferType || '-' }}</td>
+                        <td class="text-end fw-semibold">{{ item.totalAmount | number:'1.2-2' }}</td>
+                        <td><span class="badge" [ngClass]="statusClass(item.status)">{{ item.status }}</span></td>
+                        <td><span class="badge" [ngClass]="statusClass(item.billState)">{{ item.billState }}</span></td>
+                        @if (isAdmin) { <td>{{ item.dealerCode || '-' }}</td> }
+                    </tr>
+                    @if (isOpen(item)) {
+                    <tr class="b2bd-items-row">
+                        <td [attr.colspan]="isAdmin ? 13 : 12">
+                            @switch (itemsState(item)) {
+                                @case ('loading') { <div class="text-muted py-2"><i class="ri-loader-4-line b2bd-spin me-1"></i>Loading items…</div> }
+                                @case ('error') { <div class="text-danger py-2">Could not load the items of this transfer.</div> }
+                                @default {
+                                <table class="table table-sm mb-0 b2bd-items">
+                                    <thead><tr><th>Code</th><th>Description</th><th>HSN</th><th>Issue Type</th>
+                                        <th class="text-end">Qty</th><th class="text-end">MRP</th><th class="text-end">Rate</th>
+                                        <th class="text-end">Discount</th><th class="text-end">Amount</th><th>Rack / Bin</th><th>Serial No</th></tr></thead>
+                                    <tbody>
+                                        @for (x of itemsOf(item); track $index) {
+                                        <tr>
+                                            <td>{{ x.itemCode }}</td>
+                                            <td class="b2bd-wrap">{{ x.itemDescription }}</td>
+                                            <td>{{ x.hsnCode || '-' }}</td>
+                                            <td>{{ x.issueType || '-' }}</td>
+                                            <td class="text-end">{{ x.qty | number:'1.0-2' }}</td>
+                                            <td class="text-end">{{ x.mrp | number:'1.2-2' }}</td>
+                                            <td class="text-end">{{ x.rate | number:'1.2-2' }}</td>
+                                            <td class="text-end">{{ x.discountValue ? (x.discountValue | number:'1.0-2') + (x.discountType === 'Percent' || x.discountType === '%' ? '%' : '') : '-' }}</td>
+                                            <td class="text-end fw-medium">{{ x.amount | number:'1.2-2' }}</td>
+                                            <td>{{ x.rackNo || '-' }} / {{ x.bin || '-' }}</td>
+                                            <td>{{ x.serialNo || '-' }}</td>
+                                        </tr>
+                                        } @empty {
+                                        <tr><td colspan="11" class="text-center text-muted">No items on this transfer.</td></tr>
+                                        }
+                                    </tbody>
+                                    @if (itemsOf(item).length) {
+                                    <tfoot><tr><td colspan="4" class="text-end text-muted">Total</td>
+                                        <td class="text-end">{{ itemsTotal(item, 'qty') | number:'1.0-2' }}</td><td colspan="3"></td>
+                                        <td class="text-end fw-semibold">{{ itemsTotal(item, 'amount') | number:'1.2-2' }}</td><td colspan="2"></td></tr></tfoot>
+                                    }
+                                </table>
+                                }
+                            }
+                        </td>
+                    </tr>
+                    }
+                    } @empty {
+                    <tr><td [attr.colspan]="isAdmin ? 13 : 12" class="text-center text-muted py-4">
+                        <i class="ri-inbox-line fs-3 d-block mb-1"></i>{{ loading ? 'Loading…' : 'No Data Available' }}</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex justify-content-end p-2">
+            <ngb-pagination [collectionSize]="totalRecords" [(page)]="filter.pageIndex" [pageSize]="filter.pageSize"
+                (pageChange)="pageChange($event)" [maxSize]="5" [boundaryLinks]="true">
+            </ngb-pagination>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,22 @@
+// src\app\components\b2b-docs\b2b-docs.scss  (19.12.2026 B2B Repair Bill / Material Transfer lists)
+.b2bd-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: .55rem .9rem;
+  font-size: .8rem;
+  color: #64748b;
+  border-bottom: 1px solid #eef2f7;
+  b { color: #0f172a; }
+}
+.b2bd-items-row > td { background: #f8fafc; padding: .5rem .75rem .75rem 3rem !important; }
+.b2bd-items {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  font-size: .78rem;
+  th { background: #f1f5f9; font-weight: 600; color: #475569; }
+  tfoot td { border-top: 2px solid #e2e8f0; }
+}
+.b2bd-wrap { white-space: normal; min-width: 220px; max-width: 360px; }
+.b2bd-spin { display: inline-block; animation: b2bd-spin 1s linear infinite; }
+@keyframes b2bd-spin { to { transform: rotate(360deg); } }

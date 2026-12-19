@@ -14,6 +14,7 @@ import { LocationMasterService } from '../../../core/services/location-master-se
 import { LoaderService } from '../../../core/services/loader';
 import Swal from 'sweetalert2';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { readDashboardDrill } from '../../../shared/dashboard-drill';
 @Component({
   selector: 'app-repair-bill-list',
   imports: [FormsModule, CommonModule, NgbTooltip, NgbPagination, NgbDropdownModule],
@@ -59,6 +60,9 @@ export class RepairBillList implements OnInit {
       this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
   }
 
+  /** 19.12.2026 opened from a dashboard: use its dates */
+  readonly drill = readDashboardDrill();
+
   repairbillsearchModel: RepairBillSearchModel = {
     dealerCode: '',
     fromDate: '',
@@ -93,8 +97,8 @@ export class RepairBillList implements OnInit {
       1
     );
 
-    this.repairbillsearchModel.fromDate = this.formatDate(firstDayOfMonth);
-    this.repairbillsearchModel.toDate = this.formatDate(today);
+    this.repairbillsearchModel.fromDate = this.drill.from ?? this.formatDate(firstDayOfMonth);
+    this.repairbillsearchModel.toDate = this.drill.to ?? this.formatDate(today);
     this.fetchLocations();
     this.search();
   }

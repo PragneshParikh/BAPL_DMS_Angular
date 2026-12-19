@@ -122,3 +122,10 @@ $brand: #6366f1;
   .btn-close { font-size: .55rem; }
 }
 .min-w-0 { min-width: 0; }
+
+// 19.12.2026 sub-menus (3rd level): Menu > Sub-menu > Sub-page
+.rmr-submenu .rmr-page-name { font-weight: 600; }
+.rmr-sub-caret { cursor: pointer; margin-left: -1.35rem; margin-right: .15rem; }
+.rmr-subpage .rmr-page { padding-left: 3.6rem !important; }
+.rmr-sub-icon { color: #94a3b8; margin-right: .25rem; }
+.rmr-sub-note { font-size: .75rem; color: #94a3b8; font-style: italic; }

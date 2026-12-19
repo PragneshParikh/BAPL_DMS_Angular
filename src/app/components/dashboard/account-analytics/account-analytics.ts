@@ -102,7 +102,7 @@ export class AccountAnalytics extends DashboardBase implements OnInit, AfterView
     return d ? d.split('-').reverse().join('.') : '—';
   }
   amountOf(r: ReceiptEntryModel): number { return this.amt(r); }
-  open(url: string = this.acc.receipts): void { this.go(url); }
+  open(url: string = this.acc.receipts): void { this.go(url, this.rangeParams); }   // 19.12.2026 with the dashboard dates
 
   // ---------------------------------------------------------------- charts
   private render(): void {

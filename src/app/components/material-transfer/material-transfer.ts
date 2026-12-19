@@ -13,6 +13,8 @@ import { LocationMasterService } from '../../core/services/location-master-servi
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
+import { DashboardJobCardService } from '../../core/services/dashboard-jobcard.service';
 
 @Component({
   selector: 'app-material-transfer',
@@ -52,6 +54,22 @@ export class MaterialTransfer implements OnInit, OnDestroy {
 
   lstLocations: any[] = [];
 
+  // 19.12.2026 opened from a dashboard count. "MT done, RB pending" = B2C job cards dated in the dashboard range
+  // with a Material Transfer and no Repair Bill: the API gives their ids, this list shows only those.
+  readonly drill = readDashboardDrill();
+  pendingIds: Set<number> | null = null;
+  private pendingRows: any[] = [];
+  drillError = '';
+  get drillLabel(): string { return drillStatusLabel(this.drill.status); }
+  get drillRange(): string { return `${drillDay(this.drill.from)} – ${drillDay(this.drill.to)}`; }
+
+  clearDrill(): void {
+    this.pendingIds = null;
+    this.pendingRows = [];
+    this.page = 1;
+    this.tryLoadMaterialTransfer();
+  }
+
   constructor(
   private router: Router,
   private loader: LoaderService,
@@ -60,6 +78,7 @@ export class MaterialTransfer implements OnInit, OnDestroy {
   private storageService: StorageService,
   private locationMasterService: LocationMasterService,
   private menuAccess: MenuAccessService,
+  private dashboardJobCards: DashboardJobCardService,
 ) {
   console.log('role:', JSON.stringify(this.storageService.getRole()));
   console.log('menuRights:', this.storageService.getMenuRights());
@@ -70,8 +89,8 @@ export class MaterialTransfer implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const defaultRange = this.getDefaultDateRange();
-    this.fromDate = defaultRange.from;
-    this.toDate = defaultRange.to;
+    this.fromDate = this.drill.from ?? defaultRange.from;
+    this.toDate = this.drill.to ?? defaultRange.to;
 
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
 
@@ -88,6 +107,19 @@ export class MaterialTransfer implements OnInit, OnDestroy {
     });
 
     this.loadWorkShopLocations();
+
+    // 19.12.2026 from a dashboard: load straight away (Super Admin: all locations)
+    if (this.drill.from || this.drill.status) {
+      if (this.isSuperAdmin) this.selectedLocation = 'ALL';
+      if (this.drill.status === 'mtPending' && this.drill.from && this.drill.to) {
+        this.dashboardJobCards.b2cIds(this.drill.from, this.drill.to, 'mtPending').subscribe({
+          next: r => { this.pendingIds = new Set((r?.ids ?? []).map(Number)); this.page = 1; this.tryLoadMaterialTransfer(); },
+          error: e => { this.drillError = e?.error?.message || 'Could not apply the dashboard filter - showing all material transfers.'; this.tryLoadMaterialTransfer(); }
+        });
+      } else {
+        this.tryLoadMaterialTransfer();
+      }
+    }
   }
 
   ngOnDestroy(): void {
@@ -130,7 +162,16 @@ export class MaterialTransfer implements OnInit, OnDestroy {
   }
 
   onPageChange(page: number) {
-    // Logic to handle page change
+    // 19.12.2026 the list is paged by the API: load the chosen page (the dashboard MT-pending view is paged here)
+    this.page = page;
+    if (this.pendingIds) { this.showPendingPage(); return; }
+    if (this.hasUsableSearchContext()) this.getMaterialTransfer(this.getSelectedDealerCode());
+  }
+
+  private showPendingPage(): void {
+    const start = (this.page - 1) * this.pageSize;
+    this.dataSource = this.pendingRows.slice(start, start + this.pageSize);
+    this.collectionSize = this.pendingRows.length;
   }
 
   onSort(column: string) {
@@ -152,16 +193,24 @@ export class MaterialTransfer implements OnInit, OnDestroy {
 
   getMaterialTransfer(dealerCode: string) {
     this.loader.show();
+    const pending = this.pendingIds;
+    // MT-pending view: every transfer made since the dashboard's first day (a job card's MT is never older
+    // than the job card), then only the dashboard's job cards; paged here
     this.materialTransfterService.getByDealer(
       this.searchTerm,
       dealerCode,
-      this.page,
-      this.pageSize,
-      this.fromDate || null,
-      this.toDate || null
+      pending ? 1 : this.page,
+      pending ? 5000 : this.pageSize,
+      pending ? this.drill.from : (this.fromDate || null),
+      pending ? null : (this.toDate || null)
     ).subscribe({
       next: (res: any) => {
         this.loader.hide();
+        if (pending) {
+          this.pendingRows = (res?.data ?? []).filter((r: any) => pending.has(Number(r?.id)));
+          this.showPendingPage();
+          return;
+        }
         this.dataSource = res.data;
         this.collectionSize = res.totalRecords;
       },
@@ -270,6 +319,7 @@ onChangeLocation(event: any) {
       this.toast.show('From date cannot be after To date.', { classname: 'bg-warning text-dark', delay: 4000 });
       return;
     }
+    this.pendingIds = null;   // own dates chosen: leave the dashboard view
 
     this.page = 1;
     this.tryLoadMaterialTransfer();

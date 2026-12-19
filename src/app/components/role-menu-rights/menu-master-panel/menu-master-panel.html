@@ -60,15 +60,15 @@
               <label class="form-label" for="mmParent">Type / Parent menu</label>
               <select id="mmParent" class="form-select" [(ngModel)]="form.parentMenuId" [disabled]="lockTopLevel">
                 <option [ngValue]="null">Top-level menu (sidebar group)</option>
-                @for (p of parentOptions; track p.id) { <option [ngValue]="p.id">Page under: {{ p.menuName }}</option> }
+                @for (p of parentOptions; track p.id) { <option [ngValue]="p.id">{{ parentLabel(p) }}</option> }
               </select>
               @if (lockTopLevel) { <small class="text-muted">Has pages, so it stays a top-level menu.</small> }
             </div>
             @if (isPageForm) {
               <div class="col-md-6">
-                <label class="form-label" for="mmPath">Page path <span class="text-danger">*</span></label>
+                <label class="form-label" for="mmPath">Page path @if (!pathOptional) {<span class="text-danger">*</span>}</label>
                 <input id="mmPath" type="text" class="form-control" [(ngModel)]="form.pathName" (blur)="onPathBlur()" placeholder="/vehicle-sale-report">
-                <small class="text-muted">Same as the route in app.routes.ts.</small>
+                <small class="text-muted">{{ pathOptional ? 'Has sub-pages: leave blank to make it a group only (no link).' : 'Same as the route in app.routes.ts.' }}</small>
               </div>
             }
             <div [class]="isPageForm ? 'col-md-3' : 'col-md-6'">
@@ -191,9 +191,9 @@
             @for (p of pages; track p.id) {
               <tr>
                 <td class="text-center text-muted">{{ p.serialNo ?? '—' }}</td>
-                <td>
-                  <span class="mm-cell fw-medium" [title]="p.menuName">{{ p.menuName }}</span>
-                  <span class="mm-sub">#{{ p.id }} · {{ p.pathName || 'no path' }}</span>
+                <td [style.padding-left.px]="isSub(p) ? 40 : null">
+                  <span class="mm-cell fw-medium" [title]="p.menuName">@if (isSub(p)) {<i class="ri-corner-down-right-line text-muted me-1"></i>}{{ p.menuName }}</span>
+                  <span class="mm-sub">#{{ p.id }} · {{ p.pathName || (hasSubPages(p) ? 'group – no path' : 'no path') }}</span>
                 </td>
                 <td><span class="mm-badge {{ moduleClass(p.moduleName) }}">{{ moduleLabel(p.moduleName) }}</span></td>
                 <td class="text-center">
@@ -203,6 +203,9 @@
                 </td>
                 <td class="text-end text-nowrap">
                   <button type="button" class="btn btn-icon" title="Roles" (click)="openRoles(p)"><i class="ri-shield-user-line"></i></button>
+                  @if (!isSub(p)) {
+                    <button type="button" class="btn btn-icon" title="Add sub-page under this page" (click)="newSubPage(p)"><i class="ri-add-box-line"></i></button>
+                  }
                   <button type="button" class="btn btn-icon" title="Edit" (click)="edit(p)"><i class="ri-pencil-line"></i></button>
                   <button type="button" class="btn btn-icon text-danger" title="Delete" (click)="remove(p)"><i class="ri-delete-bin-line"></i></button>
                 </td>

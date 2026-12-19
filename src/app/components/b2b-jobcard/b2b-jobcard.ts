@@ -10,6 +10,7 @@ import { StorageService } from '../../core/services/storage';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { B2BJobcardService } from './services/b2b-jobcard.service';
+import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
 import { B2B_STATUSES, B2BDealer, B2BJobCardFilter, B2BJobCardListRow, B2BWorkshop } from './models/b2b-jobcard.model';
 
 @Component({
@@ -39,6 +40,16 @@ export class B2BJobcard implements OnInit {
   error = '';
   private searchTimer: any;
 
+  // 19.12.2026 opened from a dashboard count: its dates and, for Open / Closed / MT pending, that group
+  readonly drill = readDashboardDrill();
+  get drillLabel(): string { return drillStatusLabel((this.filter.statusGroup as any) ?? null); }
+  get drillRange(): string { return `${drillDay(this.filter.fromDate ?? null)} – ${drillDay(this.filter.toDate ?? null)}`; }
+
+  clearDrill(): void {
+    this.filter.statusGroup = null;
+    this.search();
+  }
+
   constructor(
     private api: B2BJobcardService,
     private storage: StorageService,
@@ -54,8 +65,9 @@ export class B2BJobcard implements OnInit {
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
 
     const today = new Date();
-    this.filter.fromDate = this.fmt(new Date(today.getFullYear(), today.getMonth(), 1));
-    this.filter.toDate = this.fmt(today);
+    this.filter.fromDate = this.drill.from ?? this.fmt(new Date(today.getFullYear(), today.getMonth(), 1));
+    this.filter.toDate = this.drill.to ?? this.fmt(today);
+    this.filter.statusGroup = this.drill.status;
 
     if (this.isAdmin) {
       this.api.getDealers().subscribe({
@@ -104,7 +116,7 @@ export class B2BJobcard implements OnInit {
     const dealerCode = this.filter.dealerCode;
     const today = new Date();
     this.filter = {
-      pageIndex: 1, pageSize: this.filter.pageSize, dealerCode, serviceLocationCode: '', status: null,
+      pageIndex: 1, pageSize: this.filter.pageSize, dealerCode, serviceLocationCode: '', status: null, statusGroup: null,
       fromDate: this.fmt(new Date(today.getFullYear(), today.getMonth(), 1)), toDate: this.fmt(today)
     };
     this.load();

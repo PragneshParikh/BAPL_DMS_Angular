@@ -4,6 +4,8 @@
     <h4 class="mb-sm-0">Job Card Dashboard</h4>
   </div>
   <div class="db-head-actions">
+    <a class="btn btn-light btn-sm border" routerLink="/b2c-jobcard-dashboard"><i class="ri-user-line me-1"></i>B2C Dashboard</a>
+    <a class="btn btn-light btn-sm border" routerLink="/b2b-jobcard-dashboard"><i class="ri-building-line me-1"></i>B2B Dashboard</a>
     <button type="button" class="btn btn-light btn-sm border" (click)="load()" [disabled]="loading"><i class="ri-refresh-line me-1" [class.db-spin]="loading"></i>Refresh</button>
     <a class="btn btn-primary btn-sm" [routerLink]="links.jobCards"><i class="ri-file-chart-line me-1"></i>Full Report</a>
   </div>
@@ -14,37 +16,48 @@
   <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Job card data could not be loaded. Try again or open the full report.</div>
 }
 
+@if (wsFailed) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Job card counts could not be loaded. Click Refresh to retry.</div>
+}
+@if (ws?.b2bError) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>{{ ws?.b2bError }} B2B counts are left out.</div>
+}
+<!-- 19.12.2026 KPI cards: B2C (/job-card) + B2B (/b2bjobcards) for the selected dates (default this month) -->
 <div class="row g-4 mb-4">
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-blue" [routerLink]="links.jobCards" [queryParams]="rangeParams">
-      <div class="db-kpi-body"><span class="db-kpi-label">Job Cards</span><span class="db-kpi-value">{{ loading ? '…' : num(totalJobs) }}</span>
-        <span class="db-kpi-sub">{{ num(activeDealers) }} dealers with jobs</span></div>
+    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="askJobList()">
+      <div class="db-kpi-body"><span class="db-kpi-label">Total Jobcards</span>
+        <span class="db-kpi-value">{{ ws ? num(ws.total) : '…' }}</span>
+        <span class="db-kpi-sub">B2C {{ ws ? num(ws.b2c.total) : '…' }} · B2B {{ ws?.b2b ? num(ws?.b2b?.total) : '—' }}</span></div>
       <span class="db-kpi-icon"><i class="ri-tools-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-green" [routerLink]="links.jobCards" [queryParams]="rangeParams">
-      <div class="db-kpi-body"><span class="db-kpi-label">Closed Jobs</span><span class="db-kpi-value">{{ loading ? '…' : num(completed) }}</span>
-        <span class="db-kpi-sub">{{ closurePct }}% closure rate</span></div>
+    <a class="db-kpi v-green" href="javascript:void(0)" (click)="askJobList('closed')">
+      <div class="db-kpi-body"><span class="db-kpi-label">Closed Jobcards</span>
+        <span class="db-kpi-value">{{ ws ? num(ws.closed) : '…' }}</span>
+        <span class="db-kpi-sub">B2C {{ ws ? num(ws.b2c.closed) : '…' }} · B2B {{ ws?.b2b ? num(ws?.b2b?.closed) : '—' }}</span></div>
       <span class="db-kpi-icon"><i class="ri-checkbox-circle-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-amber" [routerLink]="links.jobCards" [queryParams]="rangeParams">
-      <div class="db-kpi-body"><span class="db-kpi-label">Open Jobs</span><span class="db-kpi-value">{{ loading ? '…' : num(pending) }}</span>
-        <span class="db-kpi-sub">Pending closure</span></div>
+    <a class="db-kpi v-amber" href="javascript:void(0)" (click)="askJobList('open')">
+      <div class="db-kpi-body"><span class="db-kpi-label">Open Jobcards</span>
+        <span class="db-kpi-value">{{ ws ? num(ws.open) : '…' }}</span>
+        <span class="db-kpi-sub">B2C {{ ws ? num(ws.b2c.open) : '…' }} · B2B {{ ws?.b2b ? num(ws?.b2b?.open) : '—' }}</span></div>
       <span class="db-kpi-icon"><i class="ri-time-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-purple" [routerLink]="links.jobCards" [queryParams]="rangeParams">
-      <div class="db-kpi-body"><span class="db-kpi-label">Service Revenue</span><span class="db-kpi-value">{{ loading ? '…' : inr(revenue) }}</span>
-        <span class="db-kpi-sub">Avg. {{ inr(avgJobValue) }} per job</span></div>
-      <span class="db-kpi-icon"><i class="ri-money-rupee-circle-line"></i></span>
-      <span class="db-kpi-go">View report <i class="ri-arrow-right-line"></i></span>
+    <a class="db-kpi v-purple" href="javascript:void(0)" (click)="askJobList('mtPending')">
+      <div class="db-kpi-body"><span class="db-kpi-label">Material Transfer</span>
+        <span class="db-kpi-value">{{ ws ? num(ws.mtPending) : '…' }}</span>
+        <span class="db-kpi-sub">B2C {{ ws ? num(ws.b2c.mtPending) : '…' }} · B2B {{ ws?.b2b ? num(ws?.b2b?.mtPending) : '—' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-arrow-left-right-line"></i></span>
+      <span class="db-kpi-go">Material Transfer <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
 </div>

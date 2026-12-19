@@ -1,0 +1,227 @@
+<!-- 19.12.2026 B2C / B2B Job Card Dashboard: job cards, Material Transfers and Repair Bills for the selected dates (default this month) -->
+<div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent db-page-head">
+  <div>
+    <h4 class="mb-sm-0">{{ title }}</h4>
+    <span class="db-page-sub">{{ type === 'b2b' ? 'B2B job cards with their Material Transfers and Repair Bills (Job Card Scanner)' : 'B2C job cards with their Material Transfers and Repair Bills' }}</span>
+  </div>
+  <div class="db-head-actions">
+    <a class="btn btn-light btn-sm border" routerLink="/workshop-analytics"><i class="ri-dashboard-line me-1"></i>Job Card Dashboard</a>
+    <a class="btn btn-light btn-sm border" [routerLink]="jcLinks.other"><i class="ri-swap-line me-1"></i>{{ otherTitle }}</a>
+    <button type="button" class="btn btn-light btn-sm border" (click)="load()" [disabled]="loading"><i class="ri-refresh-line me-1" [class.db-spin]="loading"></i>Refresh</button>
+    <a class="btn btn-primary btn-sm" href="javascript:void(0)" (click)="openJobCards()"><i class="ri-file-list-3-line me-1"></i>Job Cards</a>
+  </div>
+</div>
+<app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
+
+@if (error) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>{{ error }}</div>
+}
+
+<!-- Job cards -->
+<h5 class="jcd-section"><i class="ri-tools-line"></i>Job Cards</h5>
+<div class="row g-4 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openJobCards()">
+      <div class="db-kpi-body"><span class="db-kpi-label">Total Jobcards</span>
+        <span class="db-kpi-value">{{ d ? num(d.jobCards) : '…' }}</span>
+        <span class="db-kpi-sub">{{ periodLabel }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-tools-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-green" href="javascript:void(0)" (click)="openJobCards('closed')">
+      <div class="db-kpi-body"><span class="db-kpi-label">Closed Jobcards</span>
+        <span class="db-kpi-value">{{ d ? num(d.closed) : '…' }}</span>
+        <span class="db-kpi-sub">{{ d ? closurePct + '% of job cards' : '…' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-checkbox-circle-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-amber" href="javascript:void(0)" (click)="openJobCards('open')">
+      <div class="db-kpi-body"><span class="db-kpi-label">Open Jobcards</span>
+        <span class="db-kpi-value">{{ d ? num(d.open) : '…' }}</span>
+        <span class="db-kpi-sub">{{ type === 'b2b' ? 'Not Closed / Cancelled' : 'No billed Repair Bill yet' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-time-line"></i></span>
+      <span class="db-kpi-go">Job Cards <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-purple" href="javascript:void(0)" (click)="openMtPending()">
+      <div class="db-kpi-body"><span class="db-kpi-label">MT Done, RB Pending</span>
+        <span class="db-kpi-value">{{ d ? num(d.mtPending) : '…' }}</span>
+        <span class="db-kpi-sub">Job cards awaiting Repair Bill</span></div>
+      <span class="db-kpi-icon"><i class="ri-hourglass-line"></i></span>
+      <span class="db-kpi-go">Material Transfer <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+</div>
+
+<!-- Material Transfer and Repair Bill -->
+<h5 class="jcd-section"><i class="ri-bill-line"></i>Material Transfer &amp; Repair Bill</h5>
+<div class="row g-4 mb-4">
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-teal" href="javascript:void(0)" (click)="openMt()">
+      <div class="db-kpi-body"><span class="db-kpi-label">Material Transfers</span>
+        <span class="db-kpi-value">{{ d ? num(d.mtDocs) : '…' }}</span>
+        <span class="db-kpi-sub">{{ d ? num(d.mtJobCards) + ' job cards · ' + inr(d.mtValue) : '…' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-arrow-left-right-line"></i></span>
+      <span class="db-kpi-go">Material Transfer <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openRb()">
+      <div class="db-kpi-body"><span class="db-kpi-label">Repair Bills</span>
+        <span class="db-kpi-value">{{ d ? num(d.rbBills) : '…' }}</span>
+        <span class="db-kpi-sub">{{ d ? num(d.rbBilled) + ' Billed · ' + num(d.rbBills - d.rbBilled) + ' other' : '…' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-file-list-3-line"></i></span>
+      <span class="db-kpi-go">Repair Bills <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-green" href="javascript:void(0)" (click)="openRb()">
+      <div class="db-kpi-body"><span class="db-kpi-label">Repair Bill Value</span>
+        <span class="db-kpi-value">{{ d ? inr(d.rbValue) : '…' }}</span>
+        <span class="db-kpi-sub">{{ d ? 'Taxable ' + inr(d.rbTaxable) + ' · Avg ' + inr(avgBill) : '…' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-money-rupee-circle-line"></i></span>
+      <span class="db-kpi-go">Repair Bills <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col-xl-3 col-md-6">
+    <a class="db-kpi v-red" href="javascript:void(0)" (click)="openRb()">
+      <div class="db-kpi-body"><span class="db-kpi-label">Parts / Labour</span>
+        <span class="db-kpi-value">{{ d ? inr(d.partsValue) : '…' }}</span>
+        <span class="db-kpi-sub">{{ d ? 'Labour ' + inr(d.labourValue) + ' · Parts ' + partsPct + '%' : '…' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-settings-3-line"></i></span>
+      <span class="db-kpi-go">Repair Bills <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-8">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-line-chart-line"></i>Job Cards Opened vs {{ type === 'b2c' ? 'Billed' : 'Closed' }}</h4></div>
+      <div class="card-body db-chart-body">
+        <div #trend class="db-chart db-clickable"></div>
+        @if (!hasJobs && !hasBills) { <div class="db-empty">{{ loading ? 'Loading…' : 'No job cards in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-donut-chart-line"></i>Closure Rate</h4></div>
+      <div class="card-body db-chart-body">
+        <div #closure class="db-chart db-clickable"></div>
+        @if (!hasJobs) { <div class="db-empty">{{ loading ? 'Loading…' : 'No job cards in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-8">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-bar-chart-2-line"></i>Repair Bill Value &amp; Count</h4></div>
+      <div class="card-body db-chart-body">
+        <div #rbTrend class="db-chart db-clickable"></div>
+        @if (!hasBills) { <div class="db-empty">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-pie-chart-2-line"></i>Parts vs Labour</h4></div>
+      <div class="card-body db-chart-body">
+        <div #split class="db-chart db-clickable"></div>
+        @if (!d || d.partsValue + d.labourValue <= 0) { <div class="db-empty">{{ loading ? 'Loading…' : 'No repair bill lines in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-arrow-left-right-line"></i>Material Transfer by Issue Type</h4></div>
+      <div class="card-body db-chart-body">
+        <div #mtIssue class="db-chart db-clickable"></div>
+        @if (!d?.mtByIssueType?.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No material transfers in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-file-list-3-line"></i>Repair Bills by Bill Type</h4></div>
+      <div class="card-body db-chart-body">
+        <div #rbType class="db-chart db-clickable"></div>
+        @if (!d?.rbByBillType?.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-bar-chart-horizontal-line"></i>{{ d?.topGroupsTitle || (type === 'b2b' ? 'Repair Bills by Customer' : 'Job Cards by Service Head') }}</h4></div>
+      <div class="card-body db-chart-body">
+        <div #groups class="db-chart db-clickable"></div>
+        @if (!d?.topGroups?.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No data in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-list-check-2"></i>Repair Bill Status</h4></div>
+      <div class="card-body p-0">
+        <table class="table align-middle mb-0 db-table">
+          <thead><tr><th>Status</th><th class="text-end">Bills</th><th class="text-end">Value</th></tr></thead>
+          <tbody>
+            @for (s of d?.rbByStatus ?? []; track s.label) {
+              <tr class="db-clickable" (click)="openRb()">
+                <td><span class="badge {{ statusClass(s.label) }}">{{ s.label }}</span></td>
+                <td class="text-end">{{ num(s.count) }}</td>
+                <td class="text-end">{{ inr(s.value) }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3" class="text-center text-muted">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-8">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head">
+        <h4 class="card-title mb-0"><i class="ri-table-line"></i>Recent Repair Bills</h4>
+        <a href="javascript:void(0)" (click)="openRb()" class="db-link">View all <i class="ri-arrow-right-up-line"></i></a>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0 db-table">
+            <thead><tr><th>Bill Date</th><th>Bill No</th><th>Job Card</th><th>Customer</th><th>Bill Type</th><th>Dealer</th><th>Status</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+              @for (b of d?.recentBills ?? []; track $index) {
+                <tr class="db-clickable" (click)="openRb()">
+                  <td>{{ billDate(b) }}</td>
+                  <td class="fw-medium">{{ b.billNo }}</td>
+                  <td>{{ b.jobCard || '—' }}</td>
+                  <td><span class="db-cell db-cell-sm" [title]="b.party || ''">{{ b.party || '—' }}</span></td>
+                  <td>{{ b.billType || '—' }}</td>
+                  <td>{{ b.dealerCode || '—' }}</td>
+                  <td><span class="badge {{ statusClass(b.status) }}">{{ b.status || 'Draft' }}</span></td>
+                  <td class="text-end">₹{{ num(b.amount) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="text-center text-muted">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
