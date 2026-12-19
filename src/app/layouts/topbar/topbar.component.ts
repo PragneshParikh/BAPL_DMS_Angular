@@ -78,6 +78,12 @@ export class TopbarComponent implements OnInit, OnDestroy {
   isAdminOrSuperAdmin = false;
   removeInvoiceNo = '';
   deletingInvoice = false;
+  removeD2DInvoiceNo = '';
+  deletingD2DInvoice = false;
+  removeEbwInvoiceNo = '';
+  deletingEbwInvoice = false;
+  removePartD2DInvoiceNo = '';
+  deletingPartD2DInvoice = false;
   removePartInvoiceNo = '';
   deletingPartInvoice = false;
   supportTicketToasts: SupportTicketNotificationItem[] = [];
@@ -980,4 +986,115 @@ export class TopbarComponent implements OnInit, OnDestroy {
       }
     });
   }
+
+
+ onRemoveD2DFromNotification(): void {
+  const invoiceNo = (this.removeD2DInvoiceNo || '').trim();
+  if (!invoiceNo || this.deletingD2DInvoice) return;
+
+  this.deletingD2DInvoice = true;
+  (this.vehicleInwardService as any).deleteInvoice(invoiceNo).subscribe({
+    next: (res: any) => {
+      this.deletingD2DInvoice = false;
+      const ok = res?.valid === true || res?.Valid === true;
+      const msg = res?.description || res?.Description || res?.message;
+      if (ok) {
+        this.removeD2DInvoiceNo = '';
+        this.d2dNotificationList = this.d2dNotificationList.filter(
+          x => (x.invoiceNumber || '').toString().trim().toLowerCase() !== invoiceNo.toLowerCase()
+        );
+        this.toastService.show(msg || `D2D ${invoiceNo} moved to Deleted Invoices.`, {
+          classname: 'bg-success text-white',
+          delay: 4000
+        });
+        this.getD2DVehicleNotification();
+      } else {
+        this.toastService.show(msg || 'Could not delete D2D invoice.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    },
+    error: (err: any) => {
+      this.deletingD2DInvoice = false;
+      this.toastService.show(
+        err?.error?.description || err?.error?.Description || err?.error?.message || 'Error deleting D2D invoice.',
+        { classname: 'bg-danger text-white', delay: 5000 }
+      );
+    }
+  });
+}
+
+onRemoveEbwFromNotification(): void {
+  const invoiceNo = (this.removeEbwInvoiceNo || '').trim();
+  if (!invoiceNo || this.deletingEbwInvoice) return;
+
+  this.deletingEbwInvoice = true;
+  this.partInwardService.deleteSelectedInvoices([invoiceNo], true).subscribe({
+    next: (res: any) => {
+      this.deletingEbwInvoice = false;
+      const ok = res?.valid === true || res?.Valid === true;
+      const msg = res?.description || res?.Description || res?.message;
+      if (ok) {
+        this.removeEbwInvoiceNo = '';
+        this.ebwNotifications = this.ebwNotifications.filter(
+          x => (x.invoiceNumber || '').toString().trim().toLowerCase() !== invoiceNo.toLowerCase()
+        );
+        this.toastService.show(msg || `EBW ${invoiceNo} moved to Deleted Invoices.`, {
+          classname: 'bg-success text-white',
+          delay: 4000
+        });
+        this.getEbwNotifications();
+      } else {
+        this.toastService.show(msg || 'Could not delete EBW invoice.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    },
+    error: (err: any) => {
+      this.deletingEbwInvoice = false;
+      this.toastService.show(
+        err?.error?.description || err?.error?.Description || err?.error?.message || 'Error deleting EBW invoice.',
+        { classname: 'bg-danger text-white', delay: 5000 }
+      );
+    }
+  });
+}
+
+onRemovePartD2DFromNotification(): void {
+  const billNo = (this.removePartD2DInvoiceNo || '').trim();
+  if (!billNo || this.deletingPartD2DInvoice) return;
+
+  this.deletingPartD2DInvoice = true;
+  this.localPartsService.deletePartsD2DNotification(billNo).subscribe({
+    next: (res) => {
+      this.deletingPartD2DInvoice = false;
+      const ok = res?.valid === true;
+      if (ok) {
+        this.removePartD2DInvoiceNo = '';
+        this.partsD2DNotifications = this.partsD2DNotifications.filter(
+          x => String(x.d2DBillNo ?? '').trim().toLowerCase() !== billNo.toLowerCase()
+        );
+        this.toastService.show(res?.description || `Part D2D ${billNo} moved to Deleted Invoices.`, {
+          classname: 'bg-success text-white',
+          delay: 4000
+        });
+        this.getPartsD2DNotifications();
+      } else {
+        this.toastService.show(res?.message || 'Could not delete Part D2D.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+      }
+    },
+    error: (err: any) => {
+      this.deletingPartD2DInvoice = false;
+      this.toastService.show(
+        err?.error?.message || err?.error?.description || 'Error deleting Part D2D.',
+        { classname: 'bg-danger text-white', delay: 5000 }
+      );
+    }
+  });
+}
 }

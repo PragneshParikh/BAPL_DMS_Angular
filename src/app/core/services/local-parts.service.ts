@@ -285,4 +285,11 @@ export class LocalPartsService {
   deletePartsD2DTransaction(transactionId: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/LocalParts/d2d/transactions/${transactionId}`);
   }
+
+
+  deletePartsD2DNotification(d2dBillNo: string): Observable<{ valid: boolean; description?: string; message?: string }> {
+  return this.http.delete<{ valid: boolean; description?: string; message?: string }>(
+    `${this.baseUrl}/LocalParts/d2d/notifications/${encodeURIComponent(d2dBillNo)}`
+  );
+}
 }
