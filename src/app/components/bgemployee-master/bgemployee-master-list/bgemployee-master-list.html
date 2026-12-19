@@ -103,6 +103,7 @@
       <thead class="table-light text-nowrap">
         <tr>
           <th>Sr</th>
+          <th class="text-center">Status</th>
           <th>Profile</th>
           <th>Emp Code</th>
           <th>Employee Name</th>
@@ -118,7 +119,6 @@
           <th>Updated On</th>
           <th>Reporting To</th>
           <th>Created By</th>
-          <th>Status</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -138,6 +138,19 @@
 
           <!-- SR -->
           <td>{{ i + 1 }}</td>
+
+          <!-- 19.12.2026 STATUS switch: green = Active, red = Inactive; switching it saves at once -->
+          <td class="text-center" (click)="$event.stopPropagation()">
+            <div class="emp-status">
+              <label class="emp-switch" [class.on]="emp.isActive" [class.busy]="statusBusyId === emp.id"
+                     [title]="canEdit ? (emp.isActive ? 'Active - switch off to make Inactive' : 'Inactive - switch on to make Active') : 'No permission to change status'">
+                <input type="checkbox" [checked]="emp.isActive" [disabled]="!canEdit || statusBusyId === emp.id"
+                       (change)="toggleStatus(emp, $event)" [attr.aria-label]="'Status of ' + (emp.employeeName || emp.employeeCode)">
+                <span class="emp-knob"></span>
+              </label>
+              <span class="emp-status-text" [class.on]="emp.isActive">{{ emp.isActive ? 'Active' : 'Inactive' }}</span>
+            </div>
+          </td>
 
           <!-- PROFILE -->
           <td class="text-center">
@@ -213,14 +226,6 @@
 
           <!-- CREATED BY -->
           <td>{{ emp.createdBy || '—' }}</td>
-
-          <!-- STATUS -->
-          <td>
-            <span class="badge cursor-pointer" [ngClass]="emp.isActive ? 'bg-success' : 'bg-danger'"
-                  title="Click to toggle status" (click)="toggleStatus(emp, $event)">
-              {{ emp.isActive ? 'Active' : 'Inactive' }}
-            </span>
-          </td>
 
           <!-- ACTION -->
           <td class="text-center">

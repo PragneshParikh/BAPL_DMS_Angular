@@ -70,18 +70,13 @@
   </div>
 </div>
 
-<!-- Row 1: Vehicle Sales (Jan-Dec, this year vs last year) + Sale by Model -->
+<!-- Row 1: Previous Vs. Current Year Secondary Sales (19.12.2026 design) + Sale by Model -->
 <div class="row g-4 mb-4">
   <div class="col-xl-8">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-bar-chart-grouped-line"></i>Vehicle Sales
-          @if (monthly && trendGrowth !== null) {
-            <span class="db-growth" [class.up]="trendGrowth >= 0" [class.down]="trendGrowth < 0">
-              <i [class]="trendGrowth >= 0 ? 'ri-arrow-up-line' : 'ri-arrow-down-line'"></i>{{ trendGrowth >= 0 ? '+' : '' }}{{ trendGrowth }}% vs {{ monthly.previousYear }}
-            </span>
-          }
-        </h4>
+        <h4 class="card-title mb-0 sv-title"><span class="sv-dot"></span>Previous Vs. Current Year Secondary Sales
+          <small class="text-muted fw-normal ms-1">{{ fyLabel(trendFyStart - 1) }} vs {{ fyLabel(trendFyStart) }}</small></h4>
         <div class="db-head-tools">
           <select class="form-select form-select-sm db-src" [(ngModel)]="trendSource" (ngModelChange)="loadTrend()" aria-label="Sale data">
             @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.label }}</option> }
@@ -90,16 +85,35 @@
         </div>
       </div>
       <div class="card-body db-chart-body">
+        <div class="sv-views" role="tablist">
+          @for (v of trendViews; track v.key) {
+            <button type="button" role="tab" class="sv-view" [class.active]="trendView === v.key" (click)="setTrendView(v.key)">
+              <i [class]="v.icon"></i>{{ v.label }}
+            </button>
+          }
+        </div>
+        @if (trendStats; as st) {
+          <div class="sv-stats">
+            <span><em>Total</em><b>{{ num(st.total) }}</b></span>
+            <span><em>Avg / Period</em><b>{{ num(st.avg) }}</b></span>
+            <span><em>Peak</em><b>{{ st.peakMonth }} · {{ num(st.peak) }}</b></span>
+          </div>
+          <div class="sv-stats">
+            <span><em>{{ st.lastLabel }}</em>
+              @if (st.lastChange !== null) { <b [class.sv-up]="st.lastChange >= 0" [class.sv-down]="st.lastChange < 0">{{ st.lastChange >= 0 ? '+' : '' }}{{ st.lastChange }}%</b> } @else { <b>—</b> }
+            </span>
+            <span><em>Mix</em><b>Previous Year {{ st.prevPct }}% · Current Year {{ st.curPct }}%</b></span>
+          </div>
+        }
         <div #trendChart class="db-chart db-clickable"></div>
-        <!-- 03.12.2026 why the last-year bar can be empty -->
         @if (monthly && hasTrend && trendPrevTotal === 0) {
-          <p class="db-note-sm"><i class="ri-information-line me-1"></i>No {{ monthly.previousYear }} sales in
-            {{ trendSource === 'current' ? 'Current Vehicle Sale (DMS billing)' : 'Historical Vehicle Sale' }} data, so its bars show 0 (thin grey bar) in every month.
+          <p class="db-note-sm"><i class="ri-information-line me-1"></i>No {{ fyLabel(monthly.previousYear) }} sales in
+            {{ trendSource === 'current' ? 'Current Vehicle Sale (DMS billing)' : 'Historical Vehicle Sale' }} data.
             @if (trendSource === 'current') { <a href="javascript:void(0)" (click)="trendSource = 'historical'; loadTrend()">Compare with Historical Vehicle Sale</a> }
           </p>
         }
         @if (!hasTrend) {
-          <div class="db-empty">{{ chartLoading.trend ? 'Loading…' : (chartFailed.trend ? 'Sale data unavailable.' : 'No sales in ' + (trendYear - 1) + ' or ' + trendYear + '.') }}</div>
+          <div class="db-empty">{{ chartLoading.trend ? 'Loading…' : (chartFailed.trend ? 'Sale data unavailable.' : 'No sales in ' + fyLabel(trendFyStart - 1) + ' or ' + fyLabel(trendFyStart) + '.') }}</div>
         }
       </div>
     </div>
