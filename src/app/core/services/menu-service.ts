@@ -5,6 +5,7 @@ import { catchError, map, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { StorageService } from './storage';
+import { MenuItem } from '../../layouts/sidebar/menu.model';
 
 @Injectable({
   providedIn: 'root',
@@ -19,6 +20,9 @@ export class MenuService {
 
   private menuSource = new BehaviorSubject<any[]>([]);
   menu$ = this.menuSource.asObservable();
+
+  private sidebarMenuSource = new BehaviorSubject<MenuItem[]>([]);
+  sidebarMenu$ = this.sidebarMenuSource.asObservable();
 
   constructor(private httpClient: HttpClient,
     private storageService: StorageService
@@ -37,6 +41,9 @@ export class MenuService {
     return this.httpClient.get(`${this.baseURL}/menu`);
   }
 
+  setSidebarMenu(items: MenuItem[]): void {
+    this.sidebarMenuSource.next(items);
+  }
 
   getMyAccess(): Observable<{ roleId?: string; groups: any[] }> {
     return this.httpClient.get<{ roleId?: string; groups: any[] }>(`${this.baseURL}/menu/my-access`);
@@ -61,6 +68,7 @@ export class MenuService {
 
   resetMenu() {
     this.menuSource.next([]);
+    this.sidebarMenuSource.next([]);
     this.activeModuleSource.next('ShowRoom');
     this.storageService.clear();
   }

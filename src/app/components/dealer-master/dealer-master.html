@@ -89,6 +89,7 @@
                                     Company Name</th>
                                 <th class="sort col-code" (click)="onSort('dealercode')" style="cursor: pointer">Dealer
                                     Code</th>
+                                <th>ERP PartyCode</th>
                                 <th class="sort col-city" (click)="onSort('city')" style="cursor: pointer">City</th>
                                 <th class="sort col-state" (click)="onSort('state')" style="cursor: pointer">State</th>
                                 <th class="sort col-mobile" (click)="onSort('mobile')" style="cursor: pointer">Mobile
@@ -127,6 +128,7 @@
                                 <td>{{ (page - 1) * pageSize + $index + 1 }}</td>
                                 <td>{{ dealer.compname }}</td>
                                 <td>{{ dealer.dealercode }} </td>
+                                <td>{{ dealer.erpPartyCode || '-' }}</td>
                                 <td>{{ dealer.city }}</td>
                                 <td>{{ dealer.state }}</td>
                                 <td>{{ dealer.mobile }}</td>
@@ -155,7 +157,7 @@
                             }
                             <!-- No Data Row -->
                             <tr *ngIf="dealerList.length === 0">
-                                <td colspan="19" class="text-center">No Data Available</td>
+                                <td colspan="20" class="text-center">No Data Available</td>
                             </tr>
                         </tbody>
                     </table>
@@ -230,6 +232,34 @@
                 <input type="text"
                        class="form-control form-control-sm"
                        [(ngModel)]="selectedDealer.dealercode">
+            </div>
+
+            <div class="col-md-3" *ngIf="canManageErpPartyCode">
+                <label class="form-label">ERP PartyCode</label>
+                <input type="text"
+                       class="form-control form-control-sm"
+                       autocomplete="off"
+                       [(ngModel)]="selectedDealer.erpPartyCode"
+                       placeholder="Enter ERP PartyCode">
+                <button type="button"
+                        class="btn btn-outline-secondary btn-sm mt-2"
+                        [disabled]="isSearchingErpPartyCodes"
+                        (click)="findErpPartyCodes()">
+                    {{ isSearchingErpPartyCodes ? 'Searching ERP...' : 'Find ERP code by dealer name' }}
+                </button>
+                <select *ngIf="erpPartyCodeCandidates.length"
+                        class="form-select form-select-sm mt-2"
+                        [ngModel]="selectedDealer.erpPartyCode || ''"
+                        (ngModelChange)="selectErpPartyCode($event)">
+                    <option value="">Select the matching ERP customer</option>
+                    <option *ngFor="let candidate of erpPartyCodeCandidates" [value]="candidate.partyCode">
+                        {{ candidate.partyName }} ({{ candidate.partyCode }})
+                    </option>
+                </select>
+                <small *ngIf="hasSearchedErpPartyCodes && !isSearchingErpPartyCodes && !erpPartyCodeCandidates.length"
+                       class="text-muted d-block mt-1">
+                    No ERP customer matches found. Check the dealer name or contact your ERP administrator.
+                </small>
             </div>
 
             <div class="col-md-3">
@@ -463,6 +493,13 @@
                 (click)="updateTradeCertificate()">
             <i class="ri-save-line me-1"></i>
             Save
+        </button>
+
+        <button *ngIf="canEdit && canManageErpPartyCode"
+                class="btn btn-outline-primary btn-sm"
+                (click)="saveErpPartyCode()">
+            <i class="ri-link-m me-1"></i>
+            Save ERP PartyCode
         </button>
 
         <button class="btn btn-danger btn-sm"

@@ -744,6 +744,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           this.ensureSupportCategoryMasterMenu(this.menuItems);
           this.ensureRoleConfigurationMenu(this.menuItems);
           this.ensureDealerLedgerMenu(this.menuItems);
+          this.menuService.setSidebarMenu(this.menuItems);
           this.pageTabs.setMenuLabels(
             this.menuLabelMap(this.menuItems),
             this.menuModuleMap(this.menuItems)

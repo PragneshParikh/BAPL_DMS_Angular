@@ -87,6 +87,13 @@ export class SupportTicketService {
     return this.http.get<SupportTicket>(`${this.baseUrl}/${ticketId}`);
   }
 
+  updateTicketDetails(
+    ticketId: string,
+    details: { contactPersonName: string; contactPersonMobile: string; remarks: string }
+  ): Observable<SupportTicket> {
+    return this.http.put<SupportTicket>(`${this.baseUrl}/${ticketId}`, details);
+  }
+
   getNotifications(): Observable<SupportTicketNotificationItem[]> {
     return this.http.get<SupportTicketNotificationItem[]>(`${this.baseUrl}/notifications`);
   }
@@ -143,11 +150,17 @@ export class SupportTicketService {
     ticketId: string,
     activityType: SupportTicketActivityType,
     message: string,
-    recipientUserIds: string[]
+    recipientUserIds: string[],
+    files: File[] = []
   ): Observable<UpdateSupportTicketResponse> {
+    const formData = new FormData();
+    formData.append('activityType', activityType);
+    formData.append('message', message);
+    recipientUserIds.forEach(userId => formData.append('recipientUserIds', userId));
+    files.forEach(file => formData.append('files', file, file.name));
     return this.http.post<UpdateSupportTicketResponse>(
       `${this.baseUrl}/${ticketId}/activity`,
-      { activityType, message, recipientUserIds }
+      formData
     );
   }
 

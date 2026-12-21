@@ -330,10 +330,7 @@ export class AuthenticationService {
                     return response;
                 }
             }),
-            catchError((error: any) => {
-                const errorMessage = 'Login failed'; // Customize the error message as needed
-                return throwError(errorMessage);
-            })
+            catchError((error: any) => throwError(() => error))
         );
     }
  

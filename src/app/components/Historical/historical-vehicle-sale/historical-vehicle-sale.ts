@@ -1,6 +1,6 @@
 // src\app\components\Historical\historical-vehicle-sale\historical-vehicle-sale.ts
 // 30.11.2026 - Historical > Vehicle Sale (/Historical_Vehicle_Sale_Report) on dbo.DMS_VehicleSales.
-// Dealer + date range (default 01 Jan of this year to today) + text search, server paging, Excel export,
+// Dealer + date range (default month-to-date) + text search, server paging, Excel export,
 // row click -> every field of that sale. Admin sees all dealers; a dealer / BG employee only its own (API scoped).
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -81,10 +81,10 @@ export class HistoricalVehicleSale implements OnInit, OnDestroy {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
-  /** this year: 01 Jan to today */
+  /** Current month through today. */
   private setDefaultDates(): void {
     const now = new Date();
-    this.fromDate = this.ymd(new Date(now.getFullYear(), 0, 1));
+    this.fromDate = this.ymd(new Date(now.getFullYear(), now.getMonth(), 1));
     this.toDate = this.ymd(now);
   }
 

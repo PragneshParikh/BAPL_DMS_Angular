@@ -1,83 +1,19 @@
 <!--src\app\components\job-card\job-card-addForm\job-card-add-form\job-card-add-form.html-->
-<div class="card">
+<div class="card job-card-scroll-layout">
   <!-- HEADER -->
   <div class="card-header d-flex justify-content-between align-items-center">
 
     <!-- LEFT SIDE (2 Dropdowns) -->
     <div class="d-flex align-items-center gap-2">
 
-      <!-- Service History Dropdown -->
-      <div ngbDropdown class="d-inline-block">
-
-        <button class="btn btn-primary btn-sm" ngbDropdownToggle>
-          Service Schedule
-        </button>
-
-        <div ngbDropdownMenu class="p-2 shadow-lg" style="min-width: 900px;">
-
-          <div class="table-responsive service-history-table">
-
-            <table class="table table-bordered table-sm mb-0">
-
-              <thead class="table-light sticky-top">
-                <tr>
-                  <th>Sr.No</th>
-                  <th>Service Head</th>
-                  <th>Service Type</th>
-                  <th>Service Seq</th>
-                  <th>Service Date</th>
-                  <th>Grace Date</th>
-                  <th>Status</th>
-                  <th>Dealer Name</th>
-                  <th>Job Date</th>
-                </tr>
-              </thead>
-
-              <tbody>
-
-                <tr *ngIf="serviceScheduleLoading">
-                  <td colspan="9" class="text-center text-muted">Loading model service schedule...</td>
-                </tr>
-
-                <tr *ngFor="let item of serviceHistoryList; let i = index">
-                  <td>{{ i + 1 }}</td>
-                  <td>{{ item.serviceHead }}</td>
-                  <td>{{ item.serviceType }}</td>
-                  <td>{{ item.serviceseq }}</td>
-
-                  <td>{{ item.dueDate | date:'dd/MM/yyyy' }}</td>
-                  <td>{{item.graceDate | date:'dd/MM/yyyy'}}</td>
-                  <td>
-                    <span class="badge" [ngClass]="{
-                  'bg-primary': item.serviceStatus === 'Upcoming',
-                  'bg-success': item.serviceStatus === 'Availed',
-                  'bg-danger': item.serviceStatus === 'Lapsed'
-                }">
-                      {{ item.serviceStatus }}
-                    </span>
-                  </td>
-
-                  <td>{{ item.dealerName }}</td>
-                  <td>{{ item.jobDate | date:'dd/MM/yyyy' }}</td>
-                </tr>
-
-                <tr *ngIf="!serviceScheduleLoading && serviceHistoryList.length === 0">
-                  <td colspan="9" class="text-center text-muted">
-                    {{ selectedChassis && customerObj.saleDate && oemModelId
-                      ? 'No service schedules are configured for this OEM model.'
-                      : 'Select a chassis with a model and sale date to view its service schedule.' }}
-                  </td>
-                </tr>
-
-              </tbody>
-
-            </table>
-
-          </div>
-
-        </div>
-
-      </div>
+      <button class="btn btn-primary btn-sm" type="button"
+        (click)="showServiceSchedule = !showServiceSchedule"
+        [attr.aria-expanded]="showServiceSchedule"
+        [attr.aria-controls]="showServiceSchedule ? 'b2c-service-schedule' : null">
+        Service Schedule
+        <i class="ms-1" [class.ri-arrow-down-s-line]="!showServiceSchedule"
+          [class.ri-arrow-up-s-line]="showServiceSchedule"></i>
+      </button>
 
 
       <!-- Past jobs from imported service history (shown after a vehicle is picked from service history) -->
@@ -143,7 +79,7 @@
     </h5>
 
   </div>
-  <div class="card-body">
+  <div class="card-body job-card-scroll-body">
     <!-- 21.11.2026: what the scan / search fetched, read-only, in Job Card order (the editable fields below are what is saved) -->
 <!-- 24.11.2026 "Vehicle details fetched" removed: the same details are shown in the form below (kept for reference)
     <div class="sh-details mb-3" *ngIf="showShDetails">
@@ -183,6 +119,63 @@
       </div>
     </div>
     -->
+    <div id="b2c-service-schedule" class="section-card" *ngIf="showServiceSchedule">
+      <div class="section-header">
+        <h6 class="mb-0">Service Schedule</h6>
+        <span class="small text-muted" *ngIf="serviceScheduleLoading">
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Loading schedule…
+        </span>
+      </div>
+      <div class="section-body p-0">
+        <div class="table-responsive service-history-table">
+          <table class="table table-bordered table-sm mb-0 text-nowrap">
+            <thead class="table-light sticky-top">
+              <tr>
+                <th>Sr.No</th>
+                <th>Service Head</th>
+                <th>Service Type</th>
+                <th>Service Seq</th>
+                <th>Service Date</th>
+                <th>Grace Date</th>
+                <th>Status</th>
+                <th>Dealer Name</th>
+                <th>Job Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngIf="serviceScheduleLoading">
+                <td colspan="9" class="text-center text-muted">Loading service schedule…</td>
+              </tr>
+              <tr *ngFor="let item of serviceHistoryList; let i = index">
+                <td>{{ i + 1 }}</td>
+                <td>{{ item.serviceHead }}</td>
+                <td>{{ item.serviceType }}</td>
+                <td>{{ item.serviceseq }}</td>
+                <td>{{ item.dueDate | date:'dd/MM/yyyy' }}</td>
+                <td>{{ item.graceDate | date:'dd/MM/yyyy' }}</td>
+                <td>
+                  <span class="badge" [ngClass]="{
+                    'bg-primary': item.serviceStatus === 'Upcoming',
+                    'bg-success': item.serviceStatus === 'Availed',
+                    'bg-danger': item.serviceStatus === 'Lapsed'
+                  }">{{ item.serviceStatus }}</span>
+                </td>
+                <td>{{ item.dealerName }}</td>
+                <td>{{ item.jobDate | date:'dd/MM/yyyy' }}</td>
+              </tr>
+              <tr *ngIf="!serviceScheduleLoading && serviceHistoryList.length === 0">
+                <td colspan="9" class="text-center text-muted">
+                  {{ selectedChassis && customerObj.saleDate && oemModelId
+                    ? 'No service schedules are configured for this OEM model.'
+                    : 'Select a chassis with a model and sale date to view its service schedule.' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="job-card-sections-scroll">
     <!-- ================= JOB BASIC ================= -->
     <div class="section-card">
       <div class="section-header" (click)="toggle('job')">
@@ -987,6 +980,7 @@
         </div>
       </div>
     </div> -->
+    </div>
   </div>
   <!-- FOOTER -->
   <div class="card-footer d-flex justify-content-end gap-2">

@@ -1,0 +1,192 @@
+:host { display: block; min-width: 0; }
+
+.process-shortcuts {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  margin-bottom: .75rem;
+  padding: .35rem .5rem;
+  background: #fff;
+  border: 1px solid #e8eaf2;
+  border-radius: 10px;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, .04);
+}
+
+.process-shortcuts-list {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.process-shortcuts-item {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: max-content;
+
+  &.is-overflow {
+    position: absolute;
+    top: 0;
+    left: -10000px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.process-shortcut {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.375rem;
+  padding: .5rem .875rem;
+  color: #334155;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+
+  &:hover:not(.active) {
+    color: #4338ca;
+    background: #f1f2ff;
+    border-color: #c7d2fe;
+  }
+  &:focus-visible { outline: 2px solid rgba(91, 92, 230, .4); outline-offset: 2px; }
+  &.active {
+    color: #fff;
+    background: #5b5ce6;
+    border-color: #5b5ce6;
+    box-shadow: 0 2px 5px rgba(91, 92, 230, .2);
+  }
+}
+
+.process-shortcut-pair {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+
+  &:hover { border-color: #c7d2fe; box-shadow: 0 2px 5px rgba(91, 92, 230, .1); }
+}
+
+.process-shortcut-half {
+  min-height: 2.25rem;
+  padding: .5rem .875rem;
+  border: 0;
+  border-radius: 0;
+}
+
+.process-shortcut-list-half {
+  gap: .35rem;
+  padding-inline: .75rem;
+
+  i { color: #64748b; font-size: .9rem; }
+  &:hover:not(.active) i { color: #4338ca; }
+  &.active i { color: #fff; }
+}
+
+.process-shortcut-divider {
+  align-self: stretch;
+  width: 1px;
+  margin: .4rem 0;
+  background: #e2e8f0;
+}
+
+.process-shortcuts-more {
+  position: relative;
+  flex: 0 0 auto;
+
+  &.is-measure-only {
+    position: absolute;
+    top: 0;
+    right: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.process-shortcuts-more-button {
+  gap: .5rem;
+  color: #475569;
+  background: #f8fafc;
+
+  &.has-active-overflow {
+    color: #4338ca;
+    background: #f1f2ff;
+    border-color: #a5b4fc;
+    box-shadow: 0 0 0 2px rgba(91, 92, 230, .09);
+  }
+}
+
+.process-shortcuts-caret { color: #64748b; font-size: .9rem; line-height: 1; }
+
+.process-shortcuts-dropdown {
+  position: absolute;
+  top: calc(100% + .5rem);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  width: max-content;
+  min-width: min(19rem, calc(100vw - 2rem));
+  max-width: min(26rem, calc(100vw - 2rem));
+  max-height: min(65vh, 28rem);
+  overflow: auto;
+  padding: .65rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, .16);
+}
+
+.process-shortcut-menu-item {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.process-shortcut-menu-pair {
+  width: 100%;
+
+  .process-shortcut-half:first-child { flex: 1 1 auto; justify-content: flex-start; }
+  .process-shortcut-list-half { flex: 0 0 auto; }
+}
+
+:host-context([data-bs-theme="dark"]) {
+  .process-shortcuts, .process-shortcut-pair, .process-shortcut, .process-shortcuts-dropdown {
+    color: #e2e8f0;
+    background: #212529;
+    border-color: #343a40;
+  }
+  .process-shortcut:hover:not(.active) {
+    color: #c7d2fe;
+    background: #29264a;
+    border-color: #4b477a;
+  }
+  .process-shortcut.active { color: #fff; background: #5b5ce6; border-color: #5b5ce6; }
+  .process-shortcut-divider { background: #475569; }
+  .process-shortcut-list-half i, .process-shortcuts-caret { color: #cbd5e1; }
+  .process-shortcut-list-half.active i { color: #fff; }
+  .process-shortcuts-more-button.has-active-overflow {
+    color: #c7d2fe;
+    background: #29264a;
+    border-color: #6366f1;
+  }
+}

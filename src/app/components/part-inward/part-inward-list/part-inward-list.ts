@@ -94,8 +94,7 @@ export class PartInwardList implements OnInit {
 
   initDefaultDates() {
     const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 30);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
     this.filterFormData.toDate = to.toISOString().split('T')[0];
     this.filterFormData.fromDate = from.toISOString().split('T')[0];
   }
@@ -110,6 +109,9 @@ export class PartInwardList implements OnInit {
         if (!this.dealerCode) {
           this.dealerList.unshift({ dealerCode: 'ALL', dealerName: 'All' });
         }
+
+        this.filterFormData.selectedDealerCode = this.dealerCode || 'ALL';
+        this.getPartsInwardDetails();
       },
       error: (err) => {
         this.loader.hide();
@@ -217,12 +219,14 @@ export class PartInwardList implements OnInit {
 
   resetForm() {
     this.filterFormData = {
-      selectedDealerCode: '',
+      selectedDealerCode: this.dealerCode || 'ALL',
       fromDate: '',
       toDate: '',
     }
     this.initDefaultDates();
     this.partInwardfilterForm.control.markAsUntouched();
+    this.page = 1;
+    this.getPartsInwardDetails();
   }
 
   onFilterRecords() {
@@ -231,6 +235,7 @@ export class PartInwardList implements OnInit {
       return
     }
 
+    this.page = 1;
     this.getPartsInwardDetails();
   }
 

@@ -27,96 +27,13 @@ export class ItemmasterFG implements OnInit {
   readonly SUBMENU_ID = 6;
   canEdit = false;
   canDownload = false;
-  // ===============================
-  // Empty Object
-  // ===============================
-
-  getEmptyItem() {
-
-    return {
-
-      id: 0,
-
-      itemtype: 2,
-
-      itemname: '',
-      itemdesc: '',
-      itemcode: '',
-
-      iselectric: false,
-
-      oemPartNo: '',
-      oemPartDescription: '',
-
-      grpidno: 1,
-      oemModelId: null,
-
-      uom: '',
-
-      hsncode: '',
-      fame2amount:0,
-
-      taxPercent: 0,
-
-      cgst: 0,
-      sgst: 0,
-      igst: 0,
-      ugst: 0,
-
-      gstCess: 0,
-      tcs: 0,
-
-      itemCategory: 'Parts',
-
-      hrsTat: 0,
-
-      dlrprice: 0,
-      itemMrp: 0,
-      oemMrp: 0,
-
-      ipurrate: 0,
-      custprice: 0,
-
-      margin: 0,
-      partLabour: 0,
-
-      reOrderQty: 0,
-
-      minBillQty: 0,
-      minOrderQty: 0,
-
-      warrantyPeriod: 0,
-      warrantyDurationType: 1,
-      warrantyKms: 0,
-
-      isWarrantyApproval: false,
-
-      vorRate: 0,
-      isVOR: false,
-
-      remarks: '',
-
-      isExempted: false,
-      isToolkitFirstAid: false,
-      isStockRequired: false,
-      isHelmet: false,
-      isInventory: false,
-      isInEligibleInput: false,
-      dealerCode: '',
-      status: false,
-      supplierId: 0
-
-    };
-
-  }
-
+  private readonly updatingStatusIds = new Set<number>();
   griddata: any[] = [];
   filteredData: any[] = [];    // sorted data
   pagedData: any[] = [];
   selectedItem: any;      // data for current page
   searchTerm: string = '';
   private searchDebounce = new SearchDebouncer(200);   // search runs as you type (one request per pause)
-  itemObj: any = this.getEmptyItem();
 
   // pagination
   page = 1;
@@ -246,21 +163,93 @@ export class ItemmasterFG implements OnInit {
     this.pagedData = this.filteredData.slice(start, end);
   }
 
+  get canEditStatus(): boolean {
+    return this.isSuperAdmin || this.canEdit;
+  }
+
+  isStatusUpdating(item: any): boolean {
+    return this.updatingStatusIds.has(Number(item?.id));
+  }
+
+  toggleItemStatus(item: any): void {
+    if (!this.canEditStatus) {
+      this.toaster.show('You do not have permission to change item status.', {
+        classname: 'bg-warning text-dark',
+        delay: 5000
+      });
+      return;
+    }
+
+    const itemId = Number(item?.id);
+    if (!Number.isSafeInteger(itemId) || itemId <= 0) {
+      this.toaster.show('Cannot update item status because the item ID is missing.', {
+        classname: 'bg-danger text-light',
+        delay: 5000
+      });
+      return;
+    }
+    if (this.updatingStatusIds.has(itemId)) return;
+
+    const previousStatus = Boolean(item.status);
+    const updatedItem = {
+      ...item,
+      id: itemId,
+      status: !previousStatus,
+      updatedBy: this.storageService.getUserId(),
+      updatedDate: new Date()
+    };
+
+    this.updatingStatusIds.add(itemId);
+    this.syncUpdatedItemInGrid(updatedItem);
+    this.itemService.updateItem(updatedItem).subscribe({
+      next: response => {
+        this.syncUpdatedItemInGrid({ ...updatedItem, ...(response?.data ?? response ?? {}) });
+        this.updatingStatusIds.delete(itemId);
+        this.toaster.show('Item status updated successfully.', {
+          classname: 'bg-success text-light',
+          delay: 4000
+        });
+      },
+      error: error => {
+        console.error(error);
+        this.syncUpdatedItemInGrid({ ...updatedItem, status: previousStatus });
+        this.updatingStatusIds.delete(itemId);
+        this.toaster.show(this.getUpdateErrorMessage(error), {
+          classname: 'bg-danger text-light',
+          delay: 5000
+        });
+      }
+    });
+  }
+
   openDetails(modal: any, item: any) {
-    this.selectedItem = item;   // ✅ IMPORTANT
+    this.selectedItem = { ...item };
     this.modalService.open(modal, { size: 'xl' });
   }
 
   updateItem() {
+    if (!this.canEditStatus) {
+      this.toaster.show('You do not have permission to edit this item.', {
+        classname: 'bg-warning text-dark',
+        delay: 5000
+      });
+      return;
+    }
+    if (!this.selectedItem?.id) {
+      this.toaster.show('Cannot update item because the item ID is missing.', {
+        classname: 'bg-danger text-light',
+        delay: 5000
+      });
+      return;
+    }
+
     this.loader.show();
-    this.selectedItem.dealerCode = this.storageService.getDealerCode();
-    this.selectedItem.uom = this.itemObj.uom;
-    this.selectedItem.fame2amount = this.itemObj.fame2amount;
-    this.itemObj.status = this.selectedItem.status
     this.selectedItem.updatedBy = this.storageService.getUserId();
     this.selectedItem.updatedDate = new Date();
     this.itemService.updateItem(this.selectedItem).subscribe({
       next: (res) => {
+        const savedItem = { ...this.selectedItem, ...(res?.data ?? res ?? {}) };
+        this.syncUpdatedItemInGrid(savedItem);
         this.loader.hide();
         this.loadItems();
         this.modalService.dismissAll();
@@ -269,8 +258,27 @@ export class ItemmasterFG implements OnInit {
       error: (err) => {
         console.error(err);
         this.loader.hide();
-        this.toaster.show('something went wrong', { classname: 'bg-danger text-light', delay: 5000 });
+        this.toaster.show(this.getUpdateErrorMessage(err), { classname: 'bg-danger text-light', delay: 5000 });
       }
     });
+  }
+
+  private syncUpdatedItemInGrid(updatedItem: any): void {
+    const mergeUpdatedItem = (items: any[]) => items.map(item =>
+      item.id === updatedItem.id ? { ...item, ...updatedItem } : item
+    );
+
+    this.griddata = mergeUpdatedItem(this.griddata);
+    this.filteredData = mergeUpdatedItem(this.filteredData);
+    this.pagedData = mergeUpdatedItem(this.pagedData);
+  }
+
+  private getUpdateErrorMessage(error: any): string {
+    const message = typeof error?.error === 'string'
+      ? error.error
+      : error?.error?.message ?? error?.error?.title ?? error?.message;
+    return typeof message === 'string' && message.trim()
+      ? message
+      : 'Failed to update item. Please try again.';
   }
 }

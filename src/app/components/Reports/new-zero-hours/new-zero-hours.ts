@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NewZeroHoursService, NewZeroHoursRow } from '../../../core/services/new-zero-hours';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { monthToDateInputRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-new-zero-hours',
@@ -13,6 +14,7 @@ import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/
 export class NewZeroHoursComponent implements OnInit {
   private service = inject(NewZeroHoursService);
   private cdr = inject(ChangeDetectorRef);
+  private readonly defaultDateRange = monthToDateInputRange();
 
   dealers: { dealerCode: string; dealerName: string }[] = [];
   locations: { locationCode: string; locationName: string }[] = [];
@@ -35,8 +37,8 @@ export class NewZeroHoursComponent implements OnInit {
 
   dealerCode = 'ALL';
   locationCode = 'ALL';
-  fromDate = '2026-04-01';
-  toDate = new Date().toISOString().substring(0, 10);
+  fromDate = this.defaultDateRange.fromDate;
+  toDate = this.defaultDateRange.toDate;
   search = '';
 
   rows: NewZeroHoursRow[] = [];

@@ -56,7 +56,6 @@ interface YearStats { total: number; avg: number; peakMonth: string; peak: numbe
 type JobDoneView = 'original' | 'trend' | 'cumulative' | 'change';
 type TrendView = 'original' | 'trend' | 'cumulative' | 'change' | 'mix';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 @Component({
   selector: 'app-dashboard',
   standalone: true,

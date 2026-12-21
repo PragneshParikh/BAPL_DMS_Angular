@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { HistoricalDealerInvoiceReportService } from '../../../core/services/historical-dealer-invoice-report';
 import { LocationMasterService } from '../../../core/services/location-master-service';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { monthToDateInputRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-historical-dealer-invoice-report',
@@ -19,6 +20,7 @@ export class HistoricalDealerInvoiceReportComponent implements OnInit {
   private service = inject(HistoricalDealerInvoiceReportService);
   private locationMasterService = inject(LocationMasterService);
   private cdr = inject(ChangeDetectorRef);
+  private readonly defaultDateRange = monthToDateInputRange();
 
   rows: any[] = [];
   counterRows: any[] = [];
@@ -33,8 +35,8 @@ export class HistoricalDealerInvoiceReportComponent implements OnInit {
   locationCode = '';
   reportType = '';
   searchText = '';
-  fromDate = '2026-04-01';
-  toDate = new Date().toISOString().split('T')[0];
+  fromDate = this.defaultDateRange.fromDate;
+  toDate = this.defaultDateRange.toDate;
 
   pageIndex = 1;
   pageSize = 25;

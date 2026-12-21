@@ -536,12 +536,9 @@ loadJobCarDetails(): void {
     this.selectedLocationId = null;
     this.jobSearch.jobNo = null;
     const today = new Date();
-    const pastDate = new Date();
-    pastDate.setDate(today.getDate() - 90); 
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
-  
-    this.jobSearch.rBillfromDate = this.formatDate(pastDate); 
+    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    this.jobSearch.rBillfromDate = this.formatDate(firstDayOfMonth);
     this.jobSearch.rBilltoDate = this.formatDate(today);
     this.loadJobCarDetails();
     this.modalService.open(content, {

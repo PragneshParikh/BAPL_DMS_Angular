@@ -6,12 +6,13 @@ import { FooterComponent } from '../footer/footer.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { TwoColumnSidebarComponent } from '../two-column-sidebar/two-column-sidebar.component';
+import { ProcessShortcutsComponent } from '../process-shortcuts/process-shortcuts.component';
 
 @Component({
   selector: 'app-two-column',
   templateUrl: './two-column.component.html',
   styleUrls: ['./two-column.component.scss'],
-  imports: [CommonModule, RouterOutlet, FooterComponent, SidebarComponent, TwoColumnSidebarComponent, TopbarComponent],
+  imports: [CommonModule, RouterOutlet, FooterComponent, SidebarComponent, TwoColumnSidebarComponent, TopbarComponent, ProcessShortcutsComponent],
   standalone: true
 })
 

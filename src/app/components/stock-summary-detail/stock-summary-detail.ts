@@ -62,9 +62,13 @@ export class StockSummaryDetail implements OnInit {
   }
 
   ngOnInit(): void {
+    if (!this.isSuperAdmin) {
+      this.stockFilterdFormData.dealerCode = this.dealerCode;
+    }
     this.getDealerDropDown();
     this.getPartsList();
     this.initDefaultDates();
+    this.getDealerStockData();
   }
 
   onSearch() {
@@ -104,8 +108,7 @@ export class StockSummaryDetail implements OnInit {
 
   initDefaultDates() {
     const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 7);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
     this.stockFilterdFormData.dateTo = to.toISOString().split('T')[0];
     this.stockFilterdFormData.dateFrom = from.toISOString().split('T')[0];
   }

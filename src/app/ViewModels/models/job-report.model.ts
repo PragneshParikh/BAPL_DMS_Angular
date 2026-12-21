@@ -127,4 +127,6 @@ export interface DealerDropdownItem {
   dealerCode: string;
 
   dealerName: string;
+
+  erpPartyCode?: string | null;
 }

@@ -127,6 +127,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     jobDate: string | null;
   }[] = [];
   serviceScheduleLoading = false;
+  showServiceSchedule = false;
   private serviceScheduleRequestId = 0;
   private suggestTimer: any;
   private suggestSeq = 0;

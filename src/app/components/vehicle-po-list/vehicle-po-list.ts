@@ -90,8 +90,7 @@ export class VehiclePoList implements OnInit {
 
   initDefaultDates() {
     const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 7);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
 
     // Format as YYYY-MM-DD for input type="date"
     this.poFilterField.dateTo = to.toISOString().split('T')[0];

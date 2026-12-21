@@ -20,7 +20,7 @@
                         <div style="width: 120px;">
                             <label class="form-label mb-1 small">From Date</label>
                             <input type="text" class="form-control form-control-sm" mwlFlatpickr
-                                [(ngModel)]="filter.fromDate" (ngModelChange)="onFilterChange()" [altInput]="true"
+                                [(ngModel)]="filter.fromDate" [altInput]="true"
                                 [altFormat]="'d-m-Y'" [dateFormat]="'Y-m-d'" placeholder="From Date">
                         </div>
 
@@ -28,11 +28,11 @@
                         <div style="width: 120px;">
                             <label class="form-label mb-1 small">To Date</label>
                             <input type="text" class="form-control form-control-sm" mwlFlatpickr
-                                [(ngModel)]="filter.toDate" (ngModelChange)="onFilterChange()" [altInput]="true"
+                                [(ngModel)]="filter.toDate" [altInput]="true"
                                 [altFormat]="'d-m-Y'" [dateFormat]="'Y-m-d'" placeholder="To Date">
                         </div>
                         <div class="col-md-auto">
-                            <button class="btn btn-primary btn-sm">
+                            <button type="button" class="btn btn-primary btn-sm" (click)="getHSRPOrders()">
                                 Search
                             </button>
                         </div>

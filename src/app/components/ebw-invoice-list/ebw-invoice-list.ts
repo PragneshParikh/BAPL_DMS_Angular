@@ -83,8 +83,7 @@ export class EbwInvoiceList implements OnInit {
     this.canDownload = this.menuAccess.canDownload(this.EBW_LIST_SUBMENU_ID);
 
     const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 30);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
     this.filter.fromDate = from.toISOString().split('T')[0];
     this.filter.toDate = to.toISOString().split('T')[0];
     this.filter.locationCode = this.isAdminOrSuperAdmin ? this.ALL_LOCATIONS : '';

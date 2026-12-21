@@ -41,10 +41,13 @@ export class ApiTracking implements OnInit {
   apiUniqueRequired = false;
   selectedStatus: string = '';
   searchCriteria: string = '';
-  dateRange: { from: Date; to: Date } = {
-    from: new Date(new Date().setDate(new Date().getDate() - 15)),
-    to: new Date()
-  }; // This will hold [fromDate, toDate]
+  dateRange: { from: Date; to: Date } = (() => {
+    const today = new Date();
+    return {
+      from: new Date(today.getFullYear(), today.getMonth(), 1),
+      to: today
+    };
+  })();
 
   //#region sorting variables
   sortColumn: string = 'colorname';

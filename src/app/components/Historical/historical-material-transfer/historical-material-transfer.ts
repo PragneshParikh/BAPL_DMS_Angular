@@ -83,8 +83,7 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
 
   private getDefaultFromDate(): string {
     const d = new Date();
-    d.setDate(d.getDate() - 90);
-    return this.toDateInputString(d);
+    return this.toDateInputString(new Date(d.getFullYear(), d.getMonth(), 1));
   }
 
   private toDateInputString(date: Date): string {

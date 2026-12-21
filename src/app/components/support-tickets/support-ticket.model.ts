@@ -4,6 +4,7 @@ export type SupportTicketStatus =
   | 'Accepted'
   | 'Rejected'
   | 'In Progress'
+  | 'Resolved'
   | 'Completed'
   | 'Closed'
   | 'Reopened'
@@ -65,7 +66,11 @@ export interface SupportTicketAgent {
   hierarchyOrder: number;
 }
 
-export type SupportTicketActivityType = 'EmployeeRemark' | 'AskSuperior' | 'SupportQuestion';
+export type SupportTicketActivityType =
+  | 'EmployeeRemark'
+  | 'AskSuperior'
+  | 'SupportQuestion'
+  | 'TicketReply';
 
 export interface SupportTicketAssignmentOptions {
   departmentName: string;
@@ -106,6 +111,7 @@ export interface SupportTicketHistory {
   note?: string | null;
   changedByDisplayName: string;
   createdAt: string;
+  attachments?: SupportTicketAttachment[];
 }
 
 export interface SupportTicketApproval {
@@ -165,6 +171,7 @@ export interface SupportTicketNotification {
 export interface SupportTicketNotificationItem {
   ticketId: string;
   ticketNumber: string;
+  dealerName: string;
   category: string;
   subcategory: string;
   teamName: string;

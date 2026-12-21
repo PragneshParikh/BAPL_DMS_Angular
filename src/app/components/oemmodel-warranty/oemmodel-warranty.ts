@@ -58,16 +58,15 @@ today: string = new Date().toISOString().split('T')[0];
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
   }
   ngOnInit(): void {
-     this.loadData();
-    //this.setDefaultDates();
+    this.setDefaultDates();
+    this.loadData();
   }
 
   setDefaultDates(): void {
   const today = new Date();
 
   const toDate = new Date(today);
-  const fromDate = new Date(today);
-  fromDate.setDate(today.getDate() - 7);
+  const fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
 
   this.filter.effectiveDateTo = this.formatDate(toDate);
   this.filter.effectiveDateFrom = this.formatDate(fromDate);
@@ -116,10 +115,11 @@ formatDate(date: Date): string {
   this.filter = {
     oemmodelId: null,
     searchTerm: '',
-    effectiveDateFrom: null,
-    effectiveDateTo: null
+    effectiveDateFrom: '',
+    effectiveDateTo: ''
   };
 
+  this.setDefaultDates();
   this.searchTerm = '';
   this.loadData();
 }

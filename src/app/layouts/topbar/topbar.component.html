@@ -4,30 +4,30 @@
             <div class="d-flex">
                 <!-- LOGO -->
                 <div class="navbar-brand-box horizontal-logo">
-                    <a href="javascript:void(0);" class="logo logo-dark">
+                    <a href="javascript:void(0);" class="logo logo-dark" aria-label="BGauss home">
                         <span class="logo-sm">
                             <img src="assets/images/logo-sm.png" alt="" height="22">
                         </span>
                         <span class="logo-lg">
-                            <img src="assets/images/logo-dark.png" alt="" height="17">
+                            <img src="assets/images/BGaussLightLogo.png" alt="BGauss" height="30">
                         </span>
                     </a>
 
-                    <a href="javascript:void(0);" class="logo logo-light">
+                    <a href="javascript:void(0);" class="logo logo-light" aria-label="BGauss home">
                         <span class="logo-sm">
                             <img src="assets/images/logo-sm.png" alt="" height="22">
                         </span>
                         <span class="logo-lg">
-                            <img src="assets/images/logo-light.png" alt="" height="17">
+                            <img src="assets/images/BGaussDarkLogo.png" alt="BGauss" height="30">
                         </span>
                     </a>
                 </div>
 
-                <!-- App Search: pages of the selected module that this login has rights to -->
+                <!-- App Search: pages across modules that this login has rights to -->
                 <form class="app-search tb-search d-none d-md-block" (submit)="$event.preventDefault()" (focusout)="onSearchBlur()">
                     <div class="position-relative">
                         <input type="text" class="form-control form-control-sm" autocomplete="off" id="search-options"
-                            [placeholder]="'Search ' + selectedOption + ' pages…'" [(ngModel)]="searchTerm" name="searchTerm"
+                            placeholder="Search all pages…" [(ngModel)]="searchTerm" name="searchTerm"
                             (input)="Search()" (focus)="Search()" (keydown)="onSearchKey($event)"
                             role="combobox" aria-autocomplete="list" [attr.aria-expanded]="searchOpen" aria-controls="search-dropdown">
                         <span class="mdi mdi-magnify search-widget-icon"></span>
@@ -39,7 +39,7 @@
 
                     <div class="dropdown-menu tb-search-menu" id="search-dropdown" [class.show]="searchOpen" role="listbox">
                         <div class="tb-search-head">
-                            <span>Pages in <strong>{{ selectedOption }}</strong></span>
+                            <span><strong>All pages</strong></span>
                             <span class="tb-search-count">{{ searchResults.length }}{{ searchMore ? '+' : '' }} found</span>
                         </div>
                         <div class="tb-search-list">
@@ -49,7 +49,11 @@
                                     <span class="tb-search-icon"><i class="ri-file-list-3-line"></i></span>
                                     <span class="tb-search-text">
                                         <span class="tb-search-label" [innerHTML]="highlight(search.label)"></span>
-                                        @if (search.parent) { <span class="tb-search-path">{{ search.parent }}</span> }
+                                        @if (search.module || search.parent) {
+                                            <span class="tb-search-path">
+                                                {{ search.module }}{{ search.module && search.parent ? ' · ' : '' }}{{ search.parent }}
+                                            </span>
+                                        }
                                     </span>
                                     <i class="ri-arrow-right-line tb-search-go"></i>
                                 </a>
@@ -57,7 +61,7 @@
                                 <div class="tb-search-empty">
                                     <i class="ri-search-eye-line"></i>
                                     @if (searchLoading) { Loading menus… }
-                                    @else { No {{ selectedOption }} page matches "{{ searchTerm }}". }
+                                    @else { No page matches "{{ searchTerm }}". }
                                 </div>
                             }
                         </div>
@@ -124,9 +128,10 @@
                                 </span>
                             }
                         </button>
-                        <div class="support-ticket-hover-menu" role="region" aria-label="Unread support tickets">
+                        <div class="support-ticket-hover-menu" role="region"
+                            [attr.aria-label]="isDealer ? 'Support ticket notifications' : 'Unread support tickets'">
                             <div class="support-ticket-hover-header">
-                                <strong>Unread tickets</strong>
+                                <strong>{{ isDealer ? 'Notifications' : 'Unread tickets' }}</strong>
                                 <span class="badge bg-danger">{{ supportTicketUnreadCount }}</span>
                             </div>
                             <div class="support-ticket-hover-list">
@@ -135,22 +140,29 @@
                                         (click)="openSupportTicketNotification(notification)">
                                         <span class="support-ticket-hover-copy">
                                             <strong>{{ notification.ticketNumber }}</strong>
+                                            <small>Dealer: {{ notification.dealerName || 'Unknown dealer' }}</small>
                                             <small>{{ notification.category }} / {{ notification.subcategory }}</small>
                                             <small>{{ notification.teamName }} · {{ notification.status }}</small>
+                                            @if (notification.latestUpdate) {
+                                                <small class="support-ticket-hover-latest">{{ notification.latestUpdate }}</small>
+                                            }
                                         </span>
                                         <span class="badge bg-danger">
                                             {{ notification.unreadActivityCount }}
                                         </span>
                                     </button>
                                 } @empty {
-                                    <div class="support-ticket-hover-empty">No unread tickets</div>
+                                    <div class="support-ticket-hover-empty">
+                                        {{ isDealer ? 'No notifications' : 'No unread tickets' }}
+                                    </div>
                                 }
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div ngbDropdown [autoClose]="false" class="dropdown topbar-head-dropdown ms-1 header-item">
+                <div *ngIf="!isDealer" ngbDropdown [autoClose]="false"
+                    class="dropdown topbar-head-dropdown ms-1 header-item">
                     <button type="button" ngbDropdownToggle
                         class="btn btn-icon btn-topbar material-shadow-none btn-ghost-secondary rounded-circle btn-sm notification-bell-button"
                         [class.notification-bell-active]="hasNotifications"

@@ -1,6 +1,6 @@
 // src\app\components\dashboard\dashboard-filter.ts
 // Date range bar used by every dashboard: Financial Year dropdown (FY 2020-21 ... current FY)
-// + From / To dates. Default = 01.01.2020 - today. Picking a FY fills the dates; editing a date
+// + From / To dates. Default = month start through today. Picking a FY fills the dates; editing a date
 // selects the matching FY, or "Custom range".
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -66,8 +66,8 @@ export function monthStart(today = new Date()): string { return isoDate(new Date
   `]
 })
 export class DashboardFilter implements OnChanges {
-  @Input() from = defaultRange().from;
-  @Input() to = defaultRange().to;
+  @Input() from = monthStart();
+  @Input() to = isoDate(new Date());
   @Input() loading = false;
   /** 02.12.2026 - overview: first option "Select" = no financial year picked (the dates are this month by default) */
   @Input() showSelect = false;

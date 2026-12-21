@@ -90,9 +90,24 @@
                 </td>
 
                 <td>
-                  <span class="badge" [ngClass]="data.iselectric ? 'bg-success' : 'bg-danger'">
-                    {{ data.iselectric ? 'Yes' : 'No' }}
-                  </span>
+                  @if (canEditItem(data)) {
+                    <button type="button" class="badge border-0"
+                      [ngClass]="data.iselectric ? 'bg-success' : 'bg-danger'"
+                      [disabled]="isItemUpdating(data)"
+                      [attr.aria-busy]="isItemUpdating(data)"
+                      [attr.aria-label]="'Toggle OEM part for ' + data.itemcode"
+                      (click)="toggleItemFlag(data, 'iselectric')"
+                      (dblclick)="$event.stopPropagation()">
+                      @if (isItemUpdating(data)) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                      }
+                      {{ data.iselectric ? 'Yes' : 'No' }}
+                    </button>
+                  } @else {
+                    <span class="badge" [ngClass]="data.iselectric ? 'bg-success' : 'bg-danger'">
+                      {{ data.iselectric ? 'Yes' : 'No' }}
+                    </span>
+                  }
                 </td>
 
                 <td>{{ getUomName(data.uom) }}</td>
@@ -111,9 +126,24 @@
                 </td>
                 <td>{{ data.ugst }}</td>
                 <td>
-                  <span class="badge" [ngClass]="data.status ? 'bg-success' : 'bg-danger'">
-                    {{ data.status ? 'Active' : 'Inactive' }}
-                  </span>
+                  @if (canEditItem(data)) {
+                    <button type="button" class="badge border-0"
+                      [ngClass]="data.status ? 'bg-success' : 'bg-danger'"
+                      [disabled]="isItemUpdating(data)"
+                      [attr.aria-busy]="isItemUpdating(data)"
+                      [attr.aria-label]="'Toggle status for ' + data.itemcode"
+                      (click)="toggleItemFlag(data, 'status')"
+                      (dblclick)="$event.stopPropagation()">
+                      @if (isItemUpdating(data)) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                      }
+                      {{ data.status ? 'Active' : 'Inactive' }}
+                    </button>
+                  } @else {
+                    <span class="badge" [ngClass]="data.status ? 'bg-success' : 'bg-danger'">
+                      {{ data.status ? 'Active' : 'Inactive' }}
+                    </span>
+                  }
                 </td>
 
               </tr>

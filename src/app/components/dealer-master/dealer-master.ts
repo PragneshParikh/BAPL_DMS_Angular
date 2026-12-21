@@ -52,7 +52,11 @@ export class DealerMaster implements OnInit, OnDestroy {
   private lastLoadKey = '';
 
   isSuperAdmin: boolean = false;
+  readonly canManageErpPartyCode: boolean;
   dealerCode: string = '';
+  erpPartyCodeCandidates: { partyCode: string; partyName: string }[] = [];
+  isSearchingErpPartyCodes = false;
+  hasSearchedErpPartyCodes = false;
 
   // 26.11.2026 filters: Dealer (search by code / name), State, City, Status
   filterRows: DealerFilterRow[] = [];
@@ -82,6 +86,8 @@ export class DealerMaster implements OnInit, OnDestroy {
     private menuAccess: MenuAccessService
   ) {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
+    const role = this.storageService.getRole().toLowerCase().replace(/[^a-z]/g, '');
+    this.canManageErpPartyCode = ['admin', 'superadmin'].includes(role);
     this.dealerCode = this.storageService.getDealerCode() || '';
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
@@ -252,6 +258,9 @@ export class DealerMaster implements OnInit, OnDestroy {
   openDealerModal(dealer: DealerMasterViewModel): void {
 
     this.selectedDealer = { ...dealer };
+    this.erpPartyCodeCandidates = [];
+    this.isSearchingErpPartyCodes = false;
+    this.hasSearchedErpPartyCodes = false;
 
     this.modalRef = this.modalService.open(this.dealerModal, {
       windowClass: 'dealer-modal',
@@ -386,6 +395,71 @@ export class DealerMaster implements OnInit, OnDestroy {
         );
       }
     });
+  }
+
+  saveErpPartyCode(): void {
+    const dealerCode = this.selectedDealer?.dealercode?.trim();
+    if (!dealerCode) return;
+
+    this.loader.show();
+    this.dealerService.updateErpPartyCode(
+      dealerCode,
+      this.selectedDealer.erpPartyCode?.trim() || null
+    ).subscribe({
+      next: () => {
+        this.loader.hide();
+        this.toaster.show('ERP PartyCode mapping saved.', {
+          classname: 'bg-success text-light',
+          delay: 3000
+        });
+        this.loadDealers();
+      },
+      error: error => {
+        this.loader.hide();
+        console.error('Unable to save the dealer ERP PartyCode mapping.', error);
+        this.toaster.show('Could not save the ERP PartyCode mapping.', {
+          classname: 'bg-danger text-light',
+          delay: 5000
+        });
+      }
+    });
+  }
+
+  findErpPartyCodes(): void {
+    const dealerName = this.selectedDealer?.compname?.trim();
+    if (!dealerName) return;
+
+    this.isSearchingErpPartyCodes = true;
+    this.hasSearchedErpPartyCodes = true;
+    this.erpPartyCodeCandidates = [];
+    this.dealerService.searchErpPartyCodes(
+      dealerName,
+      this.selectedDealer.mobile,
+      this.selectedDealer.email
+    ).subscribe({
+      next: candidates => {
+        this.erpPartyCodeCandidates = candidates ?? [];
+        this.isSearchingErpPartyCodes = false;
+        if (!this.erpPartyCodeCandidates.length) {
+          this.toaster.show('No matching ERP customers were found for this dealer name.', {
+            classname: 'bg-warning text-dark',
+            delay: 5000
+          });
+        }
+      },
+      error: error => {
+        this.isSearchingErpPartyCodes = false;
+        console.error('Unable to search the ERP customer master for PartyCodes.', error);
+        this.toaster.show('Could not search ERP customers. Check the API ERP database connection.', {
+          classname: 'bg-danger text-light',
+          delay: 5000
+        });
+      }
+    });
+  }
+
+  selectErpPartyCode(partyCode: string): void {
+    this.selectedDealer.erpPartyCode = partyCode;
   }
 
 

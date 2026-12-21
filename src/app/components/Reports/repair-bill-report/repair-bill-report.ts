@@ -92,13 +92,6 @@ export class RepairBillReportComponent implements OnInit, OnDestroy {
     private storageService: StorageService,
     private menuAccess: MenuAccessService
   ) {
-    // FIX: fromDate/toDate are no longer Validators.required, and are never
-    // defaulted to "this month" on load. Previously the report opened
-    // already filtered to the current calendar month — if repair bills
-    // happened to sit outside that window, the report showed zero rows on
-    // first open, which read as "not working." Dates now start blank, so
-    // the initial (and post-Reset) load always requests every existing
-    // record; the backend already treats FromDate/ToDate as fully optional.
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
     this.filterForm = this.fb.group({
       dealerCode: [''],
@@ -116,6 +109,7 @@ export class RepairBillReportComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.setDefaultDates();
     const storedRole = (this.storageService.getRole() ?? '').trim().toLowerCase();
     this.loggedInDealerCode = this.storageService.getDealerCode() ?? '';
 
@@ -221,6 +215,7 @@ export class RepairBillReportComponent implements OnInit, OnDestroy {
 
   onReset(): void {
     this.filterForm.reset();
+    this.setDefaultDates();
 
     if (this.isDealer) {
       this.filterForm.get('dealerCode')?.setValue(this.loggedInDealerCode);
@@ -229,6 +224,22 @@ export class RepairBillReportComponent implements OnInit, OnDestroy {
 
     this.pageIndex = 1;
     this.loadReport();
+  }
+
+  private setDefaultDates(): void {
+    const today = new Date();
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    this.filterForm.patchValue({
+      fromDate: this.formatDateForInput(firstOfMonth),
+      toDate: this.formatDateForInput(today)
+    }, { emitEvent: false });
+  }
+
+  private formatDateForInput(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   onSort(column: string): void {

@@ -19,6 +19,10 @@ export class ModewiseServiceScheduleService {
     return this.httpClient.post<any[]>(`${this.baseUrl}/ModelwiseServiceSchedule/SavemodelwiseserviceSchedule`, payload)
   }
 
+  deleteServiceSchedule(id: number): Observable<void> {
+    return this.httpClient.delete<void>(`${this.baseUrl}/ModelwiseServiceSchedule/${id}`);
+  }
+
   getModelwiseservicescheduleList(oemModelId?: number, effectiveDate?: string): Observable<any> {
     let params: any = {};
 

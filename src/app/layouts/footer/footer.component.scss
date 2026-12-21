@@ -13,7 +13,7 @@
     height: 48px !important;
     min-height: 48px;
     padding: 0 1rem !important;
-    overflow: hidden;
+    overflow: visible;
     border-top: 1px solid #e2e8f0;
     background: #f8fafc;
     color: #334155;
@@ -68,6 +68,7 @@
 }
 
 .workspace-tabs {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -77,16 +78,87 @@
 }
 
 .workspace-tabs__list {
+    position: relative;
     display: flex;
     align-items: center;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     gap: 0.35rem;
     min-width: 0;
     height: 40px;
-    overflow-x: auto;
+    overflow: hidden;
     overflow-y: hidden;
-    scrollbar-width: thin;
-    scrollbar-color: #cbd5e1 transparent;
+}
+
+.workspace-tab--measure-only {
+    position: absolute;
+    top: 0;
+    left: -10000px;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.workspace-tabs__more {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.workspace-tabs__more.is-measure-only {
+    position: absolute;
+    top: 0;
+    left: -10000px;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.workspace-tabs__more-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 34px;
+    padding: 0 0.65rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.65rem;
+    background: #fff;
+    color: #475569;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.workspace-tabs__more-button:hover,
+.workspace-tabs__more-button.has-active-overflow {
+    border-color: #818cf8;
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+.workspace-tabs__more-button:focus-visible {
+    outline: 2px solid var(--bs-primary, #405189);
+    outline-offset: 2px;
+}
+
+.workspace-tabs__dropdown {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 0;
+    z-index: 1010;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    width: max-content;
+    max-width: min(320px, calc(100vw - 1rem));
+    max-height: min(50vh, 360px);
+    padding: 0.5rem;
+    overflow: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background: #fff;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+}
+
+.workspace-tabs__dropdown .workspace-tab {
+    width: 100%;
+    max-width: none;
 }
 
 .workspace-tab {
@@ -241,6 +313,11 @@
 
     .workspace-tabs {
         gap: 0.4rem;
+    }
+
+    .workspace-tabs__dropdown {
+        left: auto;
+        right: 0;
     }
 
     .workspace-tab {

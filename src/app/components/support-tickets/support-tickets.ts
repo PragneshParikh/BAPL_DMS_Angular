@@ -59,9 +59,15 @@ export class SupportTickets implements OnInit, OnDestroy {
   filterToDate = '';
   filterSearchTerm = '';
   employeeRemark = '';
+  ticketReply = '';
+  activityFiles: File[] = [];
   superiorQuestion = '';
   supportQuestion = '';
-  supportQuestionRecipientId = '';
+  supportQuestionRecipientIds: string[] = [];
+  editTicketDetails = false;
+  editedContactPersonName = '';
+  editedContactPersonMobile = '';
+  editedRemarks = '';
   permissionOptions: ApplicationPermissionOption[] = [];
   myPermissionRequests: ApplicationPermissionRequest[] = [];
   permissionInbox: ApplicationPermissionRequest[] = [];
@@ -197,7 +203,7 @@ export class SupportTickets implements OnInit, OnDestroy {
 
   get activeTicketCount(): number {
     return this.tickets.filter(ticket =>
-      !['Completed', 'Rejected', 'Closed'].includes(ticket.status)
+      !['Resolved', 'Completed', 'Rejected', 'Closed'].includes(ticket.status)
     ).length;
   }
 
@@ -232,7 +238,7 @@ export class SupportTickets implements OnInit, OnDestroy {
         this.lookup = lookup;
         this.isSupportAgent = lookup.isSupportAgent;
         this.canAskZsm = lookup.canAskZsm;
-        if (!this.isEmployee) this.loadApplicationPermissionWorkflow();
+        this.loadApplicationPermissionWorkflow();
         const selectedLocationIsValid = this.ticketLocations.some(
           location => location.locationCode === this.selectedLocationCode
         );
@@ -347,7 +353,7 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   hasTatAlert(ticket: SupportTicket): boolean {
-    return !['Completed', 'Rejected', 'Closed'].includes(ticket.status) && this.tatDays(ticket) > 3;
+    return !['Resolved', 'Completed', 'Rejected', 'Closed'].includes(ticket.status) && this.tatDays(ticket) > 3;
   }
 
   private dateInputValue(date: Date): string {
@@ -382,11 +388,11 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   private loadApplicationPermissionWorkflow(): void {
-    if (!this.isSupportAgent && !this.isAdmin) return;
+    if (!this.isSupportAgent && !this.isEmployee && !this.isAdmin) return;
 
     this.permissionLoading = true;
     this.permissionErrorMessage = '';
-    if (this.isSupportAgent) {
+    if (this.isSupportAgent || this.isEmployee) {
       forkJoin({
         options: this.ticketsApi.getApplicationPermissionOptions(),
         mine: this.ticketsApi.getMyApplicationPermissionRequests(),
@@ -535,6 +541,34 @@ export class SupportTickets implements OnInit, OnDestroy {
     input.value = '';
   }
 
+  onActivityFilesSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    const combined = [...this.activityFiles, ...files];
+    if (combined.length > 10) {
+      this.errorMessage = 'A reply can include at most 10 attachments.';
+      input.value = '';
+      return;
+    }
+    if (files.some(file => file.size > 25 * 1024 * 1024)) {
+      this.errorMessage = 'Each attachment must be 25 MB or smaller.';
+      input.value = '';
+      return;
+    }
+    if (combined.reduce((total, file) => total + file.size, 0) > 50 * 1024 * 1024) {
+      this.errorMessage = 'The combined attachment size cannot exceed 50 MB.';
+      input.value = '';
+      return;
+    }
+    this.errorMessage = '';
+    this.activityFiles = combined;
+    input.value = '';
+  }
+
+  removeActivityFile(index: number): void {
+    this.activityFiles.splice(index, 1);
+  }
+
   removeFile(index: number): void {
     this.selectedFiles.splice(index, 1);
   }
@@ -621,6 +655,7 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.statusUpdate = this.statusOptions(ticket)[0] ?? ticket.status;
     this.statusNote = '';
     this.reopenReason = '';
+    this.editTicketDetails = false;
     this.ticketsApi.getTicketById(ticket.id).subscribe({
       next: details => {
         if (this.selectedTicket?.id !== ticket.id) return;
@@ -664,6 +699,9 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.statusUpdate = this.statusOptions(ticket)[0] ?? ticket.status;
     this.statusNote = '';
     this.reopenReason = '';
+    this.editTicketDetails = false;
+    this.ticketReply = '';
+    this.activityFiles = [];
     this.employeeRemark = '';
     this.superiorQuestion = '';
     this.supportQuestion = '';
@@ -796,15 +834,60 @@ export class SupportTickets implements OnInit, OnDestroy {
       case 'Reopened':
         return ['Rejected'];
       case 'In Progress':
-        return ['Completed'];
+        return ['Resolved', 'Rejected'];
       default:
         return [];
     }
   }
 
+  ticketStatusLabel(status: string): string {
+    return status === 'Completed' ? 'Resolved' : status;
+  }
+
   canDealerClose(ticket: SupportTicket): boolean {
     return !this.isAdmin && !this.isSupportAgent &&
       (ticket.status === 'Open' || ticket.status === 'Assigned');
+  }
+
+  canEditTicket(ticket: SupportTicket): boolean {
+    return this.isAdmin || (this.isDealer && ticket.status === 'Open');
+  }
+
+  beginTicketEdit(ticket: SupportTicket): void {
+    this.editedContactPersonName = ticket.contactPersonName;
+    this.editedContactPersonMobile = ticket.contactPersonMobile;
+    this.editedRemarks = ticket.remarks;
+    this.editTicketDetails = true;
+  }
+
+  cancelTicketEdit(): void {
+    this.editTicketDetails = false;
+  }
+
+  saveTicketDetails(ticket: SupportTicket): void {
+    const contactPersonName = this.editedContactPersonName.trim();
+    const contactPersonMobile = this.editedContactPersonMobile.trim();
+    if (!contactPersonName || !contactPersonMobile) {
+      this.errorMessage = 'Enter a contact person and mobile number before saving.';
+      return;
+    }
+
+    this.isSaving = true;
+    this.errorMessage = '';
+    this.ticketsApi.updateTicketDetails(ticket.id, {
+      contactPersonName,
+      contactPersonMobile,
+      remarks: this.editedRemarks.trim()
+    }).subscribe({
+      next: updated => {
+        this.isSaving = false;
+        this.selectedTicket = updated;
+        this.tickets = this.tickets.map(item => item.id === updated.id ? updated : item);
+        this.editTicketDetails = false;
+        this.showSuccessMessage('Ticket details updated.');
+      },
+      error: error => this.actionFailed(error, 'Could not update ticket details.')
+    });
   }
 
   closeTicket(ticket: SupportTicket): void {
@@ -825,10 +908,10 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   loadActivityRecipients(ticket: SupportTicket): void {
-    if (!this.canAskZsm && !this.isEmployee) return;
+    if (!this.canAskZsm && !this.isEmployee && !this.isSupportAgent) return;
     this.activityRecipients = [];
     this.selectedActivityRecipientIds = [];
-    this.supportQuestionRecipientId = '';
+    this.supportQuestionRecipientIds = [];
     this.ticketsApi.getActivityRecipients(ticket.id, this.canAskZsm).subscribe({
       next: recipients => {
         if (this.selectedTicket?.id !== ticket.id) return;
@@ -867,9 +950,23 @@ export class SupportTickets implements OnInit, OnDestroy {
       ticket,
       'SupportQuestion',
       this.supportQuestion,
-      this.supportQuestionRecipientId ? [this.supportQuestionRecipientId] : [],
-      'Remark sent to the selected ZSM.'
+      this.supportQuestionRecipientIds,
+      'Remark sent to the selected reporting contacts.'
     );
+  }
+
+  replyToTicket(ticket: SupportTicket): void {
+    this.saveActivity(ticket, 'TicketReply', this.ticketReply, [], 'Reply sent.');
+  }
+
+  toggleSupportQuestionRecipient(userId: string, selected: boolean): void {
+    this.supportQuestionRecipientIds = selected
+      ? [...new Set([...this.supportQuestionRecipientIds, userId])]
+      : this.supportQuestionRecipientIds.filter(id => id !== userId);
+  }
+
+  closeRecipientDropdown(dropdown: HTMLDetailsElement): void {
+    dropdown.open = false;
   }
 
   private saveActivity(
@@ -890,7 +987,9 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.isSaving = true;
     this.errorMessage = '';
     this.clearNotificationResult();
-    this.ticketsApi.addActivity(ticket.id, activityType, message.trim(), recipientUserIds).subscribe({
+    this.ticketsApi.addActivity(
+      ticket.id, activityType, message.trim(), recipientUserIds, this.activityFiles
+    ).subscribe({
       next: response => {
         this.isSaving = false;
         this.showSuccessMessage(successMessage);
@@ -901,14 +1000,16 @@ export class SupportTickets implements OnInit, OnDestroy {
         this.tickets = this.tickets.map(item =>
           item.id === response.ticket.id ? response.ticket : item);
         if (activityType === 'EmployeeRemark') this.employeeRemark = '';
+        if (activityType === 'TicketReply') this.ticketReply = '';
         if (activityType === 'AskSuperior') {
           this.superiorQuestion = '';
           this.selectedActivityRecipientIds = [];
         }
         if (activityType === 'SupportQuestion') {
           this.supportQuestion = '';
-          this.supportQuestionRecipientId = '';
+          this.supportQuestionRecipientIds = [];
         }
+        this.activityFiles = [];
         this.ticketsApi.markRead(ticket.id).subscribe({
           error: error => console.error('Unable to mark ticket as read.', error)
         });

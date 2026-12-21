@@ -41,7 +41,7 @@
     <div class="alert alert-success" role="status">{{ permissionSuccessMessage }}</div>
   }
 
-  @if (isSupportAgent && !isEmployee) {
+  @if ((isSupportAgent || isEmployee) && !isAdmin) {
     <div class="card mb-4">
       <div class="card-header">
         <h5 class="mb-0">Request application access</h5>
@@ -132,7 +132,7 @@
     </div>
   }
 
-  @if (!permissionLoading && permissionInbox.length && (isAdmin || (isSupportAgent && !isEmployee))) {
+  @if (!permissionLoading && permissionInbox.length && (isAdmin || isEmployee || isSupportAgent)) {
     <div class="card mb-4">
       <div class="card-header">
         <h5 class="mb-0">Page access approvals</h5>
@@ -432,8 +432,8 @@
                 </span>
               </td>
               <td>
-                <span class="badge" [ngClass]="ticket.status === 'Completed' ? 'bg-success' : ticket.status === 'Rejected' ? 'bg-danger' : ticket.status === 'Closed' ? 'bg-secondary' : ticket.status === 'In Progress' ? 'bg-warning text-dark' : ticket.status === 'Assigned' || ticket.status === 'Accepted' || ticket.status === 'Reopened' ? 'bg-info text-dark' : 'bg-primary'">
-                  {{ ticket.status }}
+                <span class="badge" [ngClass]="ticket.approval?.status === 'Pending' ? 'bg-warning text-dark' : ticket.status === 'Resolved' || ticket.status === 'Completed' ? 'bg-success' : ticket.status === 'Rejected' ? 'bg-danger' : ticket.status === 'Closed' ? 'bg-secondary' : ticket.status === 'In Progress' ? 'bg-warning text-dark' : ticket.status === 'Assigned' || ticket.status === 'Accepted' || ticket.status === 'Reopened' ? 'bg-info text-dark' : 'bg-primary'">
+                  {{ ticket.approval?.status === 'Pending' ? 'Waiting for approval' : ticketStatusLabel(ticket.status) }}
                 </span>
               </td>
               @if (isAdmin || isEmployee) {
@@ -448,11 +448,17 @@
               }
               <td>
                 @if (isDealer) {
-                  <span class="badge bg-light text-dark">DMS Support Team</span>
-                  @if (ticket.assignedUser?.roleName?.toLowerCase()?.includes('dms support team')) {
-                    <small class="d-block text-muted">{{ ticket.assignedUser?.displayName }}</small>
+                  @if (ticket.assignedUser) {
+                    <div>{{ ticket.assignedUser.displayName }}</div>
+                    @if (ticket.assignedUser.phoneNumber) {
+                      <a class="d-block" [href]="'tel:' + ticket.assignedUser.phoneNumber">
+                        {{ ticket.assignedUser.phoneNumber }}
+                      </a>
+                    } @else {
+                      <small class="d-block text-muted">Contact number unavailable</small>
+                    }
                   } @else {
-                    <small class="d-block text-muted">Awaiting support assignment</small>
+                    <span class="text-muted">Not assigned</span>
                   }
                 } @else if (ticket.assignedUser) {
                   <div>{{ ticket.assignedUser.displayName }}</div>
@@ -477,6 +483,13 @@
                     <div class="row g-3">
                       <div class="col-md-4"><strong>Location:</strong> {{ details.locationName || 'Not specified' }}</div>
                       <div class="col-md-4"><strong>Team:</strong> {{ details.teamName || 'Not specified' }}</div>
+                      <div class="col-md-4">
+                        <strong>Status:</strong>
+                        <span class="badge ms-1"
+                          [ngClass]="details.approval?.status === 'Pending' ? 'bg-warning text-dark' : details.status === 'Resolved' || details.status === 'Completed' ? 'bg-success' : details.status === 'Rejected' ? 'bg-danger' : 'bg-primary'">
+                          {{ details.approval?.status === 'Pending' ? 'Waiting for approval' : ticketStatusLabel(details.status) }}
+                        </span>
+                      </div>
                       <div class="col-md-4"><strong>Last updated:</strong> {{ details.updatedAt ? (details.updatedAt | date:'medium') : '—' }}</div>
                       <div class="col-md-4">
                         <strong>Ticket contact:</strong> {{ details.contactPersonName || 'Not provided' }}
@@ -496,24 +509,98 @@
                           } @else { — }
                         </div>
                       }
-                      @if (details.remarks) {
+                      @if (details.assignedUser) {
+                        <div class="col-md-4">
+                          <strong>Assigned to:</strong>
+                          {{ details.assignedUser.displayName }}
+                          <small class="d-block text-muted">{{ details.assignedUser.roleName }}</small>
+                          @if (details.assignedUser.phoneNumber) {
+                            <a class="d-block" [href]="'tel:' + details.assignedUser.phoneNumber">
+                              {{ details.assignedUser.phoneNumber }}
+                            </a>
+                          } @else {
+                            <small class="d-block text-muted">Contact number unavailable</small>
+                          }
+                        </div>
+                      }
+                      @if (canEditTicket(details)) {
+                        <div class="col-12 d-flex justify-content-end">
+                          @if (!editTicketDetails) {
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                              (click)="beginTicketEdit(details)">
+                              <i class="ri-edit-line me-1"></i>Edit ticket details
+                            </button>
+                          }
+                        </div>
+                      }
+                      @if (editTicketDetails) {
+                        <div class="col-12 border-top pt-3">
+                          <h6>Edit ticket details</h6>
+                          <div class="row g-3">
+                            <div class="col-md-6">
+                              <label class="form-label" [for]="'edit-contact-name-' + ticket.id">Contact person</label>
+                              <input class="form-control" [id]="'edit-contact-name-' + ticket.id"
+                                [(ngModel)]="editedContactPersonName" [name]="'edit-contact-name-' + ticket.id"
+                                maxlength="150">
+                            </div>
+                            <div class="col-md-6">
+                              <label class="form-label" [for]="'edit-contact-mobile-' + ticket.id">Contact mobile</label>
+                              <input class="form-control" type="tel" [id]="'edit-contact-mobile-' + ticket.id"
+                                [(ngModel)]="editedContactPersonMobile" [name]="'edit-contact-mobile-' + ticket.id"
+                                maxlength="50">
+                            </div>
+                            <div class="col-12">
+                              <label class="form-label" [for]="'edit-remarks-' + ticket.id">Remarks</label>
+                              <textarea class="form-control" rows="3" maxlength="250000"
+                                [id]="'edit-remarks-' + ticket.id" [(ngModel)]="editedRemarks"
+                                [name]="'edit-remarks-' + ticket.id"></textarea>
+                            </div>
+                            <div class="col-12 d-flex gap-2">
+                              <button type="button" class="btn btn-primary" [disabled]="isSaving"
+                                (click)="saveTicketDetails(details)">Save changes</button>
+                              <button type="button" class="btn btn-outline-secondary" [disabled]="isSaving"
+                                (click)="cancelTicketEdit()">Cancel</button>
+                            </div>
+                          </div>
+                        </div>
+                      } @else if (details.remarks) {
                         <div class="col-12"><strong>Remarks:</strong><div class="text-break">{{ details.remarks }}</div></div>
                       }
-                      @if (isEmployee) {
-                        <div class="col-12 border-top pt-3">
-                          <h6>Employee remark</h6>
-                          <label class="form-label" [for]="'employee-remark-' + ticket.id">Add an update for the support team</label>
-                          <textarea class="form-control" [id]="'employee-remark-' + ticket.id" rows="2"
-                            maxlength="2000" [(ngModel)]="employeeRemark"
-                            [name]="'employee-remark-' + ticket.id"></textarea>
-                          <button type="button" class="btn btn-primary mt-2" [disabled]="isSaving || !employeeRemark.trim()"
-                            (click)="saveEmployeeRemark(details)">Save remark</button>
-                        </div>
+                      <div class="col-12 border-top pt-3">
+                        <h6>Ticket conversation</h6>
+                        <label class="form-label" [for]="'ticket-reply-' + ticket.id">Reply to this ticket</label>
+                        <textarea class="form-control" [id]="'ticket-reply-' + ticket.id" rows="3"
+                          maxlength="2000" [(ngModel)]="ticketReply"
+                          [name]="'ticket-reply-' + ticket.id"
+                          placeholder="Write an update or answer. The other ticket participants will be notified."></textarea>
+                        <label class="form-label mt-2" [for]="'ticket-reply-files-' + ticket.id">Attachments (optional)</label>
+                        <input class="form-control" type="file" multiple
+                          [id]="'ticket-reply-files-' + ticket.id"
+                          accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.rtf,.mp4,.m4v,.mov,.avi,.mkv,.webm"
+                          (change)="onActivityFilesSelected($event)">
+                        @if (activityFiles.length) {
+                          <ul class="list-group list-group-flush mt-2">
+                            @for (file of activityFiles; track $index; let i = $index) {
+                              <li class="list-group-item d-flex justify-content-between align-items-center px-0 py-1">
+                                <span class="text-truncate">{{ file.name }} <small class="text-muted">({{ file.size / 1024 | number:'1.0-0' }} KB)</small></span>
+                                <button type="button" class="btn btn-sm btn-link text-danger"
+                                  (click)="removeActivityFile(i)">Remove</button>
+                              </li>
+                            }
+                          </ul>
+                        }
+                        <button type="button" class="btn btn-primary mt-2"
+                          [disabled]="isSaving || (!ticketReply.trim() && !activityFiles.length)"
+                          (click)="replyToTicket(details)">
+                          {{ isSaving ? 'Sending…' : 'Send reply' }}
+                        </button>
+                      </div>
+                      @if (isEmployee || (isSupportAgent && !isAdmin)) {
                         @if (activityRecipients.length) {
                           <div class="col-12 border-top pt-3">
                             <h6>Ask reporting manager</h6>
                             <label class="form-label d-block">Send to mapped manager(s)</label>
-                            <details class="support-ticket-recipient-dropdown">
+                            <details #activityRecipientDropdown class="support-ticket-recipient-dropdown">
                               <summary>
                                 {{ selectedActivityRecipientIds.length
                                   ? selectedActivityRecipientIds.length + ' manager(s) selected'
@@ -524,7 +611,7 @@
                                   <label class="support-ticket-recipient-option">
                                     <input type="checkbox" class="form-check-input"
                                       [ngModel]="selectedActivityRecipientIds.includes(manager.userId)"
-                                      (ngModelChange)="toggleActivityRecipient(manager.userId, $event)"
+                                      (ngModelChange)="toggleActivityRecipient(manager.userId, $event); closeRecipientDropdown(activityRecipientDropdown)"
                                       [ngModelOptions]="{ standalone: true }">
                                     <span>{{ manager.displayName }} — {{ manager.roleName }}</span>
                                   </label>
@@ -543,19 +630,29 @@
                       }
                       @if (canAskZsm) {
                         <div class="col-12 border-top pt-3">
-                          <h6>Send a remark to the mapped ZSM</h6>
+                          <h6>Ask mapped reporting contacts</h6>
                           @if (activityRecipients.length) {
                             <div class="row g-2">
                               <div class="col-md-5">
-                                <label class="form-label" [for]="'zsm-recipient-' + ticket.id">ZSM</label>
-                                <select class="form-select" [id]="'zsm-recipient-' + ticket.id"
-                                  [(ngModel)]="supportQuestionRecipientId"
-                                  [name]="'zsm-recipient-' + ticket.id">
-                                  <option value="">Select ZSM</option>
-                                  @for (zsm of activityRecipients; track zsm.userId) {
-                                    <option [value]="zsm.userId">{{ zsm.displayName }} — {{ zsm.roleName }}</option>
-                                  }
-                                </select>
+                                <label class="form-label d-block">Reporting contact(s)</label>
+                                <details #supportRecipientDropdown class="support-ticket-recipient-dropdown">
+                                  <summary>
+                                    {{ supportQuestionRecipientIds.length
+                                      ? supportQuestionRecipientIds.length + ' contact(s) selected'
+                                      : 'Select reporting contacts' }}
+                                  </summary>
+                                  <div class="support-ticket-recipient-options">
+                                    @for (recipient of activityRecipients; track recipient.userId) {
+                                      <label class="support-ticket-recipient-option">
+                                        <input type="checkbox" class="form-check-input"
+                                          [ngModel]="supportQuestionRecipientIds.includes(recipient.userId)"
+                                          (ngModelChange)="toggleSupportQuestionRecipient(recipient.userId, $event); closeRecipientDropdown(supportRecipientDropdown)"
+                                          [ngModelOptions]="{ standalone: true }">
+                                        <span>{{ recipient.displayName }} — {{ recipient.roleName }}</span>
+                                      </label>
+                                    }
+                                  </div>
+                                </details>
                               </div>
                               <div class="col-md-7">
                                 <label class="form-label" [for]="'support-question-' + ticket.id">Remarks</label>
@@ -565,12 +662,12 @@
                               </div>
                               <div class="col-12">
                                 <button type="button" class="btn btn-outline-primary"
-                                  [disabled]="isSaving || !supportQuestion.trim() || !supportQuestionRecipientId"
+                                  [disabled]="isSaving || !supportQuestion.trim() || !supportQuestionRecipientIds.length"
                                   (click)="askZsm(details)">Send remark</button>
                               </div>
                             </div>
                           } @else {
-                            <div class="small text-muted">No mapped ZSM is available for this ticket's dealer.</div>
+                            <div class="small text-muted">No mapped reporting contacts are available for this ticket's dealer.</div>
                           }
                         </div>
                       }
@@ -597,11 +694,23 @@
                                   </span>
                                   @if (event.fromValue || event.toValue) {
                                     <div class="support-ticket-history-change">
-                                      {{ event.fromValue || '—' }} <i class="ri-arrow-right-line"></i> {{ event.toValue || '—' }}
+                                      {{ ticketStatusLabel(event.fromValue || '—') }}
+                                      <i class="ri-arrow-right-line"></i>
+                                      {{ ticketStatusLabel(event.toValue || '—') }}
                                     </div>
                                   }
                                   @if (event.note) {
                                     <p class="mb-0 mt-2 text-break">{{ event.note }}</p>
+                                  }
+                                  @if (event.attachments?.length) {
+                                    <div class="d-flex flex-wrap gap-1 mt-2">
+                                      @for (attachment of event.attachments; track attachment.id; let i = $index) {
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                          (click)="openAttachmentPreview(ticket, attachment, i)">
+                                          <i class="ri-attachment-2 me-1"></i>{{ attachment.fileName }}
+                                        </button>
+                                      }
+                                    </div>
                                   }
                                 </div>
                               </article>
@@ -616,7 +725,7 @@
                             <strong>Approval {{ approval.status }}</strong>
                             <div>Requested by {{ approval.requestedByDisplayName }}: {{ approval.reason }}</div>
                             @if (approval.status === 'Pending') {
-                              <small>Waiting for the mapped manager (level {{ approval.currentLevel }}). Ticket work is not blocked.</small>
+                              <small>Waiting for manager approval (level {{ approval.currentLevel }}). Updates can still be sent on this ticket.</small>
                             } @else if (approval.responseNote) {
                               <small>{{ approval.responseNote }}</small>
                             }
@@ -722,7 +831,8 @@
                             [disabled]="isSaving || (statusUpdate === 'Rejected' && !statusNote.trim())"
                             (click)="changeStatus(ticket)">Update</button>
                         </div>
-                      } @else if (!isAdmin && !isSupportAgent && (ticket.status === 'Completed' || ticket.status === 'Rejected')) {
+                      } @else if (!isAdmin && !isSupportAgent &&
+                        (ticket.status === 'Resolved' || ticket.status === 'Completed' || ticket.status === 'Rejected')) {
                         <div class="col-md-9">
                           <label class="form-label" [for]="'reopen-' + ticket.id">Reopen reason</label>
                           <input class="form-control" [id]="'reopen-' + ticket.id" [(ngModel)]="reopenReason"

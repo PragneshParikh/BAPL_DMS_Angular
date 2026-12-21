@@ -8,7 +8,6 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { DurationTypes } from '../../../constant';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { StorageService } from '../../../core/services/storage';
-import { subscribe } from 'diagnostics_channel';
 import { LedgerMasterService } from '../../../core/services/ledger-master';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchDebouncer } from '../../../shared/search/table-search';
@@ -41,6 +40,7 @@ export class ItemMaster implements OnInit {
   isDealer = false;
   isSelectedItemOwner = false;
   private currentUserId = '';
+  private readonly updatingItemIds = new Set<number>();
 
   // pagination
   page = 1;
@@ -241,9 +241,7 @@ export class ItemMaster implements OnInit {
 
   openDetails(modal: any, item: any) {
     this.isSelectedItemOwner = this.isItemCreatedByCurrentUser(item);
-    this.canEditSelectedItem = this.isDealer
-      ? this.canEdit && this.isSelectedItemOwner
-      : this.canEdit || this.isSuperAdmin;
+    this.canEditSelectedItem = this.canEditItem(item);
 
     // this.selectedItem = this.canEditSelectedItem
     //   ? {
@@ -265,6 +263,67 @@ export class ItemMaster implements OnInit {
   private isItemCreatedByCurrentUser(item: any): boolean {
     const createdBy = String(item?.createdBy ?? '').trim();
     return !!this.currentUserId && createdBy.toLowerCase() === this.currentUserId.toLowerCase();
+  }
+
+  canEditItem(item: any): boolean {
+    return this.isDealer
+      ? this.canEdit && this.isItemCreatedByCurrentUser(item)
+      : this.canEdit || this.isSuperAdmin;
+  }
+
+  isItemUpdating(item: any): boolean {
+    return this.updatingItemIds.has(Number(item?.id));
+  }
+
+  toggleItemFlag(item: any, field: 'iselectric' | 'status'): void {
+    if (!this.canEditItem(item)) {
+      this.toaster.show('You do not have permission to edit this item.', {
+        classname: 'bg-warning text-dark',
+        delay: 5000
+      });
+      return;
+    }
+
+    const itemId = Number(item?.id);
+    if (!Number.isSafeInteger(itemId) || itemId <= 0) {
+      this.toaster.show('Cannot update item because the item ID is missing.', {
+        classname: 'bg-danger text-light',
+        delay: 5000
+      });
+      return;
+    }
+    if (this.updatingItemIds.has(itemId)) return;
+
+    const previousValue = Boolean(item[field]);
+    const updatedItem = {
+      ...item,
+      id: itemId,
+      [field]: !previousValue,
+      updatedBy: this.storageService.getUserId(),
+      updatedDate: new Date()
+    };
+
+    this.updatingItemIds.add(itemId);
+    this.syncUpdatedItemInGrid(updatedItem);
+    this.itemService.updateItem(updatedItem).subscribe({
+      next: response => {
+        this.syncUpdatedItemInGrid({ ...updatedItem, ...(response?.data ?? response ?? {}) });
+        this.updatingItemIds.delete(itemId);
+        const message = field === 'iselectric'
+          ? `Is OEM Part set to ${updatedItem.iselectric ? 'Yes' : 'No'}.`
+          : `Status set to ${updatedItem.status ? 'Active' : 'Inactive'}.`;
+        this.toaster.show(message, { classname: 'bg-success text-light', delay: 4000 });
+      },
+      error: error => {
+        console.error(error);
+        this.syncUpdatedItemInGrid({ ...updatedItem, [field]: previousValue });
+        this.updatingItemIds.delete(itemId);
+        this.toaster.show(this.getUpdateErrorMessage(error), {
+          classname: 'bg-danger text-light',
+          delay: 5000
+        });
+      }
+    });
   }
 
   updateItem() {
@@ -291,7 +350,7 @@ export class ItemMaster implements OnInit {
       error: (err) => {
         console.error(err);
         this.loader.hide();
-        this.toaster.show('something went wrong', { classname: 'bg-danger text-light', delay: 5000 });
+        this.toaster.show(this.getUpdateErrorMessage(err), { classname: 'bg-danger text-light', delay: 5000 });
       }
     });
   }
@@ -304,6 +363,15 @@ export class ItemMaster implements OnInit {
     this.griddata = mergeUpdatedItem(this.griddata);
     this.filteredData = mergeUpdatedItem(this.filteredData);
     this.pagedData = mergeUpdatedItem(this.pagedData);
+  }
+
+  private getUpdateErrorMessage(error: any): string {
+    const message = typeof error?.error === 'string'
+      ? error.error
+      : error?.error?.message ?? error?.error?.title ?? error?.message;
+    return typeof message === 'string' && message.trim()
+      ? message
+      : 'Failed to update item. Please try again.';
   }
 
   // ===============================

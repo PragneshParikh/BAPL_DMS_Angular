@@ -84,6 +84,7 @@ export class WarrantyRegister implements OnInit {
   }
 
   ngOnInit(): void {
+    this.setDefaultDates();
     const dealerCode = this.storageService.getDealerCode();
     this.isDealer = !!dealerCode;
     this.loggedInDealerCode = dealerCode || '';
@@ -194,8 +195,25 @@ export class WarrantyRegister implements OnInit {
       warrantyInvoiceStatus: '',
       search: ''
     });
+    this.setDefaultDates();
     this.pageIndex = 1;
     this.search();
+  }
+
+  private setDefaultDates(): void {
+    const today = new Date();
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    this.filterForm.patchValue({
+      fromDate: this.toDateInputString(firstOfMonth),
+      toDate: this.toDateInputString(today)
+    }, { emitEvent: false });
+  }
+
+  private toDateInputString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   onPageSizeChange(size: number): void {

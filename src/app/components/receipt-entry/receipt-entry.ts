@@ -78,16 +78,15 @@ export class ReceiptEntry implements OnInit {
         this.filter.dealerCode = this.storageService.getDealerCode();
 
     }
-     const today = new Date();
-     const sevenDaysBefore = new Date(today);
-     sevenDaysBefore.setDate(today.getDate() - 7);
+    const today = new Date();
 
-   // this.loadReceiptEntries();
-  // 19.12.2026 opened from a dashboard: use its dates
-  const drill = this.drill;
-  this.filter.fromDate = drill.from ?? sevenDaysBefore.toISOString().split('T')[0];
-this.filter.toDate = drill.to ?? today.toISOString().split('T')[0]; 
-    this.setupSearch(); 
+    // this.loadReceiptEntries();
+    // 19.12.2026 opened from a dashboard: use its dates
+    const drill = this.drill;
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    this.filter.fromDate = drill.from ?? this.formatDate(firstOfMonth);
+    this.filter.toDate = drill.to ?? this.formatDate(today);
+    this.setupSearch();
     this.fetchLocations();
       this.searchSubject.next(''); // initial load
 
@@ -108,6 +107,13 @@ this.filter.toDate = drill.to ?? today.toISOString().split('T')[0];
   onSearch(): void {
     this.page = 1;
     this.loadReceiptEntries();
+  }
+
+  private formatDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
   onLocationChange(event: Event): void {
     const target = event.target as HTMLSelectElement;
