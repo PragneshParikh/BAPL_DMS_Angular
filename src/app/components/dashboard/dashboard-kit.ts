@@ -104,6 +104,23 @@ export function buildBuckets(from: string, to: string): { keys: string[]; labels
   return { keys, labels, monthly: true };
 }
 
+/**
+ * 21.12.2026 a clicked trend-chart bar / point -> the dates of just that bucket, for the report it opens:
+ * a day key (yyyy-MM-dd) = that day; a month key (yyyy-MM) = that month, kept inside the dashboard range.
+ * Anything else falls back to the whole range.
+ */
+export function bucketParams(key: string | null | undefined, from: string, to: string): Record<string, string> {
+  if (key && /^\d{4}-\d{2}-\d{2}$/.test(key)) return { fromDate: key, toDate: key };
+  const m = key ? /^(\d{4})-(\d{2})$/.exec(key) : null;
+  if (!m) return { fromDate: from, toDate: to };
+  const y = Number(m[1]), mo = Number(m[2]) - 1;
+  let f = isoDate(new Date(y, mo, 1));
+  let t = isoDate(new Date(y, mo + 1, 0));
+  if (f < from) f = from;
+  if (t > to) t = to;
+  return { fromDate: f, toDate: t };
+}
+
 /** Normalises API dates (ISO string / Date / 'dd-MM-yyyy') to 'yyyy-MM-dd'. */
 export function toIsoDay(v: string | Date | null | undefined): string | null {
   if (!v) return null;

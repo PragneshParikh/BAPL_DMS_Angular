@@ -18,8 +18,7 @@ import {
   UnifiedSaleReportFilter, UnifiedSaleReportResponse, UnifiedSaleReportViewModel
 } from '../../../ViewModels/models/UnifiedSaleReportViewModel';
 import {
-  DashboardBase, DateRange, fmtRange, isoDate, toIsoDay, groupSum, pct, hBarChart, trendChart, COLORS
-} from '../dashboard-kit';
+  DashboardBase, DateRange, fmtRange, isoDate, toIsoDay, groupSum, pct, hBarChart, trendChart, COLORS, bucketParams } from '../dashboard-kit';
 import { DashboardFilter, monthStart } from '../dashboard-filter';
 
 /** Sale Type values on /vehicle-sale-report */
@@ -325,7 +324,8 @@ export class SalesAnalytics extends DashboardBase implements OnInit, AfterViewIn
     }
     const trend = trendChart(b.labels,
       { name: 'Units', data: units }, { name: 'Sales Value', data: value.map(v => Math.round(v)), money: true },
-      { height: 340, onClick: () => this.openChartReport() });
+      // 21.12.2026 a clicked day / month opens the vehicle sale report for just that day / month
+      { height: 340, onClick: (_s, i) => this.go(this.links.vehicleSale, bucketParams(b.keys[i], this.chartFrom, this.chartTo)) });
     // 03.12.2026 clean daily view: every date on the x axis, no rotation; value as a straight line (the smooth
     // area curve swung below zero / spiked between days, which looked glitchy)
     trend.xaxis.tickAmount = undefined;

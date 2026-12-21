@@ -10,7 +10,7 @@ import { ReportService } from '../../../core/services/report.service';
 import { StorageService } from '../../../core/services/storage';
 import { DealerWiseJobReportSummary, JobReportSummaryStats, JobReportViewModel } from '../../../ViewModels/models/job-report.model';
 import {
-  DashboardBase, PeriodKey, periodRange, fmtRange, buildBuckets, toIsoDay, groupSum, pct,
+  DashboardBase, PeriodKey, periodRange, fmtRange, buildBuckets, toIsoDay, groupSum, pct, bucketParams,
   hBarChart, trendChart, donutChart, radialChart, COLORS
 } from '../dashboard-kit';
 import { DashboardFilter } from '../dashboard-filter';
@@ -148,7 +148,9 @@ export class WorkshopAnalytics extends DashboardBase implements OnInit, AfterVie
         if (this.isClosed(j)) closed[i] += 1;
       }
       this.draw(this.trendEl?.nativeElement, trendChart(b.labels,
-        { name: 'Jobs Opened', data: opened }, { name: 'Jobs Closed', data: closed }, { height: 300, onClick: click }));
+        { name: 'Jobs Opened', data: opened }, { name: 'Jobs Closed', data: closed },
+        // 21.12.2026 a clicked day / month opens the job report for just that day / month
+        { height: 300, onClick: (_s, i) => this.go(this.links.jobCards, bucketParams(b.keys[i], this.from, this.to)) }));
 
       const svc = groupSum(this.jobs, j => j.serviceType || j.jobType, () => 1, 6);
       this.draw(this.serviceEl?.nativeElement, donutChart(svc.map(s => s.label), svc.map(s => s.value),
