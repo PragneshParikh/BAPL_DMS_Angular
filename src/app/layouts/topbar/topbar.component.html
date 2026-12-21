@@ -373,6 +373,29 @@
                                         <ng-template ngbNavContent>
                                             <div class="tab-pane fade show active py-2 ps-2" id="all-noti-tab"
                                                 role="tabpanel">
+
+                                                @if (isAdminOrSuperAdmin) {
+                                                    <div class="pe-2 pb-2 mb-2 border-bottom" (click)="$event.stopPropagation()">
+                                                        <div class="input-group input-group-sm">
+                                                            <input type="text" class="form-control"
+                                                                placeholder="Enter D2D Invoice No to delete..."
+                                                                [(ngModel)]="removeD2DInvoiceNo"
+                                                                [ngModelOptions]="{ standalone: true }"
+                                                                [disabled]="deletingD2DInvoice"
+                                                                (keydown.enter)="onRemoveD2DFromNotification()">
+                                                            <button type="button" class="btn btn-danger"
+                                                                [disabled]="deletingD2DInvoice || !removeD2DInvoiceNo.trim()"
+                                                                (click)="onRemoveD2DFromNotification()">
+                                                                @if (deletingD2DInvoice) {
+                                                                    <span class="spinner-border spinner-border-sm"></span>
+                                                                } @else {
+                                                                    Delete
+                                                                }
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    }
+
                                                 <ngx-simplebar style="max-height: 300px;">
                                                     <div class="pe-2">
                                                         @for(item of d2dNotificationList; track $index){
@@ -450,7 +473,30 @@
                                         </a>
                                         <ng-template ngbNavContent>
                                             <div class="tab-pane fade show active py-2 ps-2" id="ebw-noti-tab" role="tabpanel">
-                                            <ngx-simplebar style="max-height: 300px;">
+
+                                                     @if (isAdminOrSuperAdmin) {
+                                                <div class="pe-2 pb-2 mb-2 border-bottom" (click)="$event.stopPropagation()">
+                                                    <div class="input-group input-group-sm">
+                                                        <input type="text" class="form-control"
+                                                            placeholder="Enter EBW Invoice No to delete..."
+                                                            [(ngModel)]="removeEbwInvoiceNo"
+                                                            [ngModelOptions]="{ standalone: true }"
+                                                            [disabled]="deletingEbwInvoice"
+                                                            (keydown.enter)="onRemoveEbwFromNotification()">
+                                                        <button type="button" class="btn btn-danger"
+                                                            [disabled]="deletingEbwInvoice || !removeEbwInvoiceNo.trim()"
+                                                            (click)="onRemoveEbwFromNotification()">
+                                                            @if (deletingEbwInvoice) {
+                                                                <span class="spinner-border spinner-border-sm"></span>
+                                                            } @else {
+                                                                Delete
+                                                            }
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                }
+
+                                                <ngx-simplebar style="max-height: 300px;">
                                                 <div class="pe-2">
                                                 @for(item of ebwNotifications; track $index){
                                                 <div class="text-reset notification-item d-block dropdown-item position-relative ebw-notification-item">
@@ -499,6 +545,30 @@
                                         <ng-template ngbNavContent>
                                             <div class="tab-pane fade show active py-2 ps-2 parts-d2d-notification-pane" id="parts-d2d-noti-tab"
                                                 role="tabpanel">
+
+
+                                                @if (isAdminOrSuperAdmin) {
+                                                    <div class="pe-2 pb-2 mb-2 border-bottom" (click)="$event.stopPropagation()">
+                                                        <div class="input-group input-group-sm">
+                                                            <input type="text" class="form-control"
+                                                                placeholder="Enter Part D2D Bill No to delete..."
+                                                                [(ngModel)]="removePartD2DInvoiceNo"
+                                                                [ngModelOptions]="{ standalone: true }"
+                                                                [disabled]="deletingPartD2DInvoice"
+                                                                (keydown.enter)="onRemovePartD2DFromNotification()">
+                                                            <button type="button" class="btn btn-danger"
+                                                                [disabled]="deletingPartD2DInvoice || !removePartD2DInvoiceNo.trim()"
+                                                                (click)="onRemovePartD2DFromNotification()">
+                                                                @if (deletingPartD2DInvoice) {
+                                                                    <span class="spinner-border spinner-border-sm"></span>
+                                                                } @else {
+                                                                    Delete
+                                                                }
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                    }
+
                                                 <ngx-simplebar class="parts-d2d-notification-scroll" style="max-height: 300px;">
                                                     <div class="pe-2 parts-d2d-notification-list">
                                                         @for(item of partsD2DNotifications; track item.d2DBillNo) {
