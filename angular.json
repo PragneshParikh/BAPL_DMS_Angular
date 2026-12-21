@@ -37,6 +37,11 @@
                 "glob": "web.config",
                 "input": "public",
                 "output": "/"
+              },
+              {
+                "glob": "maintenance.html",
+                "input": "public",
+                "output": "/"
               }
             ],
             "styles": [
