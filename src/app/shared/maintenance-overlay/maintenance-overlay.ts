@@ -11,11 +11,11 @@ import { MaintenanceService } from '../../core/services/maintenance.service';
       <div class="mo-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="mo-title">
         <div class="mo-card">
           <div class="mo-icon"><i class="ri-settings-3-line"></i></div>
-          <h4 id="mo-title">Site under maintenance</h4>
-          <p>{{ svc.reason() === 'api'
-                ? 'The DMS server is being updated. Your work on this screen is not lost.'
-                : 'We are updating the DMS. Please save nothing new until it is back.' }}</p>
-          <p class="mo-muted">It will be back in a few minutes. This message closes by itself.</p>
+          <h4 id="mo-title">Website is under construction</h4>
+          <p>We are updating the DMS. Please wait for about 10 minutes.</p>
+          <p class="mo-muted">{{ svc.reason() === 'api'
+                ? 'Your work on this screen is not lost. This message closes by itself when the DMS is ready.'
+                : 'Please do not save anything until it is back. This message closes by itself when the DMS is ready.' }}</p>
           <button type="button" class="btn btn-primary btn-sm" (click)="retry()">Try again</button>
         </div>
       </div>

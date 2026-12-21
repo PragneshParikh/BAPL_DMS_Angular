@@ -339,10 +339,9 @@ export const routes: Routes = [
       { path: 'stock-analytics', data: [135], loadComponent: () => import('./components/dashboard/stock-analytics/stock-analytics').then(m => m.StockAnalytics) },
       // Job Card Dashboard (MenuMaster 138, WorkShop) and Account Dashboard (MenuMaster 144, Account) - both under Dashboard (131)
       { path: 'workshop-analytics', data: [138], loadComponent: () => import('./components/dashboard/workshop-analytics/workshop-analytics').then(m => m.WorkshopAnalytics) },
-      // 19.12.2026 separate B2C / B2B Job Card dashboards (job cards + Material Transfer + Repair Bill). Same right as the Job Card Dashboard (138)
-      // until their own MenuMaster rows exist - then put the new SubMenuIds here.
-      { path: 'b2c-jobcard-dashboard', data: [138], loadComponent: () => import('./components/dashboard/jobcard-type-dashboard/jobcard-type-dashboard').then(m => m.B2cJobCardDashboard) },
-      { path: 'b2b-jobcard-dashboard', data: [138], loadComponent: () => import('./components/dashboard/jobcard-type-dashboard/jobcard-type-dashboard').then(m => m.B2bJobCardDashboard) },
+      // 19.12.2026 separate B2C / B2B Job Card dashboards (job cards + Material Transfer + Repair Bill) - MenuMaster 178 / 179
+      { path: 'b2c-jobcard-dashboard', data: [178], loadComponent: () => import('./components/dashboard/jobcard-type-dashboard/jobcard-type-dashboard').then(m => m.B2cJobCardDashboard) },
+      { path: 'b2b-jobcard-dashboard', data: [179], loadComponent: () => import('./components/dashboard/jobcard-type-dashboard/jobcard-type-dashboard').then(m => m.B2bJobCardDashboard) },
       { path: 'account-dashboard', data: [144], loadComponent: () => import('./components/dashboard/account-analytics/account-analytics').then(m => m.AccountAnalytics) },
       // Cogxim (old DMS) sale register Excel import - MenuMaster 137 (Utility). API allows Admin/SuperAdmin only.
       { path: 'vehicle-sale-import', data: [137], loadComponent: () => import('./components/vehicle-sale-import/vehicle-sale-import').then(m => m.VehicleSaleImport) },
