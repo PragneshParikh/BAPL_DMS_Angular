@@ -12,11 +12,17 @@ import { MaintenanceService } from '../../core/services/maintenance.service';
         <div class="mo-card">
           <div class="mo-icon"><i class="ri-settings-3-line"></i></div>
           <h4 id="mo-title">Website is under construction</h4>
-          <p>We are updating the DMS. Please wait for about 10 minutes.</p>
-          <p class="mo-muted">{{ svc.reason() === 'api'
-                ? 'Your work on this screen is not lost. This message closes by itself when the DMS is ready.'
-                : 'Please do not save anything until it is back. This message closes by itself when the DMS is ready.' }}</p>
-          <button type="button" class="btn btn-primary btn-sm" (click)="retry()">Try again</button>
+          @if (svc.reason() === 'update') {
+            <p>A new version of the DMS has just been deployed.</p>
+            <p class="mo-muted">The page reloads in <b>{{ countdown }}</b> seconds to load it. Unsaved entries on this screen will need to be filled again.</p>
+            <button type="button" class="btn btn-primary btn-sm" (click)="reload()">Reload now</button>
+          } @else {
+            <p>We are updating the DMS. Please wait for about 10 minutes.</p>
+            <p class="mo-muted">{{ svc.reason() === 'api'
+                  ? 'Your work on this screen is not lost. This message closes by itself when the DMS is ready.'
+                  : 'Please do not save anything until it is back. This message closes by itself when the DMS is ready.' }}</p>
+            <button type="button" class="btn btn-primary btn-sm" (click)="retry()">Try again</button>
+          }
         </div>
       </div>
     }
@@ -37,13 +43,27 @@ import { MaintenanceService } from '../../core/services/maintenance.service';
 })
 export class MaintenanceOverlay implements OnDestroy {
   private apiRetry: any;
+  private reloadTimer: any;
+  countdown = 60;
 
   constructor(public svc: MaintenanceService) {
     // API update: retry quietly every 30 s; a page reload brings everything back once it answers again
     effect(() => {
       clearInterval(this.apiRetry);
-      if (this.svc.reason() === 'api') this.apiRetry = setInterval(() => this.svc.pingApi(), 30000);
+      clearInterval(this.reloadTimer);
+      const reason = this.svc.reason();
+      if (reason === 'api') this.apiRetry = setInterval(() => this.svc.pingApi(), 30000);
+      // 21.12.2026 new version deployed: load it after 60 s (or at once with "Reload now")
+      if (reason === 'update') {
+        this.countdown = 60;
+        this.reloadTimer = setInterval(() => { if (--this.countdown <= 0) this.reload(); }, 1000);
+      }
     });
+  }
+
+  reload(): void {
+    clearInterval(this.reloadTimer);
+    location.reload();
   }
 
   retry(): void {
@@ -51,5 +71,5 @@ export class MaintenanceOverlay implements OnDestroy {
     this.svc.check();
   }
 
-  ngOnDestroy(): void { clearInterval(this.apiRetry); }
+  ngOnDestroy(): void { clearInterval(this.apiRetry); clearInterval(this.reloadTimer); }
 }
