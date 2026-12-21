@@ -76,6 +76,27 @@ export class DealerService {
     );
   }
 
+  updateErpPartyCode(dealerCode: string, erpPartyCode: string | null): Observable<any> {
+    return this.httpClient.put(
+      `${this.baseUrl}/DealerMaster/${encodeURIComponent(dealerCode)}/erp-party-code`,
+      { erpPartyCode }
+    );
+  }
+
+  searchErpPartyCodes(
+    dealerName: string,
+    mobile?: string | null,
+    email?: string | null
+  ): Observable<{ partyCode: string; partyName: string; mobile?: string | null; email?: string | null }[]> {
+    let params = new HttpParams().set('dealerName', dealerName);
+    if (mobile) params = params.set('mobile', mobile);
+    if (email) params = params.set('email', email);
+    return this.httpClient.get<{ partyCode: string; partyName: string; mobile?: string | null; email?: string | null }[]>(
+      `${this.baseUrl}/erp-master-sync/party-codes`,
+      { params }
+    );
+  }
+
   getByDealerCode(dealerCode: string | null): Observable<any> {
     return this.httpClient.get(`${this.baseUrl}/DealerMaster/GetByDealerCode/${dealerCode}`);
   }

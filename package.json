@@ -79,6 +79,8 @@
     "intersection-observer": "^0.12.2",
     "jasmine-core": "^5.1.2",
     "jquery": "^3.7.1",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "karma": "^6.4.3",
     "karma-chrome-launcher": "^3.2.0",
     "karma-coverage": "^2.2.1",

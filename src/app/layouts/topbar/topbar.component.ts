@@ -76,6 +76,7 @@ export class TopbarComponent implements OnInit, OnDestroy {
   dealerCode: string = '';
 
   isAdminOrSuperAdmin = false;
+  isDealer = false;
   removeInvoiceNo = '';
   deletingInvoice = false;
   removeD2DInvoiceNo = '';
@@ -224,6 +225,9 @@ export class TopbarComponent implements OnInit, OnDestroy {
     const roles: string[] = Array.isArray(this.userData?.roles) && this.userData.roles.length
       ? this.userData.roles
       : (this.userData?.role ? [this.userData.role] : []);
+    this.isDealer = roles.some((role: string) =>
+      (role || '').toString().trim().toLowerCase() === 'dealer'
+    );
     this.isAdminOrSuperAdmin = roles.some((r: string) =>
       ['superadmin', 'admin', 'administrator'].includes((r || '').toString().trim().toLowerCase())
     );
@@ -258,7 +262,7 @@ export class TopbarComponent implements OnInit, OnDestroy {
 
     this.dealerCode = this.storageService.getDealerCode();
 
-    // search shows the pages of the module the sidebar is showing (ShowRoom / WorkShop / Account)
+    // Keep the selected module in sync with the sidebar while search can include every module.
     this.menuService.activeModule$.subscribe(module => {
       const option = this.moduleOptionFor(module);
       if (option) {
@@ -475,9 +479,7 @@ export class TopbarComponent implements OnInit, OnDestroy {
     }
   }
   // ---------------------------------------------------------------- Search Topbar
-  // Searches only the pages the sidebar can show for the selected module (ShowRoom / WorkShop / Account):
-  // same module rule as the sidebar (page module = selected module, or no module = common page) AND the
-  // logged-in role has a right on the page (menuRights, permission > 0 - same rule as AuthGuard).
+  // Searches pages across modules while retaining the logged-in user's menu-rights filter.
   async Search() {
     const term = (this.searchTerm ?? '').trim();
     if (!term) {
@@ -512,9 +514,8 @@ export class TopbarComponent implements OnInit, OnDestroy {
     this.activeIndex = this.searchResults.length ? 0 : -1;
   }
 
-  /** Linked pages of the selected module that this login has rights to (no duplicates). */
+  /** Linked pages across modules that this login has rights to (no duplicates). */
   private searchablePages(): SearchHit[] {
-    const selected = this.moduleKey(this.selectedOption);
     const rights = (this.storageService.getMenuRights() ?? []) as any[];
     const allowed = new Set<number>(
       (Array.isArray(rights) ? rights : [])
@@ -524,34 +525,28 @@ export class TopbarComponent implements OnInit, OnDestroy {
 
     const out: SearchHit[] = [];
     const seen = new Set<string>();
-    const walk = (items: any[], parent: string | null) => {
+    const walk = (items: any[], parent: string | null, inheritedModule: string | null = null) => {
       for (const item of items ?? []) {
-        const label = (item.label ?? item.menuName ?? item.name ?? '').toString().trim();
-        const link = item.link ?? item.url ?? item.route ?? item.path ?? item.pathName ?? null;
-        const module = item.module ?? item.moduleName ?? null;
-        const id = typeof (item.id ?? item.menuId) === 'number' ? (item.id ?? item.menuId) : null;
-        const children = item.subItems ?? item.subMenus ?? item.subMenu ?? item.children;
+        const label = (item.label ?? item.menuName ?? item.name ?? item.title ?? item.Label ?? '').toString().trim();
+        const link = item.link ?? item.url ?? item.route ?? item.path ?? item.pathName ?? item.Link ?? null;
+        const module = item.module ?? item.moduleName ?? item.Module ?? inheritedModule;
+        const rawId = item.id ?? item.menuId ?? item.Id;
+        const id = typeof rawId === 'number' ? rawId : null;
+        const children = item.subItems ?? item.subMenus ?? item.subMenu ?? item.children ?? item.SubItems;
 
-        const moduleOk = !module || this.moduleKey(module) === selected;
         const rightOk = !checkRights || link === '/' || (id !== null && allowed.has(id));
-        if (label && link && !item.isTitle && moduleOk && rightOk) {
+        if (label && link && !item.isTitle && !item.IsTitle && rightOk) {
           const key = `${link}|${label}`.toLowerCase();
           if (!seen.has(key)) {
             seen.add(key);
             out.push({ key, id, label, link: link.startsWith('/') ? link : '/' + link, module, parent });
           }
         }
-        if (Array.isArray(children) && children.length) walk(children, label || parent);
+        if (Array.isArray(children) && children.length) walk(children, label || parent, module);
       }
     };
     walk(this.menuList, null);
     return out;
-  }
-
-  /** 'Work Shop', 'work_shop', 'WORKSHOP' -> 'workshop' (same as the sidebar) */
-  private moduleKey(value: any): string {
-    const k = (value ?? '').toString().toLowerCase().replace(/[\s_-]/g, '');
-    return k === 'accounts' ? 'account' : k;
   }
 
   /** Bold the typed words inside a page name (text is escaped first). */
@@ -585,7 +580,14 @@ export class TopbarComponent implements OnInit, OnDestroy {
     this.searchTerm = '';
     this.searchResults = [];
     this.activeIndex = -1;
-    if (selectedForm) this.router.navigate([selectedForm.link]);
+    if (selectedForm) {
+      const module = this.moduleOptionFor(selectedForm.module ?? undefined);
+      if (module && module !== this.selectedOption) {
+        this.selectedOption = module;
+        this.menuService.filterMenu(module);
+      }
+      this.router.navigate([selectedForm.link]);
+    }
   }
 
   private moduleOptionFor(module: string | undefined): string | null {

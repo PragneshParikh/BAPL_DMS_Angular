@@ -189,7 +189,7 @@ export class PageTabsService {
     this.tabsState.update(tabs => {
       const existingIndex = tabs.findIndex(openTab => openTab.id === id);
       if (existingIndex < 0) {
-        return [...tabs, tab];
+        return [tab, ...tabs];
       }
 
       const updatedTabs = [...tabs];

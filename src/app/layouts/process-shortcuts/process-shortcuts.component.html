@@ -1,0 +1,83 @@
+@if (processShortcuts.length) {
+  <nav class="process-shortcuts" aria-label="Process shortcuts">
+    <div class="process-shortcuts-list" aria-label="Frequently used process shortcuts">
+      @for (shortcut of processShortcuts; track shortcut.key; let i = $index) {
+        <div class="process-shortcuts-item" [class.is-overflow]="i >= visibleShortcuts.length"
+          [attr.data-shortcut-index]="i">
+          @if (shortcut.listLink) {
+            <div class="process-shortcut-pair" role="group" [attr.aria-label]="shortcut.label">
+              <button type="button" class="process-shortcut process-shortcut-half"
+                [class.active]="isActiveLink(shortcut.link)"
+                [attr.aria-label]="'Open ' + shortcut.label"
+                (click)="openShortcut(shortcut)">
+                <span>{{ shortcut.label }}</span>
+              </button>
+              <span class="process-shortcut-divider" aria-hidden="true"></span>
+              <button type="button" class="process-shortcut process-shortcut-half process-shortcut-list-half"
+                [class.active]="isActiveLink(shortcut.listLink)"
+                [attr.aria-label]="'Open ' + shortcut.label + ' list'"
+                (click)="openListShortcut(shortcut)">
+                <i class="ri-list-check-2" aria-hidden="true"></i>
+                <span>List</span>
+              </button>
+            </div>
+          } @else {
+            <button type="button" class="process-shortcut"
+              [class.active]="isActiveLink(shortcut.link)"
+              [attr.aria-label]="'Open ' + shortcut.label"
+              (click)="openShortcut(shortcut)">
+              <span>{{ shortcut.label }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="process-shortcuts-more" [class.is-measure-only]="!overflowShortcuts.length">
+      <button type="button" class="process-shortcut process-shortcuts-more-button"
+        [class.has-active-overflow]="hasActiveOverflowShortcut()"
+        [attr.aria-expanded]="moreMenuOpen"
+        aria-haspopup="true"
+        aria-controls="process-shortcuts-more-menu"
+        (click)="toggleMoreMenu()">
+        <span>More (+{{ overflowShortcuts.length || 1 }})</span>
+        <span class="process-shortcuts-caret" aria-hidden="true">▾</span>
+      </button>
+
+      @if (overflowShortcuts.length && moreMenuOpen) {
+        <div id="process-shortcuts-more-menu" class="process-shortcuts-dropdown"
+          role="group" aria-label="More process shortcuts">
+          @for (shortcut of overflowShortcuts; track shortcut.key) {
+            @if (shortcut.listLink) {
+              <div class="process-shortcut-pair process-shortcut-menu-pair"
+                role="group" [attr.aria-label]="shortcut.label">
+                <button type="button" class="process-shortcut process-shortcut-half"
+                  [class.active]="isActiveLink(shortcut.link)"
+                  [attr.aria-label]="'Open ' + shortcut.label"
+                  (click)="openShortcut(shortcut)">
+                  <span>{{ shortcut.label }}</span>
+                </button>
+                <span class="process-shortcut-divider" aria-hidden="true"></span>
+                <button type="button"
+                  class="process-shortcut process-shortcut-half process-shortcut-list-half"
+                  [class.active]="isActiveLink(shortcut.listLink)"
+                  [attr.aria-label]="'Open ' + shortcut.label + ' list'"
+                  (click)="openListShortcut(shortcut)">
+                  <i class="ri-list-check-2" aria-hidden="true"></i>
+                  <span>List</span>
+                </button>
+              </div>
+            } @else {
+              <button type="button" class="process-shortcut process-shortcut-menu-item"
+                [class.active]="isActiveLink(shortcut.link)"
+                [attr.aria-label]="'Open ' + shortcut.label"
+                (click)="openShortcut(shortcut)">
+                <span>{{ shortcut.label }}</span>
+              </button>
+            }
+          }
+        </div>
+      }
+    </div>
+  </nav>
+}

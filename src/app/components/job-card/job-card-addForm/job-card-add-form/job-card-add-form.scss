@@ -1,3 +1,26 @@
+.job-card-scroll-layout {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 7rem);
+  min-height: 0;
+}
+
+.job-card-scroll-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.job-card-sections-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 .section-card {
   border: 1px solid #e9ebec;
   border-radius: 6px;

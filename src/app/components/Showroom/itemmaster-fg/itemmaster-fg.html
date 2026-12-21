@@ -47,9 +47,26 @@
                 <td> {{data.itemcode}} </td>
                 <td> {{data.itemdesc}} </td>
                 <td>
-                  <span class="badge" [ngClass]="data.status ? 'bg-success' : 'bg-danger'">
-                    {{ data.status ? 'Active' : 'Inactive' }}
-                  </span>
+                  @if (canEditStatus) {
+                    <button type="button" class="badge border-0"
+                      [ngClass]="data.status ? 'bg-success' : 'bg-danger'"
+                      [disabled]="isStatusUpdating(data)"
+                      [attr.aria-busy]="isStatusUpdating(data)"
+                      [attr.aria-label]="'Set ' + data.itemname + (data.status ? ' inactive' : ' active')"
+                      (click)="toggleItemStatus(data)"
+                      (dblclick)="$event.stopPropagation()">
+                      @if (isStatusUpdating(data)) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                        Saving
+                      } @else {
+                        {{ data.status ? 'Active' : 'Inactive' }}
+                      }
+                    </button>
+                  } @else {
+                    <span class="badge" [ngClass]="data.status ? 'bg-success' : 'bg-danger'">
+                      {{ data.status ? 'Active' : 'Inactive' }}
+                    </span>
+                  }
                 </td>
               </tr>
               }
@@ -150,11 +167,11 @@
         <label class="form-label">
           UOM
         </label>
-        <select class="form-select form-select-sm" [(ngModel)]="itemObj.uom" name="uom">
-          <option value="39">Kit</option>
-          <option value="40">Make</option>
-          <option value="42">PCS</option>
-          <option value="56">Unit</option>
+        <select class="form-select form-select-sm" [(ngModel)]="selectedItem.uom" name="uom">
+          <option [ngValue]="39">Kit</option>
+          <option [ngValue]="40">Make</option>
+          <option [ngValue]="42">PCS</option>
+          <option [ngValue]="56">Unit</option>
         </select>
       </div>
       <div class="col-md-2">
@@ -307,9 +324,9 @@
       <div class="col-md-2">
         <label class="form-label">Active</label><br>
         <div class="form-check form-switch d-inline-block">
-          <input type="checkbox" class="form-check-input" name="status" #status="ngModel"
-            [(ngModel)]="selectedItem.status">
-          <label class="form-check-label small" for="status">
+          <input type="checkbox" class="form-check-input" id="item-status" name="status"
+            [(ngModel)]="selectedItem.status" [disabled]="!canEditStatus">
+          <label class="form-check-label small" for="item-status">
             {{ selectedItem.status ? 'Yes' : 'No' }}
           </label>
         </div>
@@ -318,7 +335,7 @@
   </div>
 
   <div class="modal-footer">
-    <button class="btn btn-primary btn-sm" (click)="updateItem()" [disabled]="!isSuperAdmin && !canEdit">Update</button>  
+    <button class="btn btn-primary btn-sm" (click)="updateItem()" [disabled]="!canEditStatus">Update</button>
     <button class="btn btn-light btn-sm" (click)="modal.close()">Close</button>
   </div>
 

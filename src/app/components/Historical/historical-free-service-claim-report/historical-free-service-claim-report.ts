@@ -8,6 +8,7 @@ import {
   FreeServiceClaimReportRow
 } from '../../../core/services/historical-free-service-claim-report-service';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { monthToDateInputRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-historical-free-service-claim-report',
@@ -20,6 +21,7 @@ export class HistoricalFreeServiceClaimReportComponent implements OnInit {
   private http = inject(HttpClient);
   private service = inject(FreeServiceClaimReportService);
   private cdr = inject(ChangeDetectorRef);
+  private readonly defaultDateRange = monthToDateInputRange();
 
   rows: FreeServiceClaimReportRow[] = [];
   totalRecords = 0;
@@ -29,8 +31,8 @@ export class HistoricalFreeServiceClaimReportComponent implements OnInit {
   showDealerDropdown = false;
 
   dealerCode = '';
-  fromDate = '2026-04-01';
-  toDate = new Date().toISOString().split('T')[0];
+  fromDate = this.defaultDateRange.fromDate;
+  toDate = this.defaultDateRange.toDate;
   chassisNumber = '';
   searchText = '';
   pageIndex = 1;

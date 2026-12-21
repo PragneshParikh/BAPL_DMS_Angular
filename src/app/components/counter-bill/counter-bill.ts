@@ -22,8 +22,8 @@ import { PageRouteReuseStrategy } from '../../core/services/page-route-reuse-str
 export class CounterBill implements OnInit {
 
   filter = {
-    fromDate: null,
-    toDate: null
+    fromDate: '',
+    toDate: ''
   };
 
   searchTerm: string = '';
@@ -60,6 +60,11 @@ export class CounterBill implements OnInit {
   }
   ngOnInit(): void {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
+    const today = new Date();
+    this.filter = {
+      fromDate: this.toDateInputString(new Date(today.getFullYear(), today.getMonth(), 1)),
+      toDate: this.toDateInputString(today)
+    };
     if (!this.isSuperAdmin) {
       this.dealerCode = this.storageService.getDealerCode();
     }
@@ -167,8 +172,8 @@ export class CounterBill implements OnInit {
 
   loadData(): void {
     this.loader.show();
-    const fromDate = this.filter.fromDate ? new Date(this.filter.fromDate) : undefined;
-    const toDate = this.filter.toDate ? new Date(this.filter.toDate) : undefined;
+    const fromDate = this.filter.fromDate ? new Date(`${this.filter.fromDate}T00:00:00`) : undefined;
+    const toDate = this.filter.toDate ? new Date(`${this.filter.toDate}T00:00:00`) : undefined;
 
     this.counterBillService.getAllCounterBills(this.dealerCode, fromDate, toDate, this.searchTerm, this.selectedDealer)
       .subscribe({
@@ -184,6 +189,13 @@ export class CounterBill implements OnInit {
           console.error(err);
         }
       });
+  }
+
+  private toDateInputString(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
   downloadExcel(): void {
     this.loader.show();

@@ -24,6 +24,7 @@ export class ModelwiseServiceSchedule {
   readonly SUBMENU_ID = 36;
   canCreate = false;
   canEdit = false;
+  canDelete = false;
   isAdminOrSuperAdmin = false;
   constructor(
     private form22service: Form22MasterService,
@@ -36,6 +37,7 @@ export class ModelwiseServiceSchedule {
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
+    this.canDelete = this.menuAccess.canDelete(this.SUBMENU_ID);
     const role = (this.storageService.getRole() || '').toLowerCase().trim();
     this.isAdminOrSuperAdmin = role === 'admin' || role === 'superadmin';
   }
@@ -389,6 +391,51 @@ export class ModelwiseServiceSchedule {
         },
         error: err => console.error(err)
       });
+  }
+
+  async delete(item: any): Promise<void> {
+    if (!this.isAdminOrSuperAdmin || !this.canDelete) {
+      this.toaster.show('You do not have permission to delete service schedules.', {
+        classname: 'bg-danger text-white',
+        delay: 3000
+      });
+      return;
+    }
+
+    const confirmation = await Swal.fire({
+      icon: 'warning',
+      title: 'Delete service schedule?',
+      text: `${item.modelName} - ${item.srNo} (effective ${this.toDateInput(item.effectiveDate)}) will be permanently deleted.`,
+      showCancelButton: true,
+      confirmButtonText: 'Delete',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#dc3545'
+    });
+    if (!confirmation.isConfirmed) return;
+
+    this.modelwiseservicescheduleservice.deleteServiceSchedule(item.id).subscribe({
+      next: () => {
+        Swal.fire({
+          icon: 'success',
+          title: 'Deleted',
+          text: 'The service schedule record was deleted.',
+          timer: 1500,
+          showConfirmButton: false
+        });
+        if (this.pagedList.length === 1 && this.page > 1) {
+          this.page--;
+        }
+        this.loadList();
+      },
+      error: error => {
+        console.error('Unable to delete model-wise service schedule.', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Delete failed',
+          text: error?.error?.message || 'Could not delete the service schedule record.'
+        });
+      }
+    });
   }
 
   resetForm() {

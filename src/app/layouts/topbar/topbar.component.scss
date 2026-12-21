@@ -405,6 +405,14 @@
   small { color: #64748b; font-size: .7rem; }
 }
 
+.support-ticket-hover-latest {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal !important;
+  -webkit-line-clamp: 2;
+}
+
 .support-ticket-hover-empty {
   padding: 1rem;
   color: #64748b;

@@ -32,7 +32,12 @@
             },
             "assets": [
               "src/favicon.ico",
-              "src/assets"
+              "src/assets",
+              {
+                "glob": "web.config",
+                "input": "public",
+                "output": "/"
+              }
             ],
             "styles": [
               "node_modules/prismjs/themes/prism.css",

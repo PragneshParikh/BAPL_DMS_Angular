@@ -6,11 +6,12 @@
             <span class="workspace-footer__count">{{ tabs().length }}</span>
         </div>
 
-        <nav class="workspace-tabs" *ngIf="tabs().length > 0" aria-label="Open pages">
-            <div class="workspace-tabs__list">
+        <nav #tabsHost class="workspace-tabs" *ngIf="tabs().length > 0" aria-label="Open pages">
+            <div #tabsList class="workspace-tabs__list">
                 <div class="workspace-tab"
-                    *ngFor="let tab of tabs(); trackBy: trackById"
-                    [class.workspace-tab--active]="activeTabId() === tab.id">
+                    *ngFor="let tab of tabs(); let i = index; trackBy: trackById"
+                    [class.workspace-tab--active]="activeTabId() === tab.id"
+                    [class.workspace-tab--measure-only]="i >= visibleTabCount">
                     <button type="button" class="workspace-tab__select"
                         [title]="tab.title"
                         [attr.aria-current]="activeTabId() === tab.id ? 'page' : null"
@@ -26,6 +27,43 @@
                         (click)="closeTab(tab)">
                         <span aria-hidden="true">&times;</span>
                     </button>
+                </div>
+            </div>
+
+            <div class="workspace-tabs__more" [class.is-measure-only]="!overflowTabs.length">
+                <button #moreButton type="button" class="workspace-tabs__more-button"
+                    [class.has-active-overflow]="hasActiveOverflowTab()"
+                    [attr.aria-expanded]="moreMenuOpen"
+                    aria-haspopup="true"
+                    aria-controls="workspace-tabs-more-menu"
+                    (click)="toggleMoreMenu()">
+                    More (+{{ tabs().length - visibleTabCount }}) <span aria-hidden="true">▴</span>
+                </button>
+
+                <div *ngIf="moreMenuOpen && overflowTabs.length"
+                    id="workspace-tabs-more-menu"
+                    class="workspace-tabs__dropdown"
+                    role="group"
+                    aria-label="More open pages">
+                    <div class="workspace-tab"
+                        *ngFor="let tab of overflowTabs; trackBy: trackById"
+                        [class.workspace-tab--active]="activeTabId() === tab.id">
+                        <button type="button" class="workspace-tab__select"
+                            [title]="tab.title"
+                            [attr.aria-current]="activeTabId() === tab.id ? 'page' : null"
+                            (click)="activateTab(tab)">
+                            <span *ngIf="tab.dirty" class="workspace-tab__dirty-dot"
+                                role="img" aria-label="Unsaved changes" title="Unsaved changes"></span>
+                            <span class="workspace-tab__title">{{ tab.title }}</span>
+                        </button>
+                        <button type="button" class="workspace-tab__close"
+                            [disabled]="!canCloseTab(tab)"
+                            [attr.aria-label]="'Close ' + tab.title"
+                            [title]="canCloseTab(tab) ? 'Close ' + tab.title : 'Keep at least one page open'"
+                            (click)="closeTab(tab)">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </nav>

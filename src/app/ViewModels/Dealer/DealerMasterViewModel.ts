@@ -19,6 +19,7 @@ export interface DealerMasterViewModel {
   brandName?: string;
   compImage?: string;
   dealercode: string;
+  erpPartyCode?: string | null;
   areaofficeid: number;
   cinNo?: string;
   vatNo?: string;

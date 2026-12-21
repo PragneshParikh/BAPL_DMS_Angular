@@ -60,6 +60,7 @@ export class JobCardAddForm {
   jobCardDetailsView: any[] = []
   serviceHistoryList: any[] = []
   serviceScheduleLoading = false;
+  showServiceSchedule = false;
   private serviceScheduleRequestId = 0;
   filteredChassisList: any[] = [];
   jobTypeId: number = 0
@@ -2510,7 +2511,6 @@ onChassisInputEnter(event: Event) {
 
     this.selectedChassis = data.jobCardHeader.chassisno;
     this.vehicleKms = data.jobCardHeader.vehiclekms;
-    if (this.selectedChassis) this.loadServiceCardHistory(this.selectedChassis);   // 24.11.2026 history only (Previous Kms untouched in edit mode)
     if (data.jobCardHeader?.id) this.loadSavedPhotos(data.jobCardHeader.id);   // 25.11.2026 Photos tab
     this.selectedLocation = data.jobCardHeader.serviceloc;
 
@@ -2564,6 +2564,7 @@ onChassisInputEnter(event: Event) {
     };
 
     this.modelName  = data.jobCardCustomer?.modelName || '';
+    this.oemModelId = Number(data.jobCardCustomer?.oemModelId) || 0;
     this.registerNo = data.jobCardCustomer?.registerNo || '';
     this.motorNo    = data.jobCardCustomer?.motorNo || '';
 
@@ -2571,6 +2572,7 @@ onChassisInputEnter(event: Event) {
       this.customerObj.nextServiceDueDate = this.toDateInputValue(data.jobCardCustomer?.nextserviceDueDate);
       this.customerObj.rsaRenewalDate     = this.toDateInputValue(data.jobCardCustomer?.rsarenewalDate);
       this.customerObj.insuranceExpDate = this.toDateInputValue(data.jobCardCustomer?.insuranceExpDate);
+    if (this.selectedChassis) this.loadServiceHistory(this.selectedChassis);
     // ================= BATTERY =================
     this.batteryMake = data.jobCardBattery?.batteryMake;
     this.batteryNumber = data.jobCardBattery?.batterySerialNo;

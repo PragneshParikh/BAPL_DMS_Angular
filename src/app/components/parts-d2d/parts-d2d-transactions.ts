@@ -42,8 +42,7 @@ export class PartsD2DTransactions implements OnInit {
   ngOnInit(): void {
     const today = new Date();
     this.toDate = this.formatDate(today);
-    const from = new Date(today);
-    from.setDate(from.getDate() - 30);
+    const from = new Date(today.getFullYear(), today.getMonth(), 1);
     this.fromDate = this.formatDate(from);
     this.localPartsService.getD2DWorkshopLocations().subscribe({
       next: locations => {
@@ -54,6 +53,7 @@ export class PartsD2DTransactions implements OnInit {
         this.errorMessage = this.getErrorMessage(error, 'Unable to load warehouse locations.');
       }
     });
+    this.loadTransactions();
   }
 
   get totalPages(): number {

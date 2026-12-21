@@ -9,12 +9,13 @@ import { FooterComponent } from '../footer/footer.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { PageTabsService } from '../../core/services/page-tabs.service';
+import { ProcessShortcutsComponent } from '../process-shortcuts/process-shortcuts.component';
 
 @Component({
   selector: 'app-vertical',
   templateUrl: './vertical.component.html',
   styleUrls: ['./vertical.component.scss'],
-  imports: [CommonModule, FooterComponent, RouterOutlet, SidebarComponent, TopbarComponent],
+  imports: [CommonModule, FooterComponent, RouterOutlet, SidebarComponent, TopbarComponent, ProcessShortcutsComponent],
   standalone: true
 })
 export class VerticalComponent implements OnInit {

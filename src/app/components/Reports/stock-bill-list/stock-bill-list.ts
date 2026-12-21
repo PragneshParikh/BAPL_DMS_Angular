@@ -56,8 +56,7 @@ export class StockBillListComponent implements OnInit {
 
     this.toDate = today.toISOString().split('T')[0];
 
-    const from = new Date();
-    from.setDate(today.getDate() - 30);
+    const from = new Date(today.getFullYear(), today.getMonth(), 1);
 
     this.fromDate = from.toISOString().split('T')[0];
 

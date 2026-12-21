@@ -22,8 +22,8 @@ export class ServiceReminder implements OnInit, OnDestroy {
   readonly isOld: boolean;
   readonly isAdmin: boolean;
   readonly dealerScopeLabel: string;
-  fromDate = this.formatDate(this.addDays(new Date(), -365));
-  toDate = this.formatDate(this.addDays(new Date(), 365));
+  fromDate = this.formatDate(this.startOfCurrentMonth());
+  toDate = this.formatDate(new Date());
   dealerCode = '';
   page = 1;
   readonly pageSize = 50;
@@ -50,10 +50,6 @@ export class ServiceReminder implements OnInit, OnDestroy {
     private readonly api: ServiceReminderService
   ) {
     this.isOld = route.snapshot.routeConfig?.path === 'old-service-reminder';
-    if (this.isOld) {
-      this.fromDate = '2000-01-01';
-      this.toDate = '2026-11-30';
-    }
     const role = (storage.getRole() || '').toLowerCase().trim();
     this.isAdmin = role === 'admin' || role === 'superadmin';
     this.dealerScopeLabel = storage.getDealerCode();
@@ -66,6 +62,7 @@ export class ServiceReminder implements OnInit, OnDestroy {
         error: error => this.error = this.errorMessage(error)
       });
     }
+    void this.load();
   }
 
   ngOnDestroy(): void {
@@ -199,10 +196,9 @@ export class ServiceReminder implements OnInit, OnDestroy {
     return error?.error?.message || error?.message || 'The service reminder request failed.';
   }
 
-  private addDays(date: Date, days: number): Date {
-    const result = new Date(date);
-    result.setDate(result.getDate() + days);
-    return result;
+  private startOfCurrentMonth(): Date {
+    const today = new Date();
+    return new Date(today.getFullYear(), today.getMonth(), 1);
   }
 
   private formatDate(date: Date): string {

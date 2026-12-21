@@ -89,8 +89,7 @@ export class EBWReports implements OnInit {
 
   initDefaultDates() {
     const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 30);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
     this.filterFormData.toDate = to.toISOString().split('T')[0];
     this.filterFormData.fromDate = from.toISOString().split('T')[0];
   }

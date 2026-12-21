@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { monthToDateInputRange } from '../../../shared/date-range';
 
 export interface VehicleWarrantyRow {
   id: number;
@@ -57,8 +58,9 @@ export class VehicleWarrantyComponent implements OnInit {
 
   // Filters
   dealerCode = '';
-  fromDate = '2020-04-01';
-  toDate = new Date().toISOString().split('T')[0];
+  private readonly defaultDateRange = monthToDateInputRange();
+  fromDate = this.defaultDateRange.fromDate;
+  toDate = this.defaultDateRange.toDate;
   searchText = '';
   pageIndex = 1;
   pageSize = 25;

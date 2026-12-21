@@ -47,12 +47,12 @@ export class HSRPOrderList implements OnInit {
    }
 
   ngOnInit(): void {
+    this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
     const today = new Date();
-    const last7Days = new Date();
-    last7Days.setDate(today.getDate() - 7);
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
     this.filter = {
-      fromDate: last7Days,
+      fromDate: firstOfMonth,
       toDate: today
     };
     this.getHSRPOrders();
@@ -140,10 +140,6 @@ export class HSRPOrderList implements OnInit {
   navigateToAdd() {
     this.router.navigate(['/hsrp-order']);
   }
-  onFilterChange() {
-    this.getHSRPOrders();
-  }
-
   downloadHSRPExcel() {
     this.isSuperAdmin = this.storageService.getRole() === 'SuperAdmin';
     const dealerCode = this.storageService.getDealerCode();

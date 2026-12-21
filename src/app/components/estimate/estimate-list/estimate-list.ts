@@ -106,6 +106,7 @@ export class EstimateList implements OnInit, OnDestroy {
     const adminRoles = ['superadmin', 'admin', 'administrator'];
     this.isDealer = !adminRoles.includes(storedRole);
 
+    this.setDefaultDates();
     this.loadList();
     this.loadChassisList();
     this.loadEstimationNumbers();
@@ -175,8 +176,25 @@ export class EstimateList implements OnInit, OnDestroy {
 
   onReset(): void {
     this.filterForm.reset({ chassisNo: '', estimationNo: '', fromDate: '', toDate: '' });
+    this.setDefaultDates();
     this.pageIndex = 1;
     this.loadList();
+  }
+
+  private setDefaultDates(): void {
+    const today = new Date();
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    this.filterForm.patchValue({
+      fromDate: this.formatDateForInput(firstOfMonth),
+      toDate: this.formatDateForInput(today)
+    }, { emitEvent: false });
+  }
+
+  private formatDateForInput(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   onAddNew(): void {

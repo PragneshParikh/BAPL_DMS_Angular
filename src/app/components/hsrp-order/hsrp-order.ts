@@ -71,11 +71,10 @@ export class HSRPOrder implements OnInit {
   async ngOnInit() {
 
     const today = new Date();
-    const last7Days = new Date();
-    last7Days.setDate(today.getDate() - 7);
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
     this.filter = {
-      fromDate: last7Days,
+      fromDate: firstOfMonth,
       toDate: today
     };
     this.orderId = this.route.snapshot.paramMap.get('id');

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { HistoricalEbwReportService } from '../../../core/services/historical-ebw-report-service';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { monthToDateInputRange } from '../../../shared/date-range';
 
 type Dealer = { dealerCode: string; dealerName: string };
 
@@ -17,6 +18,7 @@ export class HistoricalEbwReport implements OnInit {
   private api = inject(HistoricalEbwReportService);
   private cdr = inject(ChangeDetectorRef);
   private request?: Subscription;
+  private readonly defaultDateRange = monthToDateInputRange();
 
   rows: any[] = [];
   dealers: Dealer[] = [];
@@ -31,8 +33,8 @@ export class HistoricalEbwReport implements OnInit {
  // filter = { dealerCode: '', fromDate: '', toDate: '', search: '', pageIndex: 1, pageSize: 10 };
   filter = {
     dealerCode: '',
-    fromDate: '2023-04-01',
-    toDate: new Date().toISOString().split('T')[0],
+    fromDate: this.defaultDateRange.fromDate,
+    toDate: this.defaultDateRange.toDate,
     search: '',
     pageIndex: 1,
     pageSize: 10,

@@ -276,8 +276,7 @@ export class PartsD2DReport implements OnInit {
 
   private setDefaultDates(): void {
     const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 30);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
     this.filters.fromDate = this.formatDate(from);
     this.filters.toDate = this.formatDate(to);
   }

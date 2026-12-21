@@ -259,8 +259,7 @@ export class ItemLedger implements OnInit, OnDestroy {
 
   private setDefaultDates(): void {
     const to = new Date();
-    const from = new Date();
-    from.setDate(to.getDate() - 30);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
     this.toDate = this.formatDate(to);
     this.fromDate = this.formatDate(from);
   }

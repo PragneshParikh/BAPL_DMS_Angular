@@ -1,4 +1,27 @@
 // src\app\components\b2b-jobcard\add-b2b-jobcard\add-b2b-jobcard.scss - same styles as the B2C job card form + B2B additions
+.job-card-scroll-layout {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 7rem);
+  min-height: 0;
+}
+
+.job-card-scroll-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.job-card-sections-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 .section-card {
   border: 1px solid #e9ebec;
   border-radius: 6px;
@@ -144,7 +167,6 @@ color: white;
 .jc-photo { height: 110px; object-fit: cover; background: #f3f6f9; }
 
 // ---- B2B additions
-.b2b-dd { min-width: 900px; max-width: 95vw; }
 .b2b-suggest { z-index: 1056; max-height: 300px; overflow-y: auto; }
 .b2b-xs { font-size: 11px; }
 .b2b-wrap { white-space: normal; min-width: 180px; }
@@ -152,7 +174,6 @@ color: white;
 .section-header { flex-wrap: wrap; gap: 8px; }
 .custom-line { margin: 4px 0 8px; }
 @media (max-width: 768px) {
-  .b2b-dd { min-width: 0; width: 95vw; }
   .border-end { border-right: 0 !important; }
 }
 

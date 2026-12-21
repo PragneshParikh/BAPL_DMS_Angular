@@ -91,6 +91,7 @@ export class MaterialTransferReportComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.setDefaultDates();
     const storedRole = (this.storageService.getRole() ?? '').trim().toLowerCase();
     this.loggedInDealerCode = this.storageService.getDealerCode() ?? '';
 
@@ -161,6 +162,7 @@ export class MaterialTransferReportComponent implements OnInit, OnDestroy {
 
   onReset(): void {
     this.filterForm.reset();
+    this.setDefaultDates();
 
     if (this.isDealer) {
       this.filterForm.get('dealerCode')?.setValue(this.loggedInDealerCode);
@@ -169,6 +171,22 @@ export class MaterialTransferReportComponent implements OnInit, OnDestroy {
 
     this.pageIndex = 1;
     this.loadReport();
+  }
+
+  private setDefaultDates(): void {
+    const today = new Date();
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    this.filterForm.patchValue({
+      fromDate: this.formatDateForInput(firstOfMonth),
+      toDate: this.formatDateForInput(today)
+    }, { emitEvent: false });
+  }
+
+  private formatDateForInput(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   onSort(column: string): void {

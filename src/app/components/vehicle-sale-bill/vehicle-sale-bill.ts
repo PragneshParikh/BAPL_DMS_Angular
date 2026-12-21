@@ -93,9 +93,7 @@ export class VehicleSaleBill {
     }
     this.fetchLocations();
     const today = new Date();
-    const sevenDaysBefore = new Date(today);
-    sevenDaysBefore.setDate(today.getDate() - 7);
-    this.filter.fromDate = sevenDaysBefore;
+    this.filter.fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
     this.filter.toDate = today;
 
     this.searchChanged.pipe(debounceTime(200)).subscribe(() => {

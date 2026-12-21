@@ -56,11 +56,10 @@ export class HsrpInward implements OnInit {
       this.storageService.getRole()?.toLowerCase() === 'superadmin';
 
     const today = new Date();
-    const last7 = new Date();
-    last7.setDate(today.getDate() - 7);
+    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
     this.filter = {
-      fromDate: last7,
+      fromDate: firstOfMonth,
       toDate: today
     };
 

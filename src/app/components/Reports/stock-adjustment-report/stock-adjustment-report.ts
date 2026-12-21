@@ -88,9 +88,7 @@ export class StockAdjustmentReport implements OnInit {
 
   initDefaultDates(): void {
     const to = new Date();
-    const from = new Date();
-
-    from.setDate(to.getDate() - 30);
+    const from = new Date(to.getFullYear(), to.getMonth(), 1);
 
     this.reportFilterFormData.toDate =
       to.toISOString().split('T')[0];

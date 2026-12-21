@@ -55,6 +55,9 @@ export class VehicleStockTransferList implements OnInit {
 
   ngOnInit(): void {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
+    const today = new Date();
+    this.filter.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    this.filter.toDate = this.formatDate(today);
     if (!this.isSuperAdmin) {
       this.filter.dealerCode = this.storageService.getDealerCode();
     }
@@ -76,6 +79,13 @@ let dealerCode = '';
           this.locationList = data;
         }
       });
+  }
+
+  private formatDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   loadTransfers() {

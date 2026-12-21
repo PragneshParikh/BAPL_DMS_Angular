@@ -31,6 +31,7 @@ export class VehicleInvoiceDispatch implements OnInit {
   constructor(private invoiceDispatchService: InvoiceDispatchService) { }
 
   ngOnInit(): void {
+    this.setDefaultDates();
     this.loadList();
   }
 
@@ -40,8 +41,8 @@ export class VehicleInvoiceDispatch implements OnInit {
 
     const filter: InvoiceDispatchFilter = {
       dealerCode: this.dealerCode,
-      fromDate: this.fromDate ? new Date(this.fromDate) : null,
-      toDate: this.toDate ? new Date(this.toDate) : null,
+      fromDate: this.fromDate ? new Date(`${this.fromDate}T00:00:00`) : null,
+      toDate: this.toDate ? new Date(`${this.toDate}T00:00:00`) : null,
       pageIndex: this.page,
       pageSize: this.pageSize
     };
@@ -66,10 +67,22 @@ export class VehicleInvoiceDispatch implements OnInit {
 
   onReset(): void {
     this.dealerCode = null;
-    this.fromDate = null;
-    this.toDate = null;
+    this.setDefaultDates();
     this.page = 1;
     this.loadList();
+  }
+
+  private setDefaultDates(): void {
+    const today = new Date();
+    this.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
+    this.toDate = this.formatDate(today);
+  }
+
+  private formatDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 
   onPageChange(page: number): void {

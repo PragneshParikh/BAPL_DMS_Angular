@@ -39,8 +39,7 @@ export class LocalPartsTransactions implements OnInit {
   ngOnInit(): void {
     const today = new Date();
     this.toDate = this.formatDate(today);
-    const from = new Date(today);
-    from.setDate(from.getDate() - 30);
+    const from = new Date(today.getFullYear(), today.getMonth(), 1);
     this.fromDate = this.formatDate(from);
     const role = this.storageService.getRole().trim().toLowerCase().replace(/[\s_-]/g, '');
     this.isDealer = role === 'dealer';

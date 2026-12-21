@@ -29,7 +29,12 @@ export class ProformaInvoice implements OnInit {
   page = 1;
   pageSize = 10;
 
-  filter = {
+  filter: {
+    fromDate: Date | null;
+    toDate: Date | null;
+    documentNo: string;
+    customerName: string;
+  } = {
     fromDate: null,
     toDate: null,
     documentNo: '',
@@ -45,6 +50,9 @@ export class ProformaInvoice implements OnInit {
   }
 
   ngOnInit() {
+    const today = new Date();
+    this.filter.fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
+    this.filter.toDate = today;
     this.loadInvoices();
   }
 
@@ -53,8 +61,7 @@ export class ProformaInvoice implements OnInit {
     this.invoiceService.getAll().subscribe({
       next: (res: any) => {
         this.invoices = res;
-        this.filteredInvoices = res;
-        this.updatePagination();
+        this.onSearch();
       },
       error: (err) => {
         console.error(err);                 // full object
@@ -64,7 +71,11 @@ export class ProformaInvoice implements OnInit {
 
   //    FILTER BUTTON
   onSearch() {
+    const from = this.filter.fromDate ? new Date(this.filter.fromDate).setHours(0, 0, 0, 0) : null;
+    const to = this.filter.toDate ? new Date(this.filter.toDate).setHours(23, 59, 59, 999) : null;
     this.filteredInvoices = this.invoices.filter(x =>
+      (!from || new Date(x.createdDate).getTime() >= from) &&
+      (!to || new Date(x.createdDate).getTime() <= to) &&
       (!this.filter.documentNo || x.documentNo?.includes(this.filter.documentNo)) &&
       (!this.filter.customerName || x.customerName?.toLowerCase().includes(this.filter.customerName.toLowerCase()))
     );
