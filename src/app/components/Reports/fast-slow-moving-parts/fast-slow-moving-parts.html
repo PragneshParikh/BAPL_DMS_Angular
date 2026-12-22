@@ -1,0 +1,121 @@
+<div class="page-title-box d-sm-flex align-items-center justify-content-between">
+  <h5 class="mb-sm-0">FAST / SLOW MOVING PARTS</h5>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">Filters</h5>
+  </div>
+  <div class="card-body">
+    <form #filterForm="ngForm">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label">Dealer</label>
+          <select class="form-select form-select-sm" name="dealerCode"
+            [(ngModel)]="filterData.selectedDealerCode" (ngModelChange)="onDealerChange()">
+            <option value="">-- Select --</option>
+            <option *ngFor="let dealer of dealerList" [value]="dealer.dealerCode">
+              {{ dealer.dealerName }}{{ dealer.dealerCode && dealer.dealerCode !== 'ALL' ? ' (' + dealer.dealerCode + ')' : '' }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label">Location</label>
+          <select class="form-select form-select-sm" name="location"
+            [(ngModel)]="filterData.selectedLocation">
+            <option [ngValue]="null">All Locations</option>
+            <option *ngFor="let location of locationList" [ngValue]="location">
+              {{ getLocationLabel(location) }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label">Part Code</label>
+          <input type="text" class="form-control form-control-sm" name="partCode"
+            [(ngModel)]="filterData.partCode" placeholder="Search Part Code">
+        </div>
+
+        <div class="col-md-3 d-flex align-items-end gap-2">
+          <button type="button" class="btn btn-primary btn-sm" (click)="searchReport()">Search</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="resetForm()">Reset</button>
+          <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
+            [ngbTooltip]="'Export To Excel'" (click)="exportExcel()">
+            <i class="ri-file-excel-2-line"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="button" class="btn btn-sm" [ngClass]="activeTab === 'All' ? 'btn-dark' : 'btn-outline-dark'" (click)="activeTab = 'All'">
+          All ({{ counts.all }})
+        </button>
+        <button type="button" class="btn btn-sm" [ngClass]="activeTab === 'Fast' ? 'btn-success' : 'btn-outline-success'" (click)="activeTab = 'Fast'">
+          Fast ({{ counts.fast }})
+        </button>
+        <button type="button" class="btn btn-sm" [ngClass]="activeTab === 'Medium' ? 'btn-warning' : 'btn-outline-warning'" (click)="activeTab = 'Medium'">
+          Medium ({{ counts.medium }})
+        </button>
+        <button type="button" class="btn btn-sm" [ngClass]="activeTab === 'Slow' ? 'btn-danger' : 'btn-outline-danger'" (click)="activeTab = 'Slow'">
+          Slow ({{ counts.slow }})
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-bordered table-striped table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Sr No</th>
+            <th>Dealer Name</th>
+            <th>Dealer Code</th>
+            <th>Location Code</th>
+            <th>Invoice No</th>
+            <th>Part Code</th>
+            <th>Part Name</th>
+            <th class="text-end">Inward Qty</th>
+            <th class="text-end">Sold Qty</th>
+            <th>Last Sale</th>
+            <th class="text-end">Days Inward</th>
+            <th class="text-end">Days Last Sale</th>
+            <th>Stock Speed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="filteredRows.length === 0">
+            <td colspan="13" class="text-center">No Data Available</td>
+          </tr>
+          <tr *ngFor="let r of filteredRows; let i = index">
+            <td>{{ i + 1 }}</td>
+            <td>{{ r.dealerName || 'Unknown' }}</td>
+            <td>{{ r.dealerCode }}</td>
+            <td>{{ r.locCode }}</td>
+            <td>{{ r.invoiceNo }}</td>
+            <td>{{ r.partCode }}</td>
+            <td>{{ r.partName }}</td>
+            <td class="text-end">{{ r.inwardQty | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.totalSoldQty | number:'1.2-2' }}</td>
+            <td>{{ r.lastSaleDate ? (r.lastSaleDate | date:'dd/MM/yyyy') : '-' }}</td>
+            <td class="text-end">{{ r.daysSinceInward }}</td>
+            <td class="text-end">{{ r.daysSinceLastSale ?? '-' }}</td>
+            <td>
+              <span class="badge"
+                [ngClass]="{
+                  'bg-success': r.movementBucket === 'Fast',
+                  'bg-warning text-dark': r.movementBucket === 'Medium',
+                  'bg-danger': r.movementBucket === 'Slow'
+                }">
+                {{ r.movementBucket }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

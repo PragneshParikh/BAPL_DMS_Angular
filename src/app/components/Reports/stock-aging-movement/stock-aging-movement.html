@@ -1,0 +1,150 @@
+<div class="page-title-box d-sm-flex align-items-center justify-content-between">
+  <h5 class="mb-sm-0">PARTS MOVEMENT &amp; SALES REPORT</h5>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h5 class="card-title mb-0">Filters</h5>
+  </div>
+  <div class="card-body">
+    <form #filterForm="ngForm">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label">Dealer</label>
+          <select class="form-select form-select-sm" name="dealerCode"
+            [(ngModel)]="filterData.selectedDealerCode" (ngModelChange)="onDealerChange()">
+            <option value="">-- Select --</option>
+            <option *ngFor="let dealer of dealerList" [value]="dealer.dealerCode">
+              {{ dealer.dealerName }}{{ dealer.dealerCode && dealer.dealerCode !== 'ALL' ? ' (' + dealer.dealerCode + ')' : '' }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label">Location</label>
+          <select class="form-select form-select-sm" name="location"
+            [(ngModel)]="filterData.selectedLocation">
+            <option [ngValue]="null">All Locations</option>
+            <option *ngFor="let location of locationList" [ngValue]="location">
+              {{ getLocationLabel(location) }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">From Date</label>
+          <input type="date" class="form-control form-control-sm" name="fromDate" [(ngModel)]="filterData.fromDate">
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">To Date</label>
+          <input type="date" class="form-control form-control-sm" name="toDate" [(ngModel)]="filterData.toDate">
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">Stock Speed</label>
+          <select class="form-select form-select-sm" name="movementBucket" [(ngModel)]="filterData.movementBucket">
+            <option value="">All</option>
+            <option value="Fast">Fast</option>
+            <option value="Medium">Medium</option>
+            <option value="Slow">Slow</option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label">Invoice No</label>
+          <input type="text" class="form-control form-control-sm" name="invoiceNo"
+            [(ngModel)]="filterData.invoiceNo" placeholder="Search Invoice No">
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label">Part Code</label>
+          <input type="text" class="form-control form-control-sm" name="partCode"
+            [(ngModel)]="filterData.partCode" placeholder="Search Part Code">
+        </div>
+
+        <div class="col-md-6 d-flex align-items-end gap-2">
+          <button type="button" class="btn btn-primary btn-sm" (click)="searchReport()">Search</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="resetForm()">Reset</button>
+          <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
+            [ngbTooltip]="'Export To Excel'" (click)="exportExcel()">
+            <i class="ri-file-excel-2-line"></i>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body">
+    <div class="table-responsive">
+      <table class="table table-bordered table-striped table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Sr No</th>
+            <th>Dealer Name</th>
+            <th>Dealer Code</th>
+            <th>Location Code</th>
+            <th>Invoice No</th>
+            <th>Part Code</th>
+            <th>Part Name</th>
+            <th>Inward Date</th>
+            <th class="text-end">Inward Qty</th>
+            <th class="text-end">Rate</th>
+            <th class="text-end">SGST</th>
+            <th class="text-end">CGST</th>
+            <th class="text-end">IGST</th>
+            <th class="text-end">Taxable</th>
+            <th class="text-end">Net Amt</th>
+            <th class="text-end">Sold Qty</th>
+            <th>First Sale</th>
+            <th>Last Sale</th>
+            <th class="text-end">Days Inward</th>
+            <th class="text-end">Days to First Sale</th>
+            <th class="text-end">Days Last Sale</th>
+            <th>Stock Speed</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="rows.length === 0">
+            <td colspan="22" class="text-center">No Data Available</td>
+          </tr>
+          <tr *ngFor="let r of rows; let i = index">
+            <td>{{ i + 1 }}</td>
+            <td>{{ r.dealerName || 'Unknown' }}</td>
+            <td>{{ r.dealerCode }}</td>
+            <td>{{ r.locCode }}</td>
+            <td>{{ r.invoiceNo }}</td>
+            <td>{{ r.partCode }}</td>
+            <td>{{ r.partName }}</td>
+            <td>{{ r.inwardDate | date:'dd/MM/yyyy' }}</td>
+            <td class="text-end">{{ r.inwardQty | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.purchaseRate | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.sgst | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.cgst | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.igst | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.taxableAmount | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.netAmount | number:'1.2-2' }}</td>
+            <td class="text-end">{{ r.totalSoldQty | number:'1.2-2' }}</td>
+            <td>{{ r.firstSaleDate ? (r.firstSaleDate | date:'dd/MM/yyyy') : '-' }}</td>
+            <td>{{ r.lastSaleDate ? (r.lastSaleDate | date:'dd/MM/yyyy') : '-' }}</td>
+            <td class="text-end">{{ r.daysSinceInward }}</td>
+            <td class="text-end">{{ r.initialNoMovementDays ?? '-' }}</td>
+            <td class="text-end">{{ r.daysSinceLastSale ?? '-' }}</td>
+            <td>
+              <span class="badge"
+                [ngClass]="{
+                  'bg-success': r.movementBucket === 'Fast',
+                  'bg-warning text-dark': r.movementBucket === 'Medium',
+                  'bg-danger': r.movementBucket === 'Slow'
+                }">
+                {{ r.movementBucket }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
