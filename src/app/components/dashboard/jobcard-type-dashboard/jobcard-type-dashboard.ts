@@ -7,7 +7,7 @@ import { AfterViewInit, Component, Directive, ElementRef, NgZone, OnInit, ViewCh
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { DashboardBase, COLORS, PALETTE, barChart, donutChart, hBarChart, radialChart, trendChart, pct } from '../dashboard-kit';
+import { DashboardBase, COLORS, PALETTE, barChart, donutChart, hBarChart, radialChart, trendChart, pct, bucketParams } from '../dashboard-kit';
 import { DashboardFilter } from '../dashboard-filter';
 import { DashboardJobCardService, JcBillRow, JcDashboard, JcDashType } from '../../../core/services/dashboard-jobcard.service';
 
@@ -97,17 +97,20 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
     const mt = () => this.openMt();
     const rb = () => this.openRb();
 
+    // 21.12.2026 a clicked day / month opens its list for just that day / month
+    const day = (i: number) => bucketParams(d.daily[i]?.date, this.from, this.to);
     this.draw(this.trendEl?.nativeElement, trendChart(labels,
       { name: 'Job Cards Opened', data: d.daily.map(x => x.opened) },
       { name: this.type === 'b2c' ? 'Repair Bills Billed' : 'Job Cards Closed', data: d.daily.map(x => x.closed) },
-      { height: 300, onClick: jobs }), this.hasJobs || this.hasBills);
+      { height: 300, onClick: (s, i) => this.go(s === 1 && this.type === 'b2c' ? this.jcLinks.repairBill : this.jcLinks.jobCards, day(i)) }),
+      this.hasJobs || this.hasBills);
 
     this.draw(this.closureEl?.nativeElement, radialChart(this.closurePct, 'Closed', { height: 280, color: COLORS.green, onClick: jobs }), this.hasJobs);
 
     this.draw(this.rbTrendEl?.nativeElement, trendChart(labels,
       { name: 'Repair Bill Value', data: d.daily.map(x => x.rbValue), money: true },
       { name: 'Repair Bills', data: d.daily.map(x => x.rbBills) },
-      { height: 300, onClick: rb }), this.hasBills);
+      { height: 300, onClick: (_s, i) => this.go(this.jcLinks.repairBill, day(i)) }), this.hasBills);
 
     this.draw(this.splitEl?.nativeElement, donutChart(['Parts', 'Labour'], [d.partsValue, d.labourValue],
       { centreLabel: 'Bill Value', money: true, height: 280, colors: [COLORS.blue, COLORS.amber], onClick: rb }),

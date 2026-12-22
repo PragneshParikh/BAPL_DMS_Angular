@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- public\maintenance.html - 21.12.2026 shown for every page while the site is being updated.
+     Turned on by the file maintenance.on in the site folder (see web.config); checks again every 30 seconds. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>BGauss DMS - Website is under construction</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a;
+      background: radial-gradient(circle at 20% 20%, #1e293b 0, #0b1626 60%);
+    }
+    .card {
+      width: 100%; max-width: 520px; padding: 40px 36px; text-align: center;
+      background: #fff; border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+    }
+    .logo { font-size: 26px; font-weight: 800; letter-spacing: 1px; color: #405189; margin-bottom: 24px; }
+    .logo span { color: #0ab39c; }
+    .gear { width: 72px; height: 72px; margin: 0 auto 20px; animation: spin 4s linear infinite; }
+    h1 { font-size: 24px; margin: 0 0 10px; }
+    p { margin: 0 0 8px; color: #475569; line-height: 1.55; }
+    .note { margin-top: 22px; font-size: 13px; color: #94a3b8; }
+    button {
+      margin-top: 22px; padding: 10px 22px; border: 0; border-radius: 10px; cursor: pointer;
+      background: #405189; color: #fff; font-size: 14px; font-weight: 600;
+    }
+    button:hover { background: #33416f; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">BG<span>AUSS</span> DMS</div>
+    <svg class="gear" viewBox="0 0 24 24" fill="none" stroke="#405189" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+    <h1>Website is under construction</h1>
+    <p>We are updating the DMS. Please wait for about 10 minutes.</p>
+    <p>No need to refresh: this page opens the DMS by itself when it is ready.</p>
+    <button type="button" onclick="location.replace('/')">Try again</button>
+    <div class="note">Checking again in <b id="sec">30</b> seconds</div>
+  </div>
+  <script>
+    (function () {
+      var s = 30, el = document.getElementById('sec');
+      setInterval(function () {
+        s -= 1;
+        if (s <= 0) {
+          // back on as soon as maintenance.on is gone: maintenance.on then answers with the app, not "on"
+          fetch('/maintenance.on?t=' + Date.now(), { cache: 'no-store' })
+            .then(function (r) { return r.text(); })
+            .then(function (t) { if (t.trim().toLowerCase().indexOf('on') !== 0) location.replace('/'); })
+            .catch(function () { });
+          s = 30;
+        }
+        el.textContent = s;
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>

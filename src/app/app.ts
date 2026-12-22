@@ -9,10 +9,12 @@ import { TimeoutService } from './core/services/timeout';
 import { StorageService } from './core/services/storage';
 import { ActionPermissionService } from './core/services/action-permission.service';
 import { PageTabsService } from './core/services/page-tabs.service';
+import { MaintenanceService } from './core/services/maintenance.service';
+import { MaintenanceOverlay } from './shared/maintenance-overlay/maintenance-overlay';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, ToastsContainer, CommonModule, Loader],
+  imports: [RouterOutlet, ToastsContainer, CommonModule, Loader, MaintenanceOverlay],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })
@@ -27,7 +29,8 @@ export class App implements OnInit {
     private timeoutService: TimeoutService,
     private storageService: StorageService,
     private actionPermissions: ActionPermissionService,
-    private pageTabs: PageTabsService
+    private pageTabs: PageTabsService,
+    private maintenance: MaintenanceService
   ) { }
 
   ngOnInit(): void {
@@ -52,6 +55,9 @@ export class App implements OnInit {
 
     // 27.11.2026 - Role Menu Rights: hide Add / Edit / Delete / Print actions the page's rights do not allow
     this.actionPermissions.start();
+
+    // 21.12.2026 "Site under maintenance" notice while the site or the API is being deployed
+    this.maintenance.start();
 
     // this.authService.initAuth();
 

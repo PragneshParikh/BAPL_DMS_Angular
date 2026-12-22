@@ -13,7 +13,7 @@ import { ReportService } from '../../../core/services/report.service';
 import { StorageService } from '../../../core/services/storage';
 import { ReceiptEntryModel } from '../../../ViewModels/ReceiptEntryModel';
 import { UnifiedSaleReportViewModel } from '../../../ViewModels/models/UnifiedSaleReportViewModel';
-import { DashboardBase, buildBuckets, toIsoDay, groupSum, pct, hBarChart, trendChart, donutChart, COLORS } from '../dashboard-kit';
+import { DashboardBase, buildBuckets, toIsoDay, groupSum, pct, hBarChart, trendChart, donutChart, COLORS, bucketParams } from '../dashboard-kit';
 import { DashboardFilter } from '../dashboard-filter';
 
 const ACCOUNT_LINKS = {
@@ -123,7 +123,8 @@ export class AccountAnalytics extends DashboardBase implements OnInit, AfterView
       this.draw(this.trendEl?.nativeElement, trendChart(b.labels,
         { name: 'Receipts', data: rec.map(v => Math.round(v)), money: true },
         { name: 'Billed Value', data: bil.map(v => Math.round(v)), money: true },
-        { height: 320, onClick: click }));
+        // 21.12.2026 a clicked day / month: Receipts -> receipt entries, Billed Value -> vehicle sales, for that day / month
+        { height: 320, onClick: (s, i) => this.go(s === 0 ? this.acc.receipts : this.acc.vehicleSale, bucketParams(b.keys[i], this.from, this.to)) }));
     }
     if (!this.hasReceipts) return;
 
