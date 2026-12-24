@@ -524,3 +524,24 @@ $head: #747CA0;
 @media (max-width: 575.98px) {
   .db-card-head { flex-wrap: wrap; }
 }
+
+/* 24.12.2026 card-header search with a Reset button (Dealer Ranking, Sales / Stock / Account tables):
+   input and Reset on ONE line, icon inside the input, the whole group never drops under itself */
+.db-search {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  flex: 0 1 360px;
+
+  i { top: 16px; }                                   /* middle of the 32px input, not of the whole group */
+  .form-control { flex: 1 1 auto; min-width: 140px; height: 32px; }
+  .btn { flex: 0 0 auto; height: 32px; display: inline-flex; align-items: center; padding: 0 .85rem; }
+}
+/* the tools next to a card title (segment buttons + search) stay together on the right */
+.db-card-head > .d-flex { margin-left: auto; justify-content: flex-end; }
+.db-seg { flex: 0 0 auto; }
+@media (max-width: 575.98px) {
+  .db-search { flex: 1 1 100%; }
+  .db-card-head > .d-flex { width: 100%; justify-content: flex-start; }
+}
