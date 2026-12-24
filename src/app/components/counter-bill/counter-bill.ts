@@ -11,6 +11,8 @@ import { LoaderService } from '../../core/services/loader';
 import { filterRows } from '../../shared/search/table-search';
 import { PageRouteReuseStrategy } from '../../core/services/page-route-reuse-strategy';
 import { readDashboardDrill } from '../../shared/dashboard-drill';
+import { SearchSelect } from '../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-counter-bill',
@@ -48,10 +50,11 @@ export class CounterBill implements OnInit {
     private routeReuseStrategy: PageRouteReuseStrategy) { }
   ngOnInit(): void {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
-    const today = new Date();
+    // 24.12.2026 opened from a dashboard: its dates; otherwise the shared default range
+    const def = getDefaultDateRange();
     this.filter = {
-      fromDate: this.drill.from ?? this.toDateInputString(new Date(today.getFullYear(), today.getMonth(), 1)),
-      toDate: this.drill.to ?? this.toDateInputString(today)
+      fromDate: this.drill.from ?? def.fromDate,
+      toDate: this.drill.to ?? def.toDate
     };
     if (!this.isSuperAdmin) {
       this.dealerCode = this.storageService.getDealerCode();
