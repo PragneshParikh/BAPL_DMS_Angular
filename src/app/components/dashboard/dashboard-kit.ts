@@ -146,6 +146,17 @@ export function inr(v: number | null | undefined): string {
   return `₹${num(v)}`;
 }
 
+/** 24.12.2026 short ₹ for axis ticks (₹20L, ₹1.2Cr, ₹45K) so ticks never run into each other */
+export function inrShort(v: number | null | undefined): string {
+  if (v === null || v === undefined || isNaN(v)) return '';
+  const abs = Math.abs(v);
+  const t = (n: number) => String(+n.toFixed(1));
+  if (abs >= 1e7) return `₹${t(v / 1e7)}Cr`;
+  if (abs >= 1e5) return `₹${t(v / 1e5)}L`;
+  if (abs >= 1e3) return `₹${t(v / 1e3)}K`;
+  return `₹${Math.round(v)}`;
+}
+
 export function pct(part: number, total: number): number {
   return total > 0 ? Math.round((part / total) * 100) : 0;
 }
@@ -219,7 +230,10 @@ export function hBarChart(labels: string[], data: number[], opts: {
     colors: opts.distributed ? PALETTE : [opts.color ?? COLORS.blue],
     plotOptions: { bar: { horizontal: true, distributed: !!opts.distributed, barHeight: '62%', borderRadius: 5, borderRadiusApplication: 'end' } },
     dataLabels: { enabled: false },
-    xaxis: { categories: labels, labels: { ...axisLabel, formatter: (v: string) => f(Number(v)) }, axisBorder: { show: false }, axisTicks: { show: false } },
+    // 24.12.2026 long ₹ ticks (₹20.00 L ...) ran into each other in narrow cards: short ticks (₹20L), 3 for money
+    xaxis: { categories: labels, tickAmount: opts.money ? 3 : 4,
+             labels: { ...axisLabel, hideOverlappingLabels: true, formatter: (v: string) => opts.money ? inrShort(Number(v)) : num(Number(v)) },
+             axisBorder: { show: false }, axisTicks: { show: false } },
     yaxis: { labels: { ...axisLabel, maxWidth: 140 } },
     grid: { ...grid, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
     legend: { show: false },

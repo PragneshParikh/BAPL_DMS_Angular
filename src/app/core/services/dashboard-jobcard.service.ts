@@ -7,7 +7,9 @@ import { environment } from '../../../environments/environment';
 
 export type JcDashType = 'b2c' | 'b2b';
 export interface JcLabelValue { label: string; count: number; value: number; }
-export interface JcDayRow { date: string; opened: number; closed: number; mt: number; rbBills: number; rbValue: number; }
+/** 24.12.2026 complaints of one Job Type > Service Head > Service Type > Service Location combination */
+export interface JcComplaintCombo { jobType: string; serviceHead: string; serviceType: string; location: string; count: number; }
+export interface JcDayRow { date: string; opened: number; closed: number; mt: number; rbBills: number; rbValue: number; cbBills: number; cbValue: number; }
 export interface JcBillRow {
   billNo: string; date: string | null; party: string | null; jobCard: string | null;
   billType: string | null; status: string | null; amount: number; dealerCode: string | null;
@@ -31,6 +33,26 @@ export interface JcDashboard {
   rbTaxable: number;
   partsValue: number;
   labourValue: number;
+  /** 24.12.2026 repair bills still at proforma and the status text the repair bill list filters on */
+  rbProforma: number;
+  rbProformaValue: number;
+  proformaStatus: string;
+  /** B2B: proforma bills made in the DMS repair bill screen (open /repair-bill-list) */
+  proformaInDms?: boolean;
+  /** 24.12.2026 counter bills (/counter-bill), same dealers and dates */
+  cbBills: number;
+  cbValue: number;
+  /** 24.12.2026 complaints on the period's job cards */
+  complaints: number;
+  complaintsByJobType: JcLabelValue[];
+  complaintsByServiceHead: JcLabelValue[];
+  complaintsByServiceType: JcLabelValue[];
+  complaintsByLocation: JcLabelValue[];
+  complaintCombos?: JcComplaintCombo[];
+  /** 24.12.2026 job cards created in the period by Service Head (count = job cards, value = closed ones) */
+  jobCardsByServiceHead?: JcLabelValue[];
+  /** 24.12.2026 B2C only */
+  jobCardsByServiceType?: JcLabelValue[];
   mtByIssueType: JcLabelValue[];
   rbByBillType: JcLabelValue[];
   rbByStatus: JcLabelValue[];

@@ -13,3 +13,11 @@
   letter-spacing: .4px;
   i { font-size: 16px; }
 }
+
+// 24.12.2026 Job Card Complaints table: count with a small bar; empty-table messages wrap instead of being cut off
+.jcd-cmp-col { width: 220px; }
+.jcd-cmp { display: flex; align-items: center; gap: .6rem; }
+.jcd-cmp-bar { flex: 1 1 auto; height: 6px; border-radius: 3px; background: #eef2f7; overflow: hidden;
+  i { display: block; height: 100%; border-radius: 3px; background: #405189; } }
+.jcd-cmp b { min-width: 2.5rem; text-align: right; }
+.db-table td.jcd-wrap { white-space: normal !important; }

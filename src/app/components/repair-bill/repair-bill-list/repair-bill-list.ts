@@ -60,8 +60,19 @@ export class RepairBillList implements OnInit {
       this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
   }
 
-  /** 19.12.2026 opened from a dashboard: use its dates */
+  /** 19.12.2026 opened from a dashboard: use its dates; 24.12.2026 the "Proforma" card also passes status */
   readonly drill = readDashboardDrill();
+  statusFilter: string = this.drill.param('status') || '';
+
+  private applyStatus(rows: any[]): any[] {
+    const s = this.statusFilter.trim().toLowerCase();
+    return s ? (rows || []).filter(r => (r?.repairBillStatus ?? '').toString().trim().toLowerCase() === s) : (rows || []);
+  }
+
+  clearStatus(): void {
+    this.statusFilter = '';
+    this.search();
+  }
 
   repairbillsearchModel: RepairBillSearchModel = {
     dealerCode: '',
@@ -142,7 +153,7 @@ export class RepairBillList implements OnInit {
     this.repairBillService.getAllRepairBillList(payload).subscribe({
       next: (res: any[]) => {
         this.repairBillList = res;
-        this.filteredData = [...res];
+        this.filteredData = this.applyStatus([...res]);
         this.collectionSize = this.filteredData.length;
         this.loader.hide();
         this.refreshTable();

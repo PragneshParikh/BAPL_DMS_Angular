@@ -4,6 +4,12 @@
     <h5 class="mb-0">Repair Bill List</h5>
 </div>
 
+<!-- 24.12.2026 opened from a dashboard card with a status -->
+<div *ngIf="statusFilter" class="alert alert-info py-2 d-flex align-items-center justify-content-between">
+    <span><i class="ri-filter-3-line me-1"></i>From dashboard: status <b>{{ statusFilter }}</b> · {{ collectionSize }} bill(s)</span>
+    <button type="button" class="btn btn-sm btn-light border" (click)="clearStatus()"><i class="ri-close-line me-1"></i>Show all</button>
+</div>
+
 <!-- Filter Card -->
 <div class="card">
     <div class="card-body">

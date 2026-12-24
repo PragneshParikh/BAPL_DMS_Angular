@@ -71,12 +71,13 @@
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
-    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openRb()">
-      <div class="db-kpi-body"><span class="db-kpi-label">Repair Bills</span>
-        <span class="db-kpi-value">{{ d ? num(d.rbBills) : '…' }}</span>
-        <span class="db-kpi-sub">{{ d ? num(d.rbBilled) + ' Billed · ' + num(d.rbBills - d.rbBilled) + ' other' : '…' }}</span></div>
+    <!-- 24.12.2026 Proforma: repair bills still at proforma (status as in the repair bill list) -->
+    <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openProforma()">
+      <div class="db-kpi-body"><span class="db-kpi-label">Proforma</span>
+        <span class="db-kpi-value">{{ d ? num(d.rbProforma) : '…' }}</span>
+        <span class="db-kpi-sub">{{ d ? 'Job cards with Proforma, not billed yet · ' + num(d.rbBilled) + ' billed' : '…' }}</span></div>
       <span class="db-kpi-icon"><i class="ri-file-list-3-line"></i></span>
-      <span class="db-kpi-go">Repair Bills <i class="ri-arrow-right-line"></i></span>
+      <span class="db-kpi-go">{{ d?.proformaStatus || 'Performa created' }} <i class="ri-arrow-right-line"></i></span>
     </a>
   </div>
   <div class="col-xl-3 col-md-6">
@@ -123,10 +124,17 @@
 <div class="row g-4 mb-4">
   <div class="col-xl-8">
     <div class="card db-card h-100 mb-0">
-      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-bar-chart-2-line"></i>Repair Bill Value &amp; Count</h4></div>
+      <!-- 24.12.2026 Repair Bill Value & Counter Bill -->
+      <div class="card-header db-card-head">
+        <h4 class="card-title mb-0"><i class="ri-bar-chart-2-line"></i>Repair Bill Value &amp; Counter Bill</h4>
+        <div class="db-head-tools">
+          <a href="javascript:void(0)" (click)="openRb()" class="db-link">Repair Bills {{ d ? inr(d.rbValue) : '' }} <i class="ri-arrow-right-up-line"></i></a>
+          <a href="javascript:void(0)" (click)="openCounterBill()" class="db-link">Counter Bill {{ d ? inr(d.cbValue) + ' · ' + num(d.cbBills) : '' }} <i class="ri-arrow-right-up-line"></i></a>
+        </div>
+      </div>
       <div class="card-body db-chart-body">
         <div #rbTrend class="db-chart db-clickable"></div>
-        @if (!hasBills) { <div class="db-empty">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</div> }
+        @if (!hasBills && !(d?.cbBills)) { <div class="db-empty">{{ loading ? 'Loading…' : 'No repair or counter bills in this period.' }}</div> }
       </div>
     </div>
   </div>
@@ -171,29 +179,47 @@
   </div>
 </div>
 
+<!-- 24.12.2026 one row: Job Cards by Service Head (vertical bars) + Repair Bill Status (bar graph);
+     Recent Repair Bills below at full width so all its columns are visible -->
 <div class="row g-4 mb-4">
-  <div class="col-xl-4">
+  <div class="col-xl-8">
     <div class="card db-card h-100 mb-0">
-      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-list-check-2"></i>Repair Bill Status</h4></div>
-      <div class="card-body p-0">
-        <table class="table align-middle mb-0 db-table">
-          <thead><tr><th>Status</th><th class="text-end">Bills</th><th class="text-end">Value</th></tr></thead>
-          <tbody>
-            @for (s of d?.rbByStatus ?? []; track s.label) {
-              <tr class="db-clickable" (click)="openRb()">
-                <td><span class="badge {{ statusClass(s.label) }}">{{ s.label }}</span></td>
-                <td class="text-end">{{ num(s.count) }}</td>
-                <td class="text-end">{{ inr(s.value) }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="3" class="text-center text-muted">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</td></tr>
-            }
-          </tbody>
-        </table>
+      <div class="card-header db-card-head">
+        <h4 class="card-title mb-0"><i class="ri-bar-chart-2-line"></i>Job Cards by {{ serviceTypeTitle }}
+          <small class="text-muted fw-normal ms-1">{{ d ? num(serviceTypeTotal) + ' job cards · ' + serviceTypes.length + ' ' + serviceTypeTitle.toLowerCase() + 's' : '' }}</small></h4>
+        <div class="db-head-tools">
+          <a href="javascript:void(0)" (click)="openJobCards()" class="db-link">Job Cards <i class="ri-arrow-right-up-line"></i></a>
+        </div>
+      </div>
+      <div class="card-body db-chart-body">
+        <div #stype class="db-chart db-clickable"></div>
+        @if (!serviceTypes.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No job cards in this period.' }}</div> }
       </div>
     </div>
   </div>
-  <div class="col-xl-8">
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head">
+        <h4 class="card-title mb-0"><i class="ri-list-check-2"></i>Repair Bill Status</h4>
+        <a href="javascript:void(0)" (click)="openRb()" class="db-link">Repair Bills <i class="ri-arrow-right-up-line"></i></a>
+      </div>
+      <div class="card-body db-chart-body">
+        <div #rbStatus class="db-chart db-clickable"></div>
+        @if (!d?.rbByStatus?.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</div> }
+        @if (d?.rbByStatus?.length) {
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            @for (s of d?.rbByStatus ?? []; track s.label) {
+              <span class="badge {{ statusClass(s.label) }} db-clickable" (click)="openRb()">{{ s.label }}: {{ num(s.count) }} · {{ inr(s.value) }}</span>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-12">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
         <h4 class="card-title mb-0"><i class="ri-table-line"></i>Recent Repair Bills</h4>
@@ -216,7 +242,7 @@
                   <td class="text-end">₹{{ num(b.amount) }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="8" class="text-center text-muted">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</td></tr>
+                <tr><td colspan="8" class="text-center text-muted jcd-wrap">{{ loading ? 'Loading…' : 'No repair bills in this period.' }}</td></tr>
               }
             </tbody>
           </table>

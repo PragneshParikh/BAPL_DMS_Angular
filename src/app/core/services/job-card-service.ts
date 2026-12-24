@@ -24,9 +24,11 @@ export class JobCardService {
     return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetServiceType?serviceHeadId=${serviceHeadId}`);
   }
 
-  getAllInspectedChassis(dealerCode: string, jobTypeId: number): Observable<any> {
+  /** term (24.12.2026): typed chassis / reg no text, 3+ characters - the API then returns only the matches */
+  getAllInspectedChassis(dealerCode: string, jobTypeId: number, term?: string): Observable<any> {
     if (!jobTypeId) jobTypeId = 0;
-    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetAllInspectedChassis/${dealerCode}/${jobTypeId}`);
+    const q = term && term.trim().length >= 3 ? `?term=${encodeURIComponent(term.trim())}` : '';
+    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetAllInspectedChassis/${dealerCode}/${jobTypeId}${q}`);
   }
 
   getJobSource(): Observable<any> {

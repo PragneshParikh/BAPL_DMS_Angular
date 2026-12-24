@@ -26,7 +26,7 @@ import { DashboardFilter, monthStart } from './dashboard-filter';
 import { MenuService } from '../../core/services/menu-service';
 import { StorageService } from '../../core/services/storage';
 import { DashboardWorkshopService, JobMonthly, JobSource, WorkshopSummary } from '../../core/services/dashboard-workshop.service';
-import { DateRange, fmtRange, isoDate } from './dashboard-kit';
+import { DateRange, fmtRange, isoDate, periodRange } from './dashboard-kit';
 
 /** 19.12.2026 job card pages the WorkShop overview opens */
 const WS_LINKS = {
@@ -66,6 +66,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('trendChart') trendChartEl?: ElementRef<HTMLDivElement>;
   @ViewChild('modelChart') modelChartEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('topModelChart') topModelChartEl?: ElementRef<HTMLDivElement>;
   @ViewChild('typeChart') typeChartEl?: ElementRef<HTMLDivElement>;
   @ViewChild('jobCmpChart') jobCmpEl?: ElementRef<HTMLDivElement>;
   @ViewChild('jobDoneChart') jobDoneEl?: ElementRef<HTMLDivElement>;
@@ -84,7 +85,12 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   proforma: ComparisonReportPagedResponse | null = null;
   modelStock: ModelWiseStockPivotResponse | null = null;
   historicalUnits: number | null = null;
-  failed = { sale: false, monthSale: false, proforma: false, stock: false };
+  failed = { sale: false, monthSale: false, proforma: false, stock: false, quarterSale: false };
+  /** 24.12.2026 Quarterly Sale KPI: sales of the current financial-year quarter (Apr-Jun, Jul-Sep, Oct-Dec, Jan-Mar) to today */
+  quarterSale: TotalSaleReportDealerWiseResponse | null = null;
+  /** 24.12.2026 Top Model Sale chart (vertical bars) */
+  topModelSource: SaleSource = 'current';
+  topModels: ModelSales[] = [];
 
   // ---- charts: each with its own Current / Historical switch
   trendSource: SaleSource = 'current';
@@ -100,8 +106,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   models: ModelSales[] = [];
   dealers: DealerSales[] = [];
   vtype: VehicleTypeSales | null = null;
-  chartLoading = { trend: false, model: false, dealer: false, type: false };
-  chartFailed = { trend: false, model: false, dealer: false, type: false };
+  chartLoading = { trend: false, model: false, topModel: false, dealer: false, type: false };
+  chartFailed = { trend: false, model: false, topModel: false, dealer: false, type: false };
 
   private charts: Record<string, ApexCharts | undefined> = {};
   private viewReady = false;
@@ -263,15 +269,24 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
                  plotOptions: { bar: { columnWidth: '42%', borderRadius: 3, colors: { ranges: [{ from: -100000, to: -0.0001, color: DOWN }, { from: 0, to: 100000, color: UP }] }, dataLabels: { position: 'top' } } },
                  colors: [UP], dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '11px', fontWeight: 600, colors: ['#475569'] },
                                              formatter: (v: number | null) => (v === null || v === undefined ? '' : `${v}%`) },
-                 xaxis: xaxis(cats), yaxis: { forceNiceScale: true, labels: { style: { colors: C.axis }, formatter: (v: number) => `${Math.round(v)}%` } },
+                 xaxis: xaxis(cats), yaxis: { ...this.pctRange(data), labels: { style: { colors: C.axis }, formatter: (v: number) => `${Math.round(v)}%` } },
                  grid, legend: { show: false },
                  tooltip: { custom: ({ dataPointIndex: i }: any) => `<div class="db-tip"><span>${labels[i]}:</span> <b>${data[i] === null ? 'n/a (0 last month)' : data[i] + '%'}</b></div>` } };
       }
       default:
-        return { chart: base('bar', open), series: [{ name, data: m.months }], colors: [BAR],
-                 plotOptions: { bar: { columnWidth: '55%', borderRadius: 3, borderRadiusApplication: 'end', dataLabels: { position: 'top' } } },
-                 dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '11px', fontWeight: 600, colors: ['#334155'] }, formatter: (v: number) => this.num(v) },
-                 xaxis: xaxis(FY_MONTHS), yaxis: yNum, grid, legend: { show: false }, tooltip: { y: { formatter: jobs } } };
+        // 24.12.2026 the count is written INSIDE each bar, vertically (white): side-by-side months with 5-digit counts
+        // (19,669 / 20,146 / 20,058) overlapped when written horizontally on top. A bar too short for its number
+        // (under ~18% of the tallest) gets no label - its count is in the tooltip. No "0" labels on empty months.
+        {
+          const top = Math.max(1, ...m.months.map(v => v || 0));
+          return { chart: base('bar', open), series: [{ name, data: m.months }], colors: [BAR],
+                   plotOptions: { bar: { columnWidth: '58%', borderRadius: 3, borderRadiusApplication: 'end',
+                                         dataLabels: { position: 'center', orientation: 'vertical' } } },
+                   dataLabels: { enabled: true, offsetY: 0, style: { fontSize: '11px', fontWeight: 600, colors: ['#ffffff'] },
+                                 formatter: (v: number) => (v && v >= top * 0.18 ? this.num(v) : '') },
+                   xaxis: xaxis(FY_MONTHS), yaxis: { ...yNum, forceNiceScale: false, max: this.headroom(m.months) }, grid,
+                   legend: { show: false }, tooltip: { y: { formatter: jobs } } };
+        }
     }
   }
 
@@ -366,12 +381,12 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   load(): void {
     if (this.isWorkshop) { this.loadWorkshop(); return; }
     this.loading = true;
-    this.failed = { sale: false, monthSale: false, proforma: false, stock: false };
-    this.sale = this.monthSale = this.proforma = null;
+    this.failed = { sale: false, monthSale: false, proforma: false, stock: false, quarterSale: false };
+    this.sale = this.monthSale = this.proforma = this.quarterSale = null;
     this.modelStock = null;
     this.historicalUnits = null;
     const month = this.monthRange;
-    let pending = 4;
+    let pending = 5;
     const done = () => { if (--pending === 0) { this.loading = false; this.lastUpdated = new Date(); } };
 
     this.report.getTotalSaleReportDealerWise({ fromDate: this.from, toDate: this.to })
@@ -380,6 +395,10 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.report.getTotalSaleReportDealerWise({ fromDate: month.from, toDate: month.to })
       .pipe(catchError(() => { this.failed.monthSale = true; return of(null); }))
       .subscribe(r => { this.monthSale = r; done(); });
+    const quarter = this.quarterRange;
+    this.report.getTotalSaleReportDealerWise({ fromDate: quarter.from, toDate: quarter.to })
+      .pipe(catchError(() => { this.failed.quarterSale = true; return of(null); }))
+      .subscribe(r => { this.quarterSale = r; done(); });
     this.report.getComparisonReport({ fromDate: this.from, toDate: this.to, pageIndex: 1, pageSize: 1 })
       .pipe(catchError(() => { this.failed.proforma = true; return of(null); }))
       .subscribe(r => { this.proforma = r; done(); });
@@ -392,6 +411,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
     this.loadTrend();
     this.loadModels();
+    this.loadTopModels();
     this.loadDealers();
     this.loadType();
   }
@@ -408,6 +428,14 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.sales.byModel(this.modelSource, this.from, this.to, 8)
       .pipe(catchError(() => { this.chartFailed.model = true; return of([] as ModelSales[]); }))
       .subscribe(r => { this.models = r || []; this.chartLoading.model = false; this.later(() => this.renderModels()); });
+  }
+
+  /** 24.12.2026 Top Model Sale: top 10 models by units in the dashboard dates */
+  loadTopModels(): void {
+    this.chartLoading.topModel = true; this.chartFailed.topModel = false;
+    this.sales.byModel(this.topModelSource, this.from, this.to, 10)
+      .pipe(catchError(() => { this.chartFailed.topModel = true; return of([] as ModelSales[]); }))
+      .subscribe(r => { this.topModels = r || []; this.chartLoading.topModel = false; this.later(() => this.renderTopModels()); });
   }
 
   loadDealers(): void {
@@ -438,6 +466,18 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   get monthLabel(): string { return new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); }
   get monthUnits(): number | null { return this.monthSale ? this.monthSale.grandTotal?.totalUnitsSold ?? 0 : null; }
   get monthValue(): number | null { return this.monthSale ? this.monthSale.grandTotal?.totalFinalAmount ?? 0 : null; }
+
+  /** 24.12.2026 current financial-year quarter: 1st day of the quarter - today */
+  get quarterRange(): DateRange { return periodRange('qtd'); }
+  get quarterLabel(): string {
+    const now = new Date(), m = now.getMonth();
+    const q = m >= 3 ? Math.floor((m - 3) / 3) + 1 : 4;
+    const fy = m >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+    const names = ['Apr–Jun', 'Jul–Sep', 'Oct–Dec', 'Jan–Mar'];
+    return `Q${q} ${this.fyLabel(fy)} (${names[q - 1]})`;
+  }
+  get quarterUnits(): number | null { return this.quarterSale ? this.quarterSale.grandTotal?.totalUnitsSold ?? 0 : null; }
+  get quarterValue(): number | null { return this.quarterSale ? this.quarterSale.grandTotal?.totalFinalAmount ?? 0 : null; }
   get proformaCount(): number | null { return this.proforma ? this.proforma.totalWithPerforma ?? 0 : null; }
   get proformaBilled(): number { return this.proforma?.totalSaleBillCreated ?? 0; }
   get proformaPending(): number { return Math.max(0, (this.proformaCount ?? 0) - this.proformaBilled); }
@@ -477,6 +517,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   openMonthSold(): void { this.goTo(this.links.totalSale, this.rangeParams); }
   openProforma(): void { this.goTo(this.links.proforma, { ...this.rangeParams, performa: 'yes' }); }
   openStock(): void { this.goTo(this.links.modelStock, this.rangeParams); }
+  openQuarterSold(): void { const q = this.quarterRange; this.goTo(this.links.totalSale, { fromDate: q.from, toDate: q.to }); }
 
   /** report page of a chart's selected source */
   sourceLink(source: SaleSource): string { return source === 'historical' ? this.links.historicalSale : this.links.vehicleSale; }
@@ -508,7 +549,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   private renderAll(): void {
     if (!this.viewReady) return;
-    this.zone.runOutsideAngular(() => { this.renderTrend(); this.renderModels(); this.renderType(); });
+    this.zone.runOutsideAngular(() => { this.renderTrend(); this.renderModels(); this.renderTopModels(); this.renderType(); });
   }
 
   get hasTrend(): boolean { return !!this.monthly && [...this.monthly.months, ...this.monthly.previousMonths].some(v => v > 0); }
@@ -607,21 +648,23 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
     switch (view) {
       case 'original':
-        opt = {
-          chart: base('line', openMonth),
-          series: [{ name: prevName, data: m.previousMonths }, { name: curName, data: m.months }],
-          colors: [PREV, CUR], stroke: { width: 2.5, curve: 'straight' },
-          markers: { size: 4, strokeWidth: 0, hover: { size: 6 } },
-          xaxis: xaxis(FY_MONTHS),
-          yaxis: { ...yNum, ...(video ? { labels: { style: { colors: C.axis }, formatter: (v: number) => this.num(Math.round(v)) } } : {}),
-                   title: { text: yTitle, style: { color: C.axis, fontWeight: 500 } } },
-          grid, legend: { ...legend, position: 'bottom' }, dataLabels: { enabled: false },
-          tooltip: video
-            ? { shared: false, intersect: true, custom: ({ series, seriesIndex: si, dataPointIndex: di }: any) =>
-                `<div class="db-tip"><span>${si === 0 ? prevName : curName} of ${FY_MONTHS[di]}:</span> <b>${this.num(series[si][di])}</b></div>` }
-            : { shared: false, intersect: true, y: { formatter: units } }
-        };
-        break;
+        // 24.12.2026 two bars a month (previous FY, current FY) - Secondary Sales and Job Comparison
+        {
+          const n = this.fyMonthCount(m);
+          opt = {
+            chart: base('bar', openMonth),
+            series: [{ name: prevName, data: m.previousMonths }, { name: curName, data: m.months.map((v, i) => (i < n ? v : null)) }],
+            colors: [PREV, CUR],
+            plotOptions: { bar: { columnWidth: '62%', borderRadius: 3, borderRadiusApplication: 'end' } },
+            stroke: { show: true, width: 2, colors: ['transparent'] },
+            dataLabels: { enabled: false },
+            xaxis: xaxis(FY_MONTHS),
+            yaxis: { ...yNum, title: { text: yTitle, style: { color: C.axis, fontWeight: 500 } } },
+            grid, legend: { ...legend, position: 'bottom', markers: { size: 6, shape: 'square' } },
+            tooltip: { shared: true, intersect: false, y: { formatter: units } }
+          };
+          break;
+        }
       case 'trend':
         opt = {
           chart: base('line', openMonth),
@@ -663,7 +706,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
           dataLabels: { enabled: true, offsetY: -18, style: { fontSize: '11px', fontWeight: 600, colors: ['#475569'] },
                         formatter: (v: number | null) => (v === null || v === undefined ? '' : `${v}%`) },
           xaxis: xaxis(cats),
-          yaxis: { forceNiceScale: true, labels: { style: { colors: C.axis }, formatter: (v: number) => `${Math.round(v)}%` } },
+          yaxis: { ...this.pctRange(data), labels: { style: { colors: C.axis }, formatter: (v: number) => `${Math.round(v)}%` } },
           grid, legend: { show: false },
           tooltip: { custom: ({ dataPointIndex: i }: any) => {
             const v = data[i];
@@ -704,6 +747,25 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     return Math.abs(v) >= 1e5 ? `${(v / 1e5).toFixed(2)} L` : this.num(v);
   }
 
+  /** 24.12.2026 y-axis top with ~20% space above the tallest bar, rounded to a tidy number, so the value label fits */
+  private headroom(vals: (number | null | undefined)[]): number | undefined {
+    const peak = Math.max(0, ...vals.map(v => Number(v) || 0));
+    if (!peak) return undefined;
+    const raw = peak * 1.2;
+    const step = Math.pow(10, Math.floor(Math.log10(raw)));
+    const nice = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(f => f * step >= raw)! * step;
+    return Math.ceil(nice);
+  }
+
+  /** 24.12.2026 Change % charts: space above / below the bars for their % labels */
+  private pctRange(data: (number | null)[]): { min?: number; max?: number; forceNiceScale: boolean } {
+    const vals = data.filter((v): v is number => v !== null && v !== undefined);
+    if (!vals.length) return { forceNiceScale: true };
+    const hi = Math.max(0, ...vals), lo = Math.min(0, ...vals);
+    const pad = Math.max(10, (hi - lo) * 0.2);
+    return { forceNiceScale: false, max: hi > 0 ? Math.ceil((hi + pad) / 10) * 10 : 10, min: lo < 0 ? Math.floor((lo - pad) / 10) * 10 : 0 };
+  }
+
   /** 1,200 -> 1.2K for axis labels */
   private short(v: number): string {
     const a = Math.abs(v);
@@ -727,6 +789,36 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
                axisBorder: { show: false }, axisTicks: { show: false } },
       yaxis: { labels: { style: { colors: C.axis, fontSize: '12px' }, maxWidth: 140 } },
       grid: { borderColor: C.grid, strokeDashArray: 4, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
+      legend: { show: false },
+      tooltip: { y: { formatter: (v: number) => `${this.num(v)} units` } }
+    });
+  }
+
+  /** 24.12.2026 Top Model Sale: vertical bars, model names on the x axis, units sold on the y axis */
+  private renderTopModels(): void {
+    if (!this.viewReady) return;
+    const rows = this.topModels;
+    // 24.12.2026 many models: counts written up the inside of each bar (no overlap); few models: count above the bar
+    const many = rows.length > 5;
+    const yMax = this.headroom(rows.map(x => x.units)) ?? 5;
+    this.replace('topModel', this.topModelChartEl?.nativeElement, !rows.length ? null : {
+      // 24.12.2026 taller, so its x axis lines up with the Secondary Sales chart next to it
+      chart: this.chartBase('bar', 440, () => this.goTo(this.sourceLink(this.topModelSource), this.rangeParams)),
+      series: [{ name: 'Units Sold', data: rows.map(x => x.units) }],
+      colors: PALETTE,
+      plotOptions: { bar: { distributed: true, columnWidth: many ? '70%' : (rows.length <= 2 ? '28%' : '45%'), borderRadius: 4,
+                            borderRadiusApplication: 'end',
+                            dataLabels: many ? { position: 'center', orientation: 'vertical' } : { position: 'top' } } },
+      dataLabels: many
+        ? { enabled: true, style: { fontSize: '11px', fontWeight: 700, colors: ['#fff'] }, formatter: (v: number) => this.num(v) }
+        : { enabled: true, offsetY: -20, style: { fontSize: '12px', fontWeight: 700, colors: ['#334155'] }, formatter: (v: number) => this.num(v) },
+      xaxis: { categories: rows.map(x => x.model),
+               labels: { style: { colors: C.axis, fontSize: '11px' }, rotate: -45, rotateAlways: many, hideOverlappingLabels: false, trim: true, maxHeight: 90 },
+               axisBorder: { color: C.grid }, axisTicks: { show: false } },
+      yaxis: { min: 0, max: yMax, forceNiceScale: false, tickAmount: Math.min(5, Math.max(1, Math.round(yMax))),
+               labels: { style: { colors: C.axis }, formatter: (v: number) => this.short(v) },
+               title: { text: 'Units Sold', style: { color: C.axis, fontWeight: 500 } } },
+      grid: { borderColor: C.grid, strokeDashArray: 4 },
       legend: { show: false },
       tooltip: { y: { formatter: (v: number) => `${this.num(v)} units` } }
     });

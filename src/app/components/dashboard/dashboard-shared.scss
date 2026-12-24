@@ -470,3 +470,57 @@ $head: #747CA0;
 .wsx-total { font-size: 1.35rem; font-weight: 700; color: #212529; line-height: 1.15; border-top: 1px dashed #e9ebec; padding-top: .15rem; margin-top: .1rem; }
 /* 19.12.2026 Historical column: one combined count, level with the Current total */
 .wsx-single { border-top: 0; margin-top: auto; padding-top: 0; font-size: 1.6rem; }
+
+/* 24.12.2026 100% zoom / five tiles in a row: the line under the number wraps cleanly (up to 3 lines) under the
+   value instead of squeezing beside the icon; narrow tiles get a smaller icon and text */
+.db-kpi .db-kpi-sub {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: .75rem; line-height: 1.35; overflow-wrap: anywhere;
+  i { vertical-align: -1px; }
+}
+.db-kpi .db-kpi-icon { flex: 0 0 auto; }
+.db-kpi .db-kpi-label { overflow-wrap: anywhere; }
+@container (max-width: 190px) {
+  .db-kpi-label { font-size: .7rem !important; letter-spacing: .02em; }
+  .db-kpi-sub { font-size: .7rem !important; }
+  .db-kpi-split { gap: .5rem; }
+  .db-kpi-split > div + div { padding-left: .5rem; }
+}
+@media (min-width: 1200px) and (max-width: 1599.98px) {
+  .row-cols-xl-5 .db-kpi { padding: 1rem .85rem .8rem; gap: .5rem; }
+  .row-cols-xl-5 .db-kpi-icon { width: 2.4rem; height: 2.4rem; flex-basis: 2.4rem; font-size: 1.15rem; }
+}
+
+/* 24.12.2026 WorkShop Overview "Total Jobcards": Historical | Current totals centred and level, Current split
+   B2B | B2C underneath with a divider; sizes follow the card width (cqi) so long counts never overlap */
+.wsx2 { display: flex; margin: .4rem 0 .35rem; }
+.wsx2-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .15rem; }
+.wsx2-col + .wsx2-col { border-left: 1px solid #e9ebec; }
+.wsx2-head { font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #878a99; }
+.wsx2-total {
+  max-width: 100%; font-weight: 700; color: #212529; line-height: 1.15; letter-spacing: -.01em;
+  font-size: clamp(1rem, 10cqi, 1.6rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wsx2-split {
+  display: flex; width: 100%; margin-top: .2rem; padding-top: .25rem; border-top: 1px dashed #e9ebec;
+  > span { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+  > span + span { border-left: 1px solid #e9ebec; }
+  small { font-size: .62rem; font-weight: 700; color: #878a99; letter-spacing: .03em; }
+  b { max-width: 100%; font-size: clamp(.75rem, 6cqi, .95rem); font-weight: 700; color: #212529; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+:host-context([data-bs-theme="dark"]) .wsx2-total, :host-context([data-bs-theme="dark"]) .wsx2-split b { color: #ced4da; }
+
+/* 24.12.2026 chart card headers: the source dropdown stays at the top-right corner (the FY text under the title
+   wraps instead of pushing it to the next line), and its text never runs under the arrow */
+.db-card-head { flex-wrap: nowrap; align-items: flex-start; gap: .75rem; }
+.db-card-head .card-title.sv-title { white-space: normal; flex-wrap: wrap; row-gap: .1rem; }
+.db-card-head .card-title.sv-title small { flex-basis: 100%; margin-left: 1.1rem !important; }
+.db-head-tools { margin-left: auto; }
+.db-src {
+  padding-right: 2.1rem !important; background-position: right .55rem center;
+  max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 575.98px) {
+  .db-card-head { flex-wrap: wrap; }
+}

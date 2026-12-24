@@ -417,14 +417,49 @@ export class JobCardAddForm {
   // }
 
 
+// 24.12.2026 typing in "Select Chassis" was slow: every key drew the whole chassis list (thousands of rows) and
+// nothing showed until the full list had loaded. Now at most 30 matches are drawn, and from 3 characters the API is
+// asked for just the matching chassis, so results come in a second even while the full list is still loading.
+private chassisSearchTimer: any;
+private chassisSearchTerm = '';
+chassisSearching = false;
+
 filterChassis() {
   const value = (this.selectedChassis || '').toLowerCase().trim();
 
-  this.filteredChassisList = this.chassisList
+  this.filteredChassisList = (this.chassisList || [])
     .filter(x =>
       x.chassisNumber?.toLowerCase().includes(value) ||
       x.registerNo?.toLowerCase().includes(value))
-    .sort((a, b) => a.chassisNumber.localeCompare(b.chassisNumber));
+    .sort((a, b) => (a.chassisNumber || '').localeCompare(b.chassisNumber || ''))
+    .slice(0, 30);
+
+  clearTimeout(this.chassisSearchTimer);
+  // full list not here yet, or nothing in it: ask the API for this text only
+  if (value.length >= 3 && (this.chassisLoading || this.filteredChassisList.length === 0)) {
+    this.chassisSearchTimer = setTimeout(() => this.searchChassisOnServer(value), 350);
+  }
+}
+
+private searchChassisOnServer(value: string) {
+  if (value === this.chassisSearchTerm && !this.chassisLoading) return;
+  this.chassisSearchTerm = value;
+  this.chassisSearching = true;
+  const dealerCode = this.storageService.getRole().toLowerCase() === 'superadmin' ? null : this.storageService.getDealerCode();
+  this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value).subscribe({
+    next: (res: any[]) => {
+      this.chassisSearching = false;
+      if ((this.selectedChassis || '').toLowerCase().trim() !== value) return;   // user typed on
+      const known = new Set((this.chassisList || []).map(x => (x.chassisNumber || '').toUpperCase()));
+      const extra = (res || []).filter(x => !known.has((x.chassisNumber || '').toUpperCase()));
+      if (extra.length) this.chassisList = [...(this.chassisList || []), ...extra];
+      this.filteredChassisList = (this.chassisList || [])
+        .filter(x => x.chassisNumber?.toLowerCase().includes(value) || x.registerNo?.toLowerCase().includes(value))
+        .sort((a, b) => (a.chassisNumber || '').localeCompare(b.chassisNumber || ''))
+        .slice(0, 30);
+    },
+    error: () => { this.chassisSearching = false; }
+  });
 }
 
   selectChassis(item: any) {

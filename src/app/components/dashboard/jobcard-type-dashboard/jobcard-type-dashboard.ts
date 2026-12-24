@@ -7,7 +7,7 @@ import { AfterViewInit, Component, Directive, ElementRef, NgZone, OnInit, ViewCh
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { DashboardBase, COLORS, PALETTE, barChart, donutChart, hBarChart, radialChart, trendChart, pct, bucketParams } from '../dashboard-kit';
+import { DashboardBase, COLORS, PALETTE, barChart, donutChart, hBarChart, radialChart, trendChart, pct, bucketParams, inrShort } from '../dashboard-kit';
 import { DashboardFilter } from '../dashboard-filter';
 import { DashboardJobCardService, JcBillRow, JcDashboard, JcDashType } from '../../../core/services/dashboard-jobcard.service';
 
@@ -23,6 +23,9 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
   @ViewChild('mtIssue') mtIssueEl?: ElementRef<HTMLDivElement>;
   @ViewChild('rbType') rbTypeEl?: ElementRef<HTMLDivElement>;
   @ViewChild('groups') groupsEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('stype') stypeEl?: ElementRef<HTMLDivElement>;
+  @ViewChild('rbStatus') rbStatusEl?: ElementRef<HTMLDivElement>;
+
 
   abstract readonly type: JcDashType;
   abstract readonly title: string;
@@ -79,8 +82,62 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
   /** B2C: Material Transfer list; B2B: the B2B job cards themselves (MT done, no RB yet) */
   openMtPending(): void { this.go(this.type === 'b2b' ? this.jcLinks.jobCards : this.jcLinks.materialTransfer, { ...this.rangeParams, status: 'mtPending' }); }
   openRb(): void { this.go(this.jcLinks.repairBill, this.rangeParams); }
+  /** 24.12.2026 Proforma card: repair bills still at proforma (B2C status "Performa created") */
+  openProforma(): void {
+    // B2B job cards' proforma bills made in the DMS repair bill screen are listed in /repair-bill-list
+    const link = this.type === 'b2b' && this.d?.proformaInDms ? '/repair-bill-list' : this.jcLinks.repairBill;
+    this.go(link, { ...this.rangeParams, status: this.d?.proformaStatus || 'Performa created' });
+  }
+  /** 24.12.2026 counter bills of the same dates */
+  openCounterBill(params: Record<string, string> = this.rangeParams): void { this.go('/counter-bill', params); }
+
+  /** 24.12.2026 Job Card Complaints: one row per Job Type > Service Head > Service Type > Service Location
+   *  combination (these depend on each other on the job card), with its complaint count */
+  get complaintCombos() { return this.d?.complaintCombos ?? []; }
+  get complaintMax(): number { return Math.max(1, ...this.complaintCombos.map(c => c.count)); }
+
+  /** 24.12.2026 Job Cards by Service Head (replaces the Job Card Complaints table) */
+  // 24.12.2026 B2C shows job cards by Service Type; B2B keeps Service Head
+  get serviceTypes() { return (this.type === 'b2c' ? this.d?.jobCardsByServiceType : this.d?.jobCardsByServiceHead) ?? []; }
+  get serviceTypeTitle(): string { return this.type === 'b2c' ? 'Service Type' : 'Service Head'; }
+  get serviceTypeTotal(): number { return this.serviceTypes.reduce((a, x) => a + x.count, 0); }
+
 
   // ---------------------------------------------------------------- charts
+  /** 24.12.2026 count on each vertical bar: above it, or inside it (vertical, white) when there are many bars */
+  private withCounts(opt: any, inside: boolean, data: number[]): void {
+    const top = Math.max(1, ...data);
+    opt.plotOptions.bar.dataLabels = inside ? { position: 'center', orientation: 'vertical' } : { position: 'top' };
+    opt.dataLabels = inside
+      ? { enabled: true, style: { fontSize: '11px', fontWeight: 700, colors: ['#fff'] }, formatter: (v: number) => (v >= top * 0.15 ? this.num(v) : '') }
+      : { enabled: true, offsetY: -20, style: { fontSize: '12px', fontWeight: 700, colors: ['#334155'] }, formatter: (v: number) => (v ? this.num(v) : '') };
+    // room for the count above the tallest bar, on a round axis (e.g. 10,000 not 9,051)
+    if (!inside) opt.yaxis = { ...opt.yaxis, forceNiceScale: false, max: this.niceMax(top * 1.15), tickAmount: 5 };
+  }
+
+  /** chart category on short lines (ApexCharts draws an array as stacked lines); the last line gets "…" if cut */
+  private wrap(text: string, width: number, maxLines: number): string[] {
+    const words = (text || '').replace(/\s+/g, ' ').trim().split(' ');
+    const lines: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      if (!cur) cur = w;
+      else if ((cur + ' ' + w).length <= width) cur += ' ' + w;
+      else { lines.push(cur); cur = w; }
+    }
+    if (cur) lines.push(cur);
+    const out = lines.slice(0, maxLines).map(l => (l.length > width + 2 ? l.slice(0, width) + '…' : l));
+    if (lines.length > maxLines) out[maxLines - 1] = out[maxLines - 1].replace(/…?$/, '…');
+    return out;
+  }
+
+  /** round axis top: 1 / 2 / 2.5 / 5 x 10^n */
+  private niceMax(v: number): number {
+    const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
+    for (const f of [1, 2, 2.5, 5, 10]) if (f * p >= v) return f * p;
+    return 10 * p;
+  }
+
   private label(key: string): string {
     const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const [y, mo, dd] = key.split('-');
@@ -107,10 +164,12 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
 
     this.draw(this.closureEl?.nativeElement, radialChart(this.closurePct, 'Closed', { height: 280, color: COLORS.green, onClick: jobs }), this.hasJobs);
 
+    // 24.12.2026 Repair Bill Value & Counter Bill: a clicked day opens that list for the day
     this.draw(this.rbTrendEl?.nativeElement, trendChart(labels,
       { name: 'Repair Bill Value', data: d.daily.map(x => x.rbValue), money: true },
-      { name: 'Repair Bills', data: d.daily.map(x => x.rbBills) },
-      { height: 300, onClick: (_s, i) => this.go(this.jcLinks.repairBill, day(i)) }), this.hasBills);
+      { name: 'Counter Bill Value', data: d.daily.map(x => x.cbValue ?? 0), money: true },
+      { height: 300, onClick: (s, i) => s === 1 ? this.openCounterBill(day(i)) : this.go(this.jcLinks.repairBill, day(i)) }),
+      this.hasBills || (d.cbBills ?? 0) > 0);
 
     this.draw(this.splitEl?.nativeElement, donutChart(['Parts', 'Labour'], [d.partsValue, d.labourValue],
       { centreLabel: 'Bill Value', money: true, height: 280, colors: [COLORS.blue, COLORS.amber], onClick: rb }),
@@ -125,9 +184,70 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
 
     const g = d.topGroups;
     const groupMoney = this.type === 'b2b';
-    this.draw(this.groupsEl?.nativeElement, hBarChart(g.map(x => x.label), g.map(x => groupMoney ? x.value : x.count),
+    // 24.12.2026 value written at the end of each bar (short ₹), axis gets headroom so it is never cut,
+    //   names on one line ("…" past 24 characters), full name in the tooltip
+    const gData = g.map(x => groupMoney ? x.value : x.count);
+    const gOpt = hBarChart(g.map(x => x.label.length > 24 ? x.label.slice(0, 23).trimEnd() + '…' : x.label), gData,
       { name: groupMoney ? 'Bill Value' : 'Job Cards', money: groupMoney, unit: groupMoney ? undefined : 'jobs', height: 280,
-        color: COLORS.indigo, onClick: groupMoney ? rb : jobs }), g.length > 0);
+        color: COLORS.indigo, onClick: groupMoney ? rb : jobs });
+    gOpt.plotOptions.bar.dataLabels = { position: 'top' };
+    gOpt.dataLabels = { enabled: true, offsetX: 30, textAnchor: 'start',
+                        style: { fontSize: '11px', fontWeight: 700, colors: ['#334155'] },
+                        formatter: (v: number) => groupMoney ? inrShort(v) : this.num(v) };
+    gOpt.xaxis = { ...gOpt.xaxis, min: 0, max: Math.max(1, ...gData) * 1.3 };
+    gOpt.yaxis = { labels: { style: { colors: '#64748b', fontSize: '11px' }, maxWidth: 150 } };
+    gOpt.tooltip = { x: { formatter: (_v: any, o: any) => g[o?.dataPointIndex]?.label ?? '' },
+                     y: { formatter: (v: number) => groupMoney ? this.inr(v) : `${this.num(v)} jobs` } };
+    this.draw(this.groupsEl?.nativeElement, gOpt, g.length > 0);
+
+    // 24.12.2026 Job Cards by Service Head — VERTICAL bars, count on each bar
+    //   (few types: count above the bar; many types: count written up the inside of the bar, so labels never overlap)
+    // 24.12.2026 44 heads made hair-thin bars and unreadable labels: top 12 heads + "Others" (the rest added up),
+    // names wrapped on 2-3 short lines under each bar (no slanted overlap), full name in the tooltip
+    const all = this.serviceTypes;
+    const TOP = 12;
+    const st = all.length > TOP + 1
+      ? [...all.slice(0, TOP), { label: `Others (${all.length - TOP})`, count: all.slice(TOP).reduce((a, x) => a + x.count, 0), value: 0 }]
+      : all;
+    // 24.12.2026 names overlapped under vertical bars: now HORIZONTAL bars — each service head on its own row
+    //   on the left (one line, never overlaps, cut with "…" past 28 characters, full name in the tooltip),
+    //   count at the end of each bar; the chart grows with the number of rows
+    const short = (s: string) => (s.length > 28 ? s.slice(0, 27).trimEnd() + '…' : s);
+    const stCounts = st.map(x => x.count);
+    const stOpt = hBarChart(st.map(x => short(x.label)), stCounts,
+      { name: 'Job Cards', unit: 'jobs', distributed: true, height: Math.max(260, st.length * 30 + 60), onClick: jobs });
+    stOpt.plotOptions.bar.barHeight = '68%';
+    stOpt.plotOptions.bar.dataLabels = { position: 'top' };
+    stOpt.dataLabels = { enabled: true, offsetX: 26, textAnchor: 'start',
+                         style: { fontSize: '11px', fontWeight: 700, colors: ['#334155'] }, formatter: (v: number) => this.num(v) };
+    // 24.12.2026 min 0: with only max set the axis started at a negative number (-1,781)
+    stOpt.xaxis = { ...stOpt.xaxis, min: 0, max: Math.ceil(Math.max(1, ...stCounts) * 1.15) };
+    stOpt.yaxis = { labels: { style: { colors: '#64748b', fontSize: '11px' }, maxWidth: 190, align: 'left' } };
+    stOpt.grid = { ...stOpt.grid, padding: { ...(stOpt.grid?.padding ?? {}), right: 30 } };
+    // 24.12.2026 hovering "Others (N)" lists every name inside it with its count (2 columns); other bars: full name + count
+    const rest = all.length > TOP + 1 ? all.slice(TOP) : [];
+    const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+    stOpt.tooltip = {
+      custom: ({ dataPointIndex }: any) => {
+        const row = st[dataPointIndex];
+        if (!row) return '';
+        const head = `<div style="padding:6px 10px;font-weight:700;border-bottom:1px solid #e2e8f0">${esc(row.label)} · ${this.num(row.count)} jobs</div>`;
+        if (!rest.length || dataPointIndex !== st.length - 1) return head;
+        const items = rest.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;white-space:nowrap">
+            <span style="overflow:hidden;text-overflow:ellipsis;max-width:190px">${esc(x.label)}</span><b>${this.num(x.count)}</b></div>`).join('');
+        return head + `<div style="padding:6px 10px;display:grid;grid-template-columns:repeat(2,minmax(150px,1fr));column-gap:18px;row-gap:2px;font-size:11px;max-width:520px">${items}</div>`;
+      }
+    };
+    this.draw(this.stypeEl?.nativeElement, stOpt, st.length > 0);
+
+    // 24.12.2026 Repair Bill Status as a bar graph (bills per status; value in the tooltip and the list below)
+    const rs = d.rbByStatus ?? [];
+    const rsOpt = barChart(rs.map(x => x.label), [{ name: 'Repair Bills', data: rs.map(x => x.count) }],
+      { unit: 'bills', height: 300, distributed: true, rotate: false, onClick: rb });
+    this.withCounts(rsOpt, false, rs.map(x => x.count));
+    rsOpt.tooltip = { y: { formatter: (v: number, o: any) => `${this.num(v)} bills · ${this.inr(rs[o?.dataPointIndex]?.value ?? 0)}` } };
+    this.draw(this.rbStatusEl?.nativeElement, rsOpt, rs.length > 0);
+
   }
 }
 

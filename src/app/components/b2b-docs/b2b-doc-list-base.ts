@@ -49,6 +49,9 @@ export abstract class B2BDocListBase implements OnInit {
     const today = new Date();
     this.filter.fromDate = this.drill.from ?? this.fmt(new Date(today.getFullYear(), today.getMonth(), 1));
     this.filter.toDate = this.drill.to ?? this.fmt(today);
+    // 24.12.2026 dashboard "Proforma" card passes the exact status
+    const st = this.drill.param('status');
+    if (st && !this.drill.status) this.filter.status = st;
     this.api.statuses(this.kind).subscribe({ next: s => (this.statuses = s ?? []), error: () => (this.statuses = []) });
     if (this.isAdmin) {
       this.b2b.getDealers().subscribe({ next: d => (this.dealers = d || []), error: () => (this.dealers = []) });
