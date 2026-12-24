@@ -44,11 +44,16 @@ export class B2BJobcard implements OnInit {
 
   // 19.12.2026 opened from a dashboard count: its dates and, for Open / Closed / MT pending, that group
   readonly drill = readDashboardDrill();
-  get drillLabel(): string { return drillStatusLabel((this.filter.statusGroup as any) ?? null); }
+  get drillLabel(): string {
+    const s = drillStatusLabel((this.filter.statusGroup as any) ?? null);
+    const h = this.filter.serviceHead ? `Service Head: ${this.filter.serviceHead}` : '';
+    return [s, h].filter(Boolean).join(' · ');
+  }
   get drillRange(): string { return `${drillDay(this.filter.fromDate ?? null)} – ${drillDay(this.filter.toDate ?? null)}`; }
 
   clearDrill(): void {
     this.filter.statusGroup = null;
+    this.filter.serviceHead = null;
     this.search();
   }
 
@@ -70,6 +75,7 @@ export class B2BJobcard implements OnInit {
     this.filter.fromDate = this.drill.from ?? dateRange.fromDate;
     this.filter.toDate = this.drill.to ?? dateRange.toDate;
     this.filter.statusGroup = this.drill.status;
+    this.filter.serviceHead = this.drill.param('serviceHead');   // 24.12.2026
 
     if (this.isAdmin) {
       this.api.getDealers().subscribe({
@@ -114,7 +120,7 @@ export class B2BJobcard implements OnInit {
     const dealerCode = this.filter.dealerCode;
     const dateRange = getDefaultDateRange();
     this.filter = {
-      pageIndex: 1, pageSize: this.filter.pageSize, dealerCode, serviceLocationCode: '', status: null, statusGroup: null,
+      pageIndex: 1, pageSize: this.filter.pageSize, dealerCode, serviceLocationCode: '', status: null, statusGroup: null, serviceHead: null,
       fromDate: dateRange.fromDate, toDate: dateRange.toDate
     };
     this.load();

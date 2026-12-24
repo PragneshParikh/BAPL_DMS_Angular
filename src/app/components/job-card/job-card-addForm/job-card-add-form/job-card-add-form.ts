@@ -423,6 +423,8 @@ export class JobCardAddForm {
 private chassisSearchTimer: any;
 private chassisSearchTerm = '';
 chassisSearching = false;
+/** 24.12.2026 the API answered for the typed text and nothing matched */
+chassisNoMatch = false;
 
 filterChassis() {
   const value = (this.selectedChassis || '').toLowerCase().trim();
@@ -435,14 +437,18 @@ filterChassis() {
     .slice(0, 30);
 
   clearTimeout(this.chassisSearchTimer);
-  // full list not here yet, or nothing in it: ask the API for this text only
-  if (value.length >= 3 && (this.chassisLoading || this.filteredChassisList.length === 0)) {
-    this.chassisSearchTimer = setTimeout(() => this.searchChassisOnServer(value), 350);
+  this.chassisNoMatch = false;
+  if (value.length < 2) { this.chassisSearching = false; return; }
+  // 24.12.2026 from 2 characters: full list not here yet (or no job type chosen), or nothing in it -> ask the API
+  // for this text straight away (short 150 ms pause only so each key press does not fire a call)
+  if (this.chassisLoading || this.filteredChassisList.length === 0) {
+    this.chassisSearching = true;
+    this.chassisSearchTimer = setTimeout(() => this.searchChassisOnServer(value), 150);
   }
 }
 
 private searchChassisOnServer(value: string) {
-  if (value === this.chassisSearchTerm && !this.chassisLoading) return;
+  if (value === this.chassisSearchTerm && !this.chassisLoading && !this.chassisSearching) return;
   this.chassisSearchTerm = value;
   this.chassisSearching = true;
   const dealerCode = this.storageService.getRole().toLowerCase() === 'superadmin' ? null : this.storageService.getDealerCode();
@@ -457,6 +463,7 @@ private searchChassisOnServer(value: string) {
         .filter(x => x.chassisNumber?.toLowerCase().includes(value) || x.registerNo?.toLowerCase().includes(value))
         .sort((a, b) => (a.chassisNumber || '').localeCompare(b.chassisNumber || ''))
         .slice(0, 30);
+      this.chassisNoMatch = this.filteredChassisList.length === 0;
     },
     error: () => { this.chassisSearching = false; }
   });

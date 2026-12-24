@@ -83,7 +83,11 @@ export class JobCard {
   readonly drill = readDashboardDrill();
   drillIds: Set<number> | null = null;
   drillError = '';
-  get drillLabel(): string { return drillStatusLabel(this.drill.status); }
+  /** 24.12.2026 dashboard "Job Cards by Service Type" */
+  readonly drillServiceType = this.drill.param('serviceType');
+  get drillLabel(): string {
+    return [drillStatusLabel(this.drill.status), this.drillServiceType ? `Service Type: ${this.drillServiceType}` : ''].filter(Boolean).join(' · ');
+  }
   get drillRange(): string { return `${drillDay(this.searchModel.fromDate ?? null)} – ${drillDay(this.searchModel.toDate ?? null)}`; }
 
   private applyDrill(rows: any[]): any[] {
@@ -118,9 +122,9 @@ export class JobCard {
     const dateRange = getDefaultDateRange();
     this.searchModel.fromDate = this.drill.from ?? dateRange.fromDate;
     this.searchModel.toDate = this.drill.to ?? dateRange.toDate;
-    if (this.drill.status) {
+    if (this.drill.status || this.drillServiceType) {
       // the dashboard's own list of job cards for that count, then the normal list filtered to them
-      this.dashboardJobCards.b2cIds(this.searchModel.fromDate, this.searchModel.toDate, this.drill.status).subscribe({
+      this.dashboardJobCards.b2cIds(this.searchModel.fromDate, this.searchModel.toDate, this.drill.status, this.drillServiceType).subscribe({
         next: r => { this.drillIds = new Set((r?.ids ?? []).map(Number)); this.search(); },
         error: e => { this.drillError = e?.error?.message || 'Could not apply the dashboard filter - showing all job cards.'; }
       });

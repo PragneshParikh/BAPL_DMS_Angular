@@ -27,7 +27,7 @@ export class JobCardService {
   /** term (24.12.2026): typed chassis / reg no text, 3+ characters - the API then returns only the matches */
   getAllInspectedChassis(dealerCode: string, jobTypeId: number, term?: string): Observable<any> {
     if (!jobTypeId) jobTypeId = 0;
-    const q = term && term.trim().length >= 3 ? `?term=${encodeURIComponent(term.trim())}` : '';
+    const q = term && term.trim().length >= 2 ? `?term=${encodeURIComponent(term.trim())}` : '';
     return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetAllInspectedChassis/${dealerCode}/${jobTypeId}${q}`);
   }
 

@@ -1,4 +1,11 @@
 <!-- src\app\components\dashboard\dashboard.html -->
+<!-- 24.12.2026 Account tab in the top bar: Overview = the Account Dashboard -->
+@if (isAccount) {
+<app-account-analytics></app-account-analytics>
+} @else if (isSupport) {
+<!-- 24.12.2026 Support tab: Overview = the Support Dashboard (tickets) -->
+<app-support-analytics></app-support-analytics>
+} @else {
 <div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent db-page-head">
   <div>
     <h4 class="mb-sm-0">Dashboard Overview</h4>
@@ -266,7 +273,7 @@
 
 <!-- sales charts stay in the page (hidden in the WorkShop tab) so their chart containers keep existing -->
 <div [hidden]="isWorkshop">
-<!-- Row 1: Previous Vs. Current Year Secondary Sales (24.12.2026 bars) + Top Model Sale -->
+<!-- Row 1: Previous Vs. Current Year Secondary Sales (24.12.2026 bars) + its Data table -->
 <div class="row g-4 mb-4">
   <div class="col-xl-8">
     <div class="card db-card h-100 mb-0">
@@ -314,22 +321,54 @@
       </div>
     </div>
   </div>
-  <!-- 24.12.2026 Top Model Sale: model names on the x axis, units sold on the y axis, for the dashboard dates -->
+  <!-- 24.12.2026 right of the Secondary Sales chart: its figures as a table (same source / FY as the chart) -->
   <div class="col-xl-4">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
-        <h4 class="card-title mb-0"><i class="ri-bar-chart-2-line"></i>Top Model Sale</h4>
-        <div class="db-head-tools">
-          <select class="form-select form-select-sm db-src" [(ngModel)]="topModelSource" (ngModelChange)="loadTopModels()" aria-label="Sale data">
-            @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.value === 'current' ? 'Current Sale' : 'Historical Sale' }}</option> }
-          </select>
-          <a [routerLink]="sourceLink(topModelSource)" [queryParams]="rangeParams" class="db-link" title="View report"><i class="ri-arrow-right-up-line"></i></a>
-        </div>
+        <h4 class="card-title mb-0"><i class="ri-table-line"></i>Secondary Sales Data</h4>
+        <div class="db-head-tools"><small class="text-muted">{{ trendSource === 'current' ? 'Current Sale' : 'Historical Sale' }}</small></div>
       </div>
-      <div class="card-body db-chart-body">
-        <div #topModelChart class="db-chart db-clickable"></div>
-        @if (!topModels.length) {
-          <div class="db-empty">{{ chartLoading.topModel ? 'Loading…' : (chartFailed.topModel ? 'Sale data unavailable.' : 'No sales in this period.') }}</div>
+      <div class="card-body p-0">
+        @if (monthly && hasTrend) {
+          <div class="table-responsive sv-data">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Month</th>
+                  <th class="text-end">{{ fyLabel(monthly.previousYear) }}</th>
+                  <th class="text-end">{{ fyLabel(monthly.year) }}</th>
+                  <th class="text-end">Change</th>
+                  <th class="text-end">%</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of trendRows; track r.i) {
+                  <tr>
+                    <td class="fw-medium">{{ r.month }}</td>
+                    <td class="text-end"><a href="javascript:void(0)" (click)="openTrendMonth(0, r.i)">{{ num(r.prev) }}</a></td>
+                    <td class="text-end">
+                      @if (r.cur !== null) { <a href="javascript:void(0)" (click)="openTrendMonth(1, r.i)">{{ num(r.cur) }}</a> } @else { <span class="text-muted">—</span> }
+                    </td>
+                    <td class="text-end" [class.sv-up]="(r.diff ?? 0) > 0" [class.sv-down]="(r.diff ?? 0) < 0">{{ r.diff === null ? '—' : (r.diff > 0 ? '+' : '') + num(r.diff) }}</td>
+                    <td class="text-end" [class.sv-up]="(r.pct ?? 0) > 0" [class.sv-down]="(r.pct ?? 0) < 0">{{ r.pct === null ? '—' : (r.pct > 0 ? '+' : '') + r.pct + '%' }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                @if (trendTotals; as t) {
+                  <tr class="fw-bold table-light">
+                    <td>Total</td>
+                    <td class="text-end">{{ num(t.prev) }}</td>
+                    <td class="text-end">{{ num(t.cur) }}</td>
+                    <td class="text-end" [class.sv-up]="t.diff > 0" [class.sv-down]="t.diff < 0">{{ (t.diff > 0 ? '+' : '') + num(t.diff) }}</td>
+                    <td class="text-end" [class.sv-up]="(t.pct ?? 0) > 0" [class.sv-down]="(t.pct ?? 0) < 0">{{ t.pct === null ? '—' : (t.pct > 0 ? '+' : '') + t.pct + '%' }}</td>
+                  </tr>
+                }
+              </tfoot>
+            </table>
+          </div>
+        } @else {
+          <div class="db-empty">{{ chartLoading.trend ? 'Loading…' : 'No sales data.' }}</div>
         }
       </div>
     </div>
@@ -346,8 +385,19 @@
           <select class="form-select form-select-sm db-src" [(ngModel)]="modelSource" (ngModelChange)="loadModels()" aria-label="Sale data">
             @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.value === 'current' ? 'Current Sale' : 'Historical Sale' }}</option> }
           </select>
-          <a [routerLink]="sourceLink(modelSource)" [queryParams]="rangeParams" class="db-link" title="View report"><i class="ri-arrow-right-up-line"></i></a>
+          <a [routerLink]="sourceLink(modelSource)" [queryParams]="modelRangeParams" class="db-link" title="View report"><i class="ri-arrow-right-up-line"></i></a>
         </div>
+      </div>
+      <!-- 24.12.2026 own month range for this chart only (the dashboard date bar does not change it) -->
+      <div class="sbm-range">
+        <label>From month (previous)
+          <input type="month" class="form-control form-control-sm" [value]="modelFromMonth" [max]="thisMonth"
+                 (change)="pickModelMonth('from', $any($event.target).value)">
+        </label>
+        <label>To month (current)
+          <input type="month" class="form-control form-control-sm" [value]="modelToMonth" [min]="modelFromMonth" [max]="thisMonth"
+                 (change)="pickModelMonth('to', $any($event.target).value)">
+        </label>
       </div>
       <div class="card-body db-chart-body">
         <div #modelChart class="db-chart db-clickable"></div>
@@ -384,9 +434,29 @@
   </div>
 </div>
 
-<!-- Row 3: Top Dealers Selling -->
+<!-- Row 3 (24.12.2026): Top Model Sale + Top Dealers Selling -->
 <div class="row g-4">
-  <div class="col-12">
+  <!-- 24.12.2026 Top Model Sale: model names on the x axis, units sold on the y axis, for the dashboard dates -->
+  <div class="col-xl-5">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head">
+        <h4 class="card-title mb-0"><i class="ri-bar-chart-2-line"></i>Top Model Sale</h4>
+        <div class="db-head-tools">
+          <select class="form-select form-select-sm db-src" [(ngModel)]="topModelSource" (ngModelChange)="loadTopModels()" aria-label="Sale data">
+            @for (o of sourceOptions; track o.value) { <option [ngValue]="o.value">{{ o.value === 'current' ? 'Current Sale' : 'Historical Sale' }}</option> }
+          </select>
+          <a [routerLink]="sourceLink(topModelSource)" [queryParams]="rangeParams" class="db-link" title="View report"><i class="ri-arrow-right-up-line"></i></a>
+        </div>
+      </div>
+      <div class="card-body db-chart-body">
+        <div #topModelChart class="db-chart db-clickable"></div>
+        @if (!topModels.length) {
+          <div class="db-empty">{{ chartLoading.topModel ? 'Loading…' : (chartFailed.topModel ? 'Sale data unavailable.' : 'No sales in this period.') }}</div>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-7">
     <div class="card db-card h-100 mb-0">
       <div class="card-header db-card-head">
         <h4 class="card-title mb-0"><i class="ri-trophy-line"></i>Top Dealers Selling</h4>
@@ -442,4 +512,5 @@
 
 @if (lastUpdated) {
   <p class="text-muted small text-end mt-3 mb-0">Last updated {{ lastUpdated | date: 'dd.MM.yyyy, HH:mm' }}</p>
+}
 }

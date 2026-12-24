@@ -53,6 +53,9 @@ export interface JcDashboard {
   jobCardsByServiceHead?: JcLabelValue[];
   /** 24.12.2026 B2C only */
   jobCardsByServiceType?: JcLabelValue[];
+  /** 24.12.2026 B2B Proforma split (job cards): JobCardScanner bills / DMS bills */
+  rbProformaJcs?: number;
+  rbProformaDms?: number;
   mtByIssueType: JcLabelValue[];
   rbByBillType: JcLabelValue[];
   rbByStatus: JcLabelValue[];
@@ -70,9 +73,10 @@ export class DashboardJobCardService {
   constructor(private http: HttpClient) {}
 
   /** 19.12.2026 ids of the B2C job cards behind a dashboard count (status open | closed | mtPending; empty = all) */
-  b2cIds(fromDate: string, toDate: string, status?: string | null): Observable<{ ids: number[] }> {
+  b2cIds(fromDate: string, toDate: string, status?: string | null, serviceType?: string | null): Observable<{ ids: number[] }> {
     let p = new HttpParams().set('fromDate', fromDate).set('toDate', toDate);
     if (status) p = p.set('status', status);
+    if (serviceType) p = p.set('serviceType', serviceType);   // 24.12.2026
     return this.http.get<{ ids: number[] }>(`${this.base}/b2c-ids`, { params: p });
   }
 

@@ -252,9 +252,10 @@
                     </button>
                     -->
                   </div>
-                    <!-- 24.12.2026 from 3 characters the matches come straight from the API -->
+                    <!-- 24.12.2026 from 2 characters the matches come straight from the API -->
                     <div *ngIf="chassisSearching" class="small text-muted mt-1">Searching chassis...</div>
-                    <div *ngIf="chassisLoading && !chassisSearching && filteredChassisList.length === 0" class="small text-muted mt-1">Loading chassis list... type 3 or more characters to search now.</div>
+                    <div *ngIf="chassisNoMatch && !chassisSearching" class="small text-danger mt-1">No chassis found for "{{ selectedChassis }}".</div>
+                    <div *ngIf="chassisLoading && !chassisSearching && !chassisNoMatch && filteredChassisList.length === 0" class="small text-muted mt-1">Loading chassis list... type 2 or more characters to search now.</div>
 
                  <div class="dropdown-menu dropdown-menu-chassis show w-100" *ngIf="filteredChassisList.length > 0">
                     <button type="button" class="dropdown-item" *ngFor="let item of filteredChassisList"

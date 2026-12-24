@@ -7,6 +7,7 @@ import { AfterViewInit, Component, Directive, ElementRef, NgZone, OnInit, ViewCh
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { Subscription } from 'rxjs';
+import Swal from 'sweetalert2';
 import { DashboardBase, COLORS, PALETTE, barChart, donutChart, hBarChart, radialChart, trendChart, pct, bucketParams, inrShort } from '../dashboard-kit';
 import { DashboardFilter } from '../dashboard-filter';
 import { DashboardJobCardService, JcBillRow, JcDashboard, JcDashType } from '../../../core/services/dashboard-jobcard.service';
@@ -78,6 +79,30 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
 
   // 19.12.2026 every count opens its list with the dashboard dates; Open / Closed / MT pending show only those job cards
   openJobCards(status?: JcStatus): void { this.go(this.jcLinks.jobCards, status ? { ...this.rangeParams, status } : this.rangeParams); }
+  /** 24.12.2026 job cards of one Service Head (B2B) / Service Type (B2C) in the dashboard dates */
+  openGroup(name: string): void {
+    this.go(this.jcLinks.jobCards, { ...this.rangeParams, [this.type === 'b2c' ? 'serviceType' : 'serviceHead']: name });
+  }
+  /** 24.12.2026 "Others (N)" bar: a list of every name inside it with its count; click one to open its job cards */
+  private openOthers(rest: { label: string; count: number }[]): void {
+    const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+    const items = rest.map((x, i) => `<button type="button" class="jcd-oth" data-i="${i}">
+        <span>${esc(x.label)}</span><b>${this.num(x.count)}</b></button>`).join('');
+    Swal.fire({
+      title: `Others (${rest.length}) · ${this.num(rest.reduce((a, x) => a + x.count, 0))} jobs`,
+      html: `<style>.jcd-oth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px;text-align:left;max-height:60vh;overflow:auto}
+               .jcd-oth{display:flex;justify-content:space-between;gap:8px;border:0;background:none;padding:5px 6px;border-radius:4px;font-size:13px;color:#405189;cursor:pointer;text-align:left}
+               .jcd-oth:hover{background:#eef2ff} .jcd-oth span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style>
+             <div class="small text-muted mb-2">Click a ${this.type === 'b2c' ? 'service type' : 'service head'} to open its job cards</div>
+             <div class="jcd-oth-grid">${items}</div>`,
+      width: 760, showConfirmButton: false, showCloseButton: true,
+      didOpen: (popup) => popup.querySelectorAll<HTMLButtonElement>('.jcd-oth').forEach(b => b.addEventListener('click', () => {
+        const row = rest[Number(b.dataset['i'])];
+        Swal.close();
+        if (row) this.zone.run(() => this.openGroup(row.label));
+      }))
+    });
+  }
   openMt(): void { this.go(this.jcLinks.materialTransfer, this.rangeParams); }
   /** B2C: Material Transfer list; B2B: the B2B job cards themselves (MT done, no RB yet) */
   openMtPending(): void { this.go(this.type === 'b2b' ? this.jcLinks.jobCards : this.jcLinks.materialTransfer, { ...this.rangeParams, status: 'mtPending' }); }
@@ -85,8 +110,15 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
   /** 24.12.2026 Proforma card: repair bills still at proforma (B2C status "Performa created") */
   openProforma(): void {
     // B2B job cards' proforma bills made in the DMS repair bill screen are listed in /repair-bill-list
-    const link = this.type === 'b2b' && this.d?.proformaInDms ? '/repair-bill-list' : this.jcLinks.repairBill;
+    // 24.12.2026 B2B: JobCardScanner proforma bills are in /b2b-repair-bill-list; go to the DMS list only when ALL are DMS bills
+    const jcs = this.d?.rbProformaJcs ?? 0;
+    const link = this.type === 'b2b' && this.d?.proformaInDms && jcs === 0 ? '/repair-bill-list' : this.jcLinks.repairBill;
     this.go(link, { ...this.rangeParams, status: this.d?.proformaStatus || 'Performa created' });
+  }
+  /** 24.12.2026 B2B: where the Proforma count comes from, when both kinds of bills exist */
+  get proformaSplit(): string {
+    const j = this.d?.rbProformaJcs ?? 0, m = this.d?.rbProformaDms ?? 0;
+    return this.type === 'b2b' && j > 0 && m > 0 ? ` (B2B bills ${this.num(j)} · DMS bills ${this.num(m)})` : '';
   }
   /** 24.12.2026 counter bills of the same dates */
   openCounterBill(params: Record<string, string> = this.rangeParams): void { this.go('/counter-bill', params); }
@@ -215,7 +247,12 @@ export abstract class JobCardTypeDashboardBase extends DashboardBase implements 
     const short = (s: string) => (s.length > 28 ? s.slice(0, 27).trimEnd() + '…' : s);
     const stCounts = st.map(x => x.count);
     const stOpt = hBarChart(st.map(x => short(x.label)), stCounts,
-      { name: 'Job Cards', unit: 'jobs', distributed: true, height: Math.max(260, st.length * 30 + 60), onClick: jobs });
+      { name: 'Job Cards', unit: 'jobs', distributed: true, height: Math.max(260, st.length * 30 + 60),
+        // 24.12.2026 a bar opens the job cards of that name; "Others" opens the list of names inside it
+        onClick: (_s, i) => {
+          if (i < 0 || !st[i]) return;
+          if (rest.length && i === st.length - 1) this.zone.run(() => this.openOthers(rest)); else this.openGroup(st[i].label);
+        } });
     stOpt.plotOptions.bar.barHeight = '68%';
     stOpt.plotOptions.bar.dataLabels = { position: 'top' };
     stOpt.dataLabels = { enabled: true, offsetX: 26, textAnchor: 'start',

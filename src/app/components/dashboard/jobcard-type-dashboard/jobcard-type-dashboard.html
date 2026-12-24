@@ -75,7 +75,7 @@
     <a class="db-kpi v-blue" href="javascript:void(0)" (click)="openProforma()">
       <div class="db-kpi-body"><span class="db-kpi-label">Proforma</span>
         <span class="db-kpi-value">{{ d ? num(d.rbProforma) : '…' }}</span>
-        <span class="db-kpi-sub">{{ d ? 'Job cards with Proforma, not billed yet · ' + num(d.rbBilled) + ' billed' : '…' }}</span></div>
+        <span class="db-kpi-sub">{{ d ? 'Job cards with Proforma, not billed yet' + proformaSplit : '…' }}</span></div>
       <span class="db-kpi-icon"><i class="ri-file-list-3-line"></i></span>
       <span class="db-kpi-go">{{ d?.proformaStatus || 'Performa created' }} <i class="ri-arrow-right-line"></i></span>
     </a>

@@ -30,6 +30,8 @@ export class RepairBillList implements OnInit {
   canDownload = false;
 
   locations: LocationName[] = [];
+  /** 24.12.2026 false = no location list for this login (Admin / BG employee): built from the bills shown */
+  private locationsFromApi = false;
 
   repairBillList: any[] = [];
   chassisList: any[] = [];
@@ -112,7 +114,7 @@ export class RepairBillList implements OnInit {
   fetchLocations(): void {
     const dealerCode = this.storageService.getDealerCode();
     this.locationService.getLocationList(dealerCode).subscribe({
-      next: (data: LocationName[]) => { this.locations = data; },
+      next: (data: LocationName[]) => { this.locations = (data || []).filter(l => !!l?.locCode); this.locationsFromApi = this.locations.length > 0; },
       error: (err) => { console.error('Error fetching locations', err); }
     });
   }
@@ -138,6 +140,11 @@ export class RepairBillList implements OnInit {
     this.repairBillService.getAllRepairBillList(payload).subscribe({
       next: (res: any[]) => {
         this.repairBillList = res;
+        // 24.12.2026 no dealer location list (Admin / BG employee): offer the locations of the bills loaded
+        if (!this.locationsFromApi && !this.repairbillsearchModel.serviceLocation) {
+          const codes = [...new Set((res || []).map((x: any) => (x?.locationCode ?? '').toString().trim()).filter((c: string) => !!c))].sort();
+          this.locations = codes.map((c: string) => ({ locareadidNo: 0, locname: c, locCode: c } as LocationName));
+        }
         this.filteredData = this.applyStatus([...res]);
         this.collectionSize = this.filteredData.length;
         this.loader.hide();

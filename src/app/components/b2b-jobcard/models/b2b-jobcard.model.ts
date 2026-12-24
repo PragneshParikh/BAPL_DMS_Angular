@@ -151,6 +151,8 @@ export interface B2BJobCardFilter {
   status?: string | null;
   /** 19.12.2026 dashboard drill-down: open | closed | mtPending */
   statusGroup?: string | null;
+  /** 24.12.2026 dashboard "Job Cards by Service Head" */
+  serviceHead?: string | null;
   pageIndex: number;
   pageSize: number;
 }

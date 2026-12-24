@@ -75,6 +75,8 @@ export class DashboardFilter implements OnChanges {
   @Input() showSelect = false;
   /** 03.12.2026 start date "Select" goes back to (default: 1st of this month). Sales Analytics uses yesterday. */
   @Input() selectFrom: string | null = null;
+  /** 24.12.2026 Overview: picking a From date sets To to the last day of that month (not after today) */
+  @Input() endOfMonth = false;
   @Output() rangeChange = new EventEmitter<DateRange>();
 
   readonly fys: FyOption[] = fyOptions();
@@ -96,6 +98,10 @@ export class DashboardFilter implements OnChanges {
     if (!value) return;
     let from = which === 'from' ? value : this.from;
     let to = which === 'to' ? value : this.to;
+    if (which === 'from' && this.endOfMonth) {
+      const [y, m] = value.split('-').map(Number);
+      to = `${y}-${String(m).padStart(2, '0')}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+    }
     if (to > this.today) to = this.today;
     if (from > to) { if (which === 'from') to = from; else from = to; }
     this.emit(from, to);

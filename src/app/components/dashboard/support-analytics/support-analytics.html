@@ -1,0 +1,140 @@
+<!-- src\app\components\dashboard\support-analytics\support-analytics.html -->
+<!-- 24.12.2026 Support overview: tickets raised in the selected dates -->
+<div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent db-page-head">
+  <div>
+    <h4 class="mb-sm-0">Support Dashboard</h4>
+  </div>
+  <div class="db-head-actions">
+    <button type="button" class="btn btn-light btn-sm border" (click)="load()" [disabled]="loading"><i class="ri-refresh-line me-1" [class.db-spin]="loading"></i>Refresh</button>
+    <a class="btn btn-primary btn-sm" [routerLink]="ticketsLink"><i class="ri-customer-service-2-line me-1"></i>Support Tickets</a>
+  </div>
+</div>
+<app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
+
+@if (failed) {
+  <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>Support tickets could not be loaded. Click Refresh to retry.</div>
+}
+@if (partial) {
+  <div class="alert alert-info py-2"><i class="ri-information-line me-1"></i>Figures are based on the latest {{ num(tickets.length) }} of {{ num(totalCount) }} tickets in this period. Narrow the dates for exact counts.</div>
+}
+
+<div class="row g-4 mb-4 row-cols-1 row-cols-md-2 row-cols-xl-5">
+  <div class="col">
+    <a class="db-kpi v-blue" [routerLink]="ticketsLink">
+      <div class="db-kpi-body"><span class="db-kpi-label">Tickets Raised</span><span class="db-kpi-value">{{ loading ? '…' : num(totalCount) }}</span>
+        <span class="db-kpi-sub">{{ periodLabel }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-ticket-2-line"></i></span>
+      <span class="db-kpi-go">Support Tickets <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col">
+    <a class="db-kpi v-amber" [routerLink]="ticketsLink">
+      <div class="db-kpi-body"><span class="db-kpi-label">Open</span><span class="db-kpi-value">{{ loading ? '…' : num(openTickets.length) }}</span>
+        <span class="db-kpi-sub">{{ num(unassigned) }} not assigned · {{ num(highOpen) }} high priority</span></div>
+      <span class="db-kpi-icon"><i class="ri-time-line"></i></span>
+      <span class="db-kpi-go">Support Tickets <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col">
+    <a class="db-kpi v-red" [routerLink]="ticketsLink">
+      <div class="db-kpi-body"><span class="db-kpi-label">Over TAT</span><span class="db-kpi-value">{{ loading ? '…' : num(overTat) }}</span>
+        <span class="db-kpi-sub">Open for more than {{ tatDays }} days</span></div>
+      <span class="db-kpi-icon"><i class="ri-alarm-warning-line"></i></span>
+      <span class="db-kpi-go">Support Tickets <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col">
+    <a class="db-kpi v-green" [routerLink]="ticketsLink">
+      <div class="db-kpi-body"><span class="db-kpi-label">Resolved / Closed</span><span class="db-kpi-value">{{ loading ? '…' : num(doneTickets.length) }}</span>
+        <span class="db-kpi-sub">{{ resolvedPct }}% of tickets · avg {{ avgCloseDays === null ? '—' : avgCloseDays + ' days' }}</span></div>
+      <span class="db-kpi-icon"><i class="ri-checkbox-circle-line"></i></span>
+      <span class="db-kpi-go">Support Tickets <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+  <div class="col">
+    <a class="db-kpi v-purple" [routerLink]="ticketsLink">
+      <div class="db-kpi-body"><span class="db-kpi-label">Unread Updates</span><span class="db-kpi-value">{{ loading ? '…' : num(unread) }}</span>
+        <span class="db-kpi-sub">Tickets with new activity for you</span></div>
+      <span class="db-kpi-icon"><i class="ri-notification-3-line"></i></span>
+      <span class="db-kpi-go">Support Tickets <i class="ri-arrow-right-line"></i></span>
+    </a>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-8">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-line-chart-line"></i>Tickets Raised vs Finished</h4></div>
+      <div class="card-body db-chart-body">
+        <div #trend class="db-chart db-clickable"></div>
+        @if (!tickets.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No tickets in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-4">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-pie-chart-2-line"></i>Tickets by Status</h4></div>
+      <div class="card-body db-chart-body">
+        <div #byStatus class="db-chart db-clickable"></div>
+        @if (!tickets.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No tickets in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-list-check-2"></i>Tickets by Category</h4></div>
+      <div class="card-body db-chart-body">
+        <div #byCategory class="db-chart db-clickable"></div>
+        @if (!tickets.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No tickets in this period.' }}</div> }
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="card db-card h-100 mb-0">
+      <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-team-line"></i>Open Tickets by Team</h4></div>
+      <div class="card-body db-chart-body">
+        <div #byTeam class="db-chart db-clickable"></div>
+        @if (!openTickets.length) { <div class="db-empty">{{ loading ? 'Loading…' : 'No open tickets.' }}</div> }
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card db-card">
+  <div class="card-header db-card-head">
+    <h4 class="card-title mb-0"><i class="ri-table-line"></i>Open Tickets (oldest first)</h4>
+    <div class="db-search"><i class="ri-search-line"></i>
+      <input type="text" class="form-control" placeholder="Search ticket no, dealer, category, team…" [(ngModel)]="search">
+      <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" (click)="search = ''">Reset</button>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 db-table">
+        <thead>
+          <tr><th>Raised</th><th>Ticket No</th><th>Dealer</th><th>Category</th><th>Team</th><th>Assigned To</th><th>Priority</th><th>Status</th><th class="text-end">Age</th></tr>
+        </thead>
+        <tbody>
+          @for (t of openList; track t.id) {
+            <tr class="db-clickable" (click)="openTicket(t)">
+              <td>{{ day(t.createdAt) }}</td>
+              <td class="fw-medium">{{ t.ticketNumber }}</td>
+              <td><span class="db-cell" [title]="t.dealerName">{{ t.dealerName || t.dealerCode }}</span></td>
+              <td><span class="db-cell" [title]="t.category + (t.subcategory ? ' › ' + t.subcategory : '')">{{ t.category }}{{ t.subcategory ? ' › ' + t.subcategory : '' }}</span></td>
+              <td>{{ t.teamName || '—' }}</td>
+              <td>{{ t.assignedUser?.displayName || 'Not assigned' }}</td>
+              <td><span class="badge" [ngClass]="priorityClass(t.priority)">{{ t.priority }}</span></td>
+              <td>{{ t.status }}</td>
+              <td class="text-end" [class.text-danger]="ageDays(t) > tatDays" [class.fw-semibold]="ageDays(t) > tatDays">{{ ageDays(t) }} d</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="text-center text-muted py-4">{{ loading ? 'Loading…' : 'No open tickets.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
