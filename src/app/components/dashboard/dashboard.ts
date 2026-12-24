@@ -23,6 +23,7 @@ import {
   DashboardSalesService, DealerSales, ModelSales, MonthlySales, SaleSource, VehicleTypeSales
 } from '../../core/services/dashboard-sales.service';
 import { DashboardFilter } from './dashboard-filter';
+import { getDefaultDateRange } from '../../shared/date-range';
 import { MenuService } from '../../core/services/menu-service';
 import { StorageService } from '../../core/services/storage';
 import { DashboardWorkshopService, JobMonthly, JobSource, WorkshopSummary } from '../../core/services/dashboard-workshop.service';
