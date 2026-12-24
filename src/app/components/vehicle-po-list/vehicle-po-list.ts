@@ -13,6 +13,7 @@ import { StorageService } from '../../core/services/storage';
 import { PurchaseService } from '../../core/services/purchase-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { PageTabsService } from '../../core/services/page-tabs.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-vehicle-po-list',
@@ -89,12 +90,9 @@ export class VehiclePoList implements OnInit {
   }
 
   initDefaultDates() {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-
-    // Format as YYYY-MM-DD for input type="date"
-    this.poFilterField.dateTo = to.toISOString().split('T')[0];
-    this.poFilterField.dateFrom = from.toISOString().split('T')[0];
+    const dateRange = getDefaultDateRange();
+    this.poFilterField.dateTo = dateRange.toDate;
+    this.poFilterField.dateFrom = dateRange.fromDate;
   }
 
   loadPOList() {

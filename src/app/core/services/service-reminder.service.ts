@@ -27,7 +27,7 @@ export interface ServiceReminderRow {
 }
 
 export interface ServiceReminderPage {
-  total: number;
+  hasMore: boolean;
   page: number;
   pageSize: number;
   rows: ServiceReminderRow[];
@@ -71,10 +71,10 @@ export class ServiceReminderService {
 
   getNew(
     fromDate: string, toDate: string, dealerCode: string, page: number, pageSize: number,
-    chassisNo = ''
+    chassisNo = '', status = ''
   ): Observable<ServiceReminderPage> {
     return this.http.get<ServiceReminderPage>(`${this.baseUrl}/new`, {
-      params: this.params({ fromDate, toDate, dealerCode, page, pageSize, chassisNo })
+      params: this.params({ fromDate, toDate, dealerCode, page, pageSize, chassisNo, status })
     });
   }
 

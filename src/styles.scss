@@ -98,4 +98,8 @@
     overflow-x: auto;
 }
 
+input[formControlName="search"] {
+    max-width: 22rem;
+}
+
 // #endregion

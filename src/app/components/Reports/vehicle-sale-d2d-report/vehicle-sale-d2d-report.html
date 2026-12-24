@@ -21,12 +21,7 @@
         <!-- Dealer -->
         <div class="col-md-2" *ngIf="isSuperAdmin">
           <label class="form-label mb-1">Dealer</label>
-          <select class="form-select form-select-sm" [(ngModel)]="filter.fromDealerCode">
-            <option [ngValue]="null">All Dealers</option>
-            <option *ngFor="let d of dealers" [value]="d.dealerCode">
-              {{ d.dealerName }}
-            </option>
-          </select>
+          <app-search-select [options]="dealers" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="filter.fromDealerCode"></app-search-select>
         </div>
 
         <!-- Chassis No -->

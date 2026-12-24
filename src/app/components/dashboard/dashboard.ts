@@ -22,11 +22,12 @@ import { ComparisonReportPagedResponse } from '../../ViewModels/models/Comaprisi
 import {
   DashboardSalesService, DealerSales, ModelSales, MonthlySales, SaleSource, VehicleTypeSales
 } from '../../core/services/dashboard-sales.service';
-import { DashboardFilter, monthStart } from './dashboard-filter';
+import { DashboardFilter } from './dashboard-filter';
 import { MenuService } from '../../core/services/menu-service';
 import { StorageService } from '../../core/services/storage';
 import { DashboardWorkshopService, JobMonthly, JobSource, WorkshopSummary } from '../../core/services/dashboard-workshop.service';
 import { DateRange, fmtRange, isoDate } from './dashboard-kit';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 /** 19.12.2026 job card pages the WorkShop overview opens */
 const WS_LINKS = {
@@ -72,8 +73,9 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
   readonly links = DASHBOARD_LINKS;
   /** Selected range (yyyy-MM-dd) - default this month (1st - today). */
-  from = monthStart();
-  to = isoDate(new Date());
+  private readonly defaultDateRange = getDefaultDateRange();
+  from = this.defaultDateRange.fromDate;
+  to = this.defaultDateRange.toDate;
 
   loading = false;
   lastUpdated: Date | null = null;
@@ -322,7 +324,10 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       else if (withHistorical && r.dismiss === Swal.DismissReason.cancel) this.goTo(WS_LINKS.historical, params);
     });
   }
-  openWsMonth(): void { this.askJobList({ fromDate: monthStart(), toDate: isoDate(new Date()) }, false, 'Open this month\'s job cards'); }
+  openWsMonth(): void {
+    const dateRange = getDefaultDateRange();
+    this.askJobList({ fromDate: dateRange.fromDate, toDate: dateRange.toDate }, false, 'Open this month\'s job cards');
+  }
   openWsList(): void { this.askJobList(this.rangeParams); }
   /** 19.12.2026 Open / Closed cards: the list shows only those job cards (same rules as the count) */
   openWsStatus(status: 'open' | 'closed'): void {
@@ -434,7 +439,10 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   get modelCount(): number { return this.modelStock?.modelNames?.length ?? 0; }
 
   /** 1st of this month - today (local dates) */
-  get monthRange(): DateRange { return { from: monthStart(), to: isoDate(new Date()) }; }
+  get monthRange(): DateRange {
+    const dateRange = getDefaultDateRange();
+    return { from: dateRange.fromDate, to: dateRange.toDate };
+  }
   get monthLabel(): string { return new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }); }
   get monthUnits(): number | null { return this.monthSale ? this.monthSale.grandTotal?.totalUnitsSold ?? 0 : null; }
   get monthValue(): number | null { return this.monthSale ? this.monthSale.grandTotal?.totalFinalAmount ?? 0 : null; }

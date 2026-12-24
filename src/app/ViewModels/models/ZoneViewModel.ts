@@ -23,7 +23,7 @@ export interface ZoneDealerViewModel {
   stateName:    string;
   /** 26.11.2026 DealerMaster.IsActive */
   isActive?:    boolean;
-  /** 26.11.2026 'Zone Master' (own row in zone_master) | 'State' (dealer's state is in this zone) */
+  /** 'Zone Master' | 'State' | 'No Zone' (dealer state is not mapped to any zone) */
   source?:      string;
 }
 

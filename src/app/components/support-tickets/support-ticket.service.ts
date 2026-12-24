@@ -13,6 +13,9 @@ import {
   CreateSupportTicketResponse,
   UpdateSupportTicketResponse,
   SupportTicketCategoryMaster,
+  CreateDealerChallanRequest,
+  DealerChallanPartOption,
+  DealerChallanVehicle,
   SupportTicketNotificationItem,
   ApplicationPermissionOption,
   ApplicationPermissionRequest
@@ -73,18 +76,43 @@ export class SupportTicketService {
   getTickets(
     page = 1,
     pageSize = 100,
-    filters: { dealerCode?: string; fromDate?: string; toDate?: string; search?: string } = {}
+    filters: { dealerCode?: string; fromDate?: string; toDate?: string; search?: string; subcategory?: string } = {}
   ): Observable<SupportTicketPage> {
     let params = new HttpParams().set('page', page).set('pageSize', pageSize);
     if (filters.dealerCode) params = params.set('dealerCode', filters.dealerCode);
     if (filters.fromDate) params = params.set('fromDate', filters.fromDate);
     if (filters.toDate) params = params.set('toDate', filters.toDate);
     if (filters.search) params = params.set('search', filters.search);
+    if (filters.subcategory) params = params.set('subcategory', filters.subcategory);
     return this.http.get<SupportTicketPage>(this.baseUrl, { params });
   }
 
   getTicketById(ticketId: string): Observable<SupportTicket> {
     return this.http.get<SupportTicket>(`${this.baseUrl}/${ticketId}`);
+  }
+
+  getDealerChallanDealers(): Observable<SupportTicketDealerOption[]> {
+    return this.http.get<SupportTicketDealerOption[]>(`${this.baseUrl}/dc-info/dealers`);
+  }
+
+  getDealerChallanChassis(dealerCode: string, search: string): Observable<{ chassisNo: string }[]> {
+    let params = new HttpParams().set('dealerCode', dealerCode);
+    if (search.trim()) params = params.set('search', search.trim());
+    return this.http.get<{ chassisNo: string }[]>(`${this.baseUrl}/dc-info/chassis`, { params });
+  }
+
+  getDealerChallanVehicle(dealerCode: string, chassisNo: string): Observable<DealerChallanVehicle> {
+    const params = new HttpParams().set('dealerCode', dealerCode).set('chassisNo', chassisNo);
+    return this.http.get<DealerChallanVehicle>(`${this.baseUrl}/dc-info/vehicle`, { params });
+  }
+
+  getDealerChallanParts(search: string): Observable<DealerChallanPartOption[]> {
+    const params = new HttpParams().set('search', search.trim());
+    return this.http.get<DealerChallanPartOption[]>(`${this.baseUrl}/dc-info/parts`, { params });
+  }
+
+  createDealerChallan(request: CreateDealerChallanRequest): Observable<CreateSupportTicketResponse> {
+    return this.http.post<CreateSupportTicketResponse>(`${this.baseUrl}/dc-info`, request);
   }
 
   updateTicketDetails(
@@ -182,11 +210,12 @@ export class SupportTicketService {
   decideApproval(
     ticketId: string,
     decision: 'Approved' | 'Rejected',
-    note: string | null
+    note: string | null,
+    assignedUserId: string | null = null
   ): Observable<UpdateSupportTicketResponse> {
     return this.http.patch<UpdateSupportTicketResponse>(
       `${this.baseUrl}/${ticketId}/approval`,
-      { decision, note }
+      { decision, note, assignedUserId }
     );
   }
 

@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
@@ -12,11 +13,12 @@ import {
 } from '../../../core/services/historical-repair-bill';
 import * as XLSX from 'xlsx';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-historical-repair-bill',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule, SearchSelect],
   templateUrl: './historical-repair-bill.html',
   styleUrl: './historical-repair-bill.scss'
 })
@@ -48,10 +50,11 @@ export class HistoricalRepairBill implements OnInit, OnDestroy {
     private storageService: StorageService,
     private api: HistoricalRepairBillService
   ) {
+    const dateRange = getDefaultDateRange();
     this.filterForm = this.fb.group({
       dealerCode: [''],
-      fromDate: [this.getDefaultFromDate()],
-      toDate: [this.toDateInputString(new Date())],
+      fromDate: [dateRange.fromDate],
+      toDate: [dateRange.toDate],
       chassisNo: ['']
     });
   }
@@ -79,8 +82,7 @@ export class HistoricalRepairBill implements OnInit, OnDestroy {
   }
 
   private getDefaultFromDate(): string {
-    const d = new Date();
-    return this.toDateInputString(new Date(d.getFullYear(), d.getMonth(), 1));
+    return getDefaultDateRange().fromDate;
   }
 
   private toDateInputString(date: Date): string {
@@ -148,10 +150,11 @@ export class HistoricalRepairBill implements OnInit, OnDestroy {
   }
 
   onReset(): void {
+    const dateRange = getDefaultDateRange();
     this.filterForm.patchValue({
       dealerCode: this.isDealer ? this.loggedInDealerCode : '',
-      fromDate: this.getDefaultFromDate(),
-      toDate: this.toDateInputString(new Date()),
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
       chassisNo: ''
     });
     this.pageIndex = 1;

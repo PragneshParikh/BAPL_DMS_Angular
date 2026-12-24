@@ -17,6 +17,7 @@ import { IssueTypes } from '../../../constant';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-repair-bill-report',
   standalone: true,
@@ -227,12 +228,7 @@ export class RepairBillReportComponent implements OnInit, OnDestroy {
   }
 
   private setDefaultDates(): void {
-    const today = new Date();
-    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.formatDateForInput(firstOfMonth),
-      toDate: this.formatDateForInput(today)
-    }, { emitEvent: false });
+    this.filterForm.patchValue(getDefaultDateRange(), { emitEvent: false });
   }
 
   private formatDateForInput(date: Date): string {

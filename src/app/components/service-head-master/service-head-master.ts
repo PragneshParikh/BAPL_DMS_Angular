@@ -287,6 +287,12 @@ export class ServiceHeadMaster implements OnInit {
     this.page = 1;
     this.refreshGrid();
   }
+
+  resetFilters(): void {
+    this.searchText = '';
+    this.page = 1;
+    this.applySearch();
+  }
   //end
 
   refreshGrid(): void {

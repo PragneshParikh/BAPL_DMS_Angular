@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\employee-master\employee-master-list\employee-master-list.ts
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -18,13 +19,11 @@ import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-employee-master-list',
-  imports: [
-    CommonModule,
+  imports: [CommonModule,
     RouterLink,
     FormsModule,
     EmployeeMasterComponent,
-    NgbTooltipModule
-  ],
+    NgbTooltipModule, SearchSelect],
   templateUrl: './employee-master-list.html',
   styleUrl: './employee-master-list.scss',
 })
@@ -165,6 +164,11 @@ export class EmployeeMasterList
   }
 
   onDealerFilterChange(): void {
+    this.applyDealerFilter();
+  }
+
+  resetFilters(): void {
+    this.selectedDealerCode = '';
     this.applyDealerFilter();
   }
 

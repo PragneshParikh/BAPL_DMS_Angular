@@ -83,6 +83,10 @@
           <div class="d-flex flex-wrap gap-2 mt-3">
             <button type="button" class="btn btn-primary btn-sm" (click)="onSearch()">Search</button>
             <button type="button" class="btn btn-primary btn-sm" (click)="onReset()">Reset</button>
+            <button *ngIf="canDownload" type="button" class="btn btn-outline-success btn-sm"
+              (click)="exportToExcel()" [disabled]="exporting || isLoading">
+              {{ exporting ? 'Exporting...' : 'Download Excel' }}
+            </button>
             <button *ngIf="canCreate" type="button" class="btn btn-success btn-sm ms-auto" (click)="onAddNew()">+ New Estimate</button>
           </div>
         </form>

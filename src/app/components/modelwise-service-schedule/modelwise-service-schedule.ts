@@ -153,6 +153,13 @@ export class ModelwiseServiceSchedule {
       error: err => console.error(err)
     });
   }
+
+  resetFilters(): void {
+    this.searchModelId = '';
+    this.searchDate = '';
+    this.page = 1;
+    this.loadList();
+  }
   generateRows() {
     const count = Number(this.noOfServices);
 

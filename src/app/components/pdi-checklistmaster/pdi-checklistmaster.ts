@@ -336,6 +336,13 @@ export class PdiChecklistmaster implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchText = '';
+    this.page = 1;
+    this.loadPdiChecklistList();
+  }
+
   savePdiChecklistmaster(form: any) {
     if (form.invalid) return;
     const payload = {

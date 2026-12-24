@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 //src\app\components\b2b-jobcard\add-b2b-jobcard\add-b2b-jobcard.ts
 // B2B Job Card add / view / edit (/b2bjobcards/add, /b2bjobcards/:id - MenuMaster 160).
 // 25.11.2026: same layout as the B2C form (/job-card-addForm): Job Basic Information (job details left, customer details
@@ -61,7 +62,7 @@ interface B2BEstimatePrefill {
 @Component({
   selector: 'app-add-b2b-jobcard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgbDropdownModule],
+  imports: [CommonModule, FormsModule, RouterModule, NgbDropdownModule, SearchSelect],
   templateUrl: './add-b2b-jobcard.html',
   styleUrl: './add-b2b-jobcard.scss',
 })
@@ -815,7 +816,6 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
 
   private applyHistoryToServiceSchedules(): void {
     if (!this.serviceSchedules.length) return;
-    const knownDealer = this.history.find(row => (row.dealerName || row.dealerCode || '').trim());
     this.serviceSchedules = this.serviceSchedules.map(schedule => {
       const serviceType = this.normalizeScheduleModel(schedule.serviceType);
       const completed = serviceType
@@ -827,7 +827,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
         : undefined;
       return {
         ...schedule,
-        dealerName: completed?.dealerName || completed?.dealerCode || knownDealer?.dealerName || knownDealer?.dealerCode || '',
+        dealerName: completed?.dealerName || completed?.dealerCode || '',
         ...(completed ? { serviceStatus: 'Availed' as const, jobDate: completed.createdAt || null } : {})
       };
     });

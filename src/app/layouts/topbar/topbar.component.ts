@@ -517,6 +517,7 @@ export class TopbarComponent implements OnInit, OnDestroy {
   /** Linked pages across modules that this login has rights to (no duplicates). */
   private searchablePages(): SearchHit[] {
     const rights = (this.storageService.getMenuRights() ?? []) as any[];
+    const canViewDcInfoApproval = this.storageService.canViewDcInfoApproval();
     const allowed = new Set<number>(
       (Array.isArray(rights) ? rights : [])
         .filter(r => r && typeof r.subMenuId === 'number' && Number(r.permission) > 0)
@@ -529,23 +530,38 @@ export class TopbarComponent implements OnInit, OnDestroy {
       for (const item of items ?? []) {
         const label = (item.label ?? item.menuName ?? item.name ?? item.title ?? item.Label ?? '').toString().trim();
         const link = item.link ?? item.url ?? item.route ?? item.path ?? item.pathName ?? item.Link ?? null;
+        const normalizedLink = typeof link === 'string'
+          ? (link.startsWith('/') ? link : `/${link}`)
+          : '';
         const module = item.module ?? item.moduleName ?? item.Module ?? inheritedModule;
         const rawId = item.id ?? item.menuId ?? item.Id;
         const id = typeof rawId === 'number' ? rawId : null;
         const children = item.subItems ?? item.subMenus ?? item.subMenu ?? item.children ?? item.SubItems;
 
-        const rightOk = !checkRights || link === '/' || (id !== null && allowed.has(id));
+        const rightOk = !checkRights || link === '/' || (id !== null && allowed.has(id)) ||
+          (normalizedLink === '/dealer-challan-approval' && canViewDcInfoApproval);
         if (label && link && !item.isTitle && !item.IsTitle && rightOk) {
           const key = `${link}|${label}`.toLowerCase();
           if (!seen.has(key)) {
             seen.add(key);
-            out.push({ key, id, label, link: link.startsWith('/') ? link : '/' + link, module, parent });
+            out.push({ key, id, label, link: normalizedLink, module, parent });
           }
         }
         if (Array.isArray(children) && children.length) walk(children, label || parent, module);
       }
     };
     walk(this.menuList, null);
+    if (canViewDcInfoApproval &&
+        !out.some(page => page.link.replace(/\/+$/, '') === '/dealer-challan-approval')) {
+      out.push({
+        key: '/dealer-challan-approval|dc info approval',
+        id: 188,
+        label: 'DC Info Approval',
+        link: '/dealer-challan-approval',
+        module: 'WorkShop',
+        parent: 'BG Warranty'
+      });
+    }
     return out;
   }
 

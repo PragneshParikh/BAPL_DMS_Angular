@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 //src\app\components\b2b-jobcard\b2b-jobcard.ts
 // B2B Job Card list (/b2bjobcards, MenuMaster 160) - 24.11.2026. Same layout as the B2C /job-card list; data from the
 // JobCardScanner database through api/b2b-jobcard (B2BJobcardService). B2C job cards are not shown here.
@@ -11,12 +12,13 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { B2BJobcardService } from './services/b2b-jobcard.service';
 import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
+import { getDefaultDateRange } from '../../shared/date-range';
 import { B2B_STATUSES, B2BDealer, B2BJobCardFilter, B2BJobCardListRow, B2BWorkshop } from './models/b2b-jobcard.model';
 
 @Component({
   selector: 'app-b2b-jobcard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgbPaginationModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, RouterModule, NgbPaginationModule, NgbTooltipModule, SearchSelect],
   templateUrl: './b2b-jobcard.html',
   styleUrl: './b2b-jobcard.scss',
 })
@@ -64,9 +66,9 @@ export class B2BJobcard implements OnInit {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
 
-    const today = new Date();
-    this.filter.fromDate = this.drill.from ?? this.fmt(new Date(today.getFullYear(), today.getMonth(), 1));
-    this.filter.toDate = this.drill.to ?? this.fmt(today);
+    const dateRange = getDefaultDateRange();
+    this.filter.fromDate = this.drill.from ?? dateRange.fromDate;
+    this.filter.toDate = this.drill.to ?? dateRange.toDate;
     this.filter.statusGroup = this.drill.status;
 
     if (this.isAdmin) {
@@ -77,10 +79,6 @@ export class B2BJobcard implements OnInit {
     }
     this.loadWorkshops();
     this.load();
-  }
-
-  private fmt(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   loadWorkshops(): void {
@@ -114,10 +112,10 @@ export class B2BJobcard implements OnInit {
 
   reset(): void {
     const dealerCode = this.filter.dealerCode;
-    const today = new Date();
+    const dateRange = getDefaultDateRange();
     this.filter = {
       pageIndex: 1, pageSize: this.filter.pageSize, dealerCode, serviceLocationCode: '', status: null, statusGroup: null,
-      fromDate: this.fmt(new Date(today.getFullYear(), today.getMonth(), 1)), toDate: this.fmt(today)
+      fromDate: dateRange.fromDate, toDate: dateRange.toDate
     };
     this.load();
   }

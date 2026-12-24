@@ -12,6 +12,8 @@ import {
 } from '../../../ViewModels/models/model-wise-sale-countModel';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 @Component({
   selector: 'app-model-wise-sale-report',
   standalone: true,
@@ -51,6 +53,7 @@ export class ModelWiseSaleReportComponent implements OnInit {
   grandTotal = 0;
 
   isLoading = false;
+  exporting = false;
 
   isDealerUser = false;
 
@@ -70,15 +73,8 @@ export class ModelWiseSaleReportComponent implements OnInit {
   }
 
   initDates(): void {
-    const today    = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.toISO(firstDay),
-      toDate:   this.toISO(today)
-    });
+    this.filterForm.patchValue(getDefaultDateRange());
   }
-
-  toISO(d: Date): string { return d.toISOString().split('T')[0]; }
 
   private checkIsDealerUser(): boolean {
     try {
@@ -159,34 +155,37 @@ export class ModelWiseSaleReportComponent implements OnInit {
     return this.columnTotals?.[model] || 0;
   }
 
-  exportToCSV(): void {
-    if (!this.rows.length) return;
+  async exportToExcel(): Promise<void> {
+    if (this.exporting) return;
+    if (!this.rows.length) {
+      window.alert('There are no rows to export.');
+      return;
+    }
 
-    const headers = ['Dealer Code', 'Dealer Name', ...this.modelNames, 'Total'];
+    this.exporting = true;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    try {
+      const headers = ['Dealer Code', 'Dealer Name', ...this.modelNames, 'Total'];
 
-    // CSV export intentionally uses raw counts (including 0), not the
-    // blanked-out display value from cell().
-    const rows = this.rows.map(r => [
-      r.dealerCode,
-      r.dealerName,
-      ...this.modelNames.map(m => r.modelCounts?.[m] || 0),
-      r.total
-    ]);
+      const rows = this.rows.map(r => [
+        r.dealerCode,
+        r.dealerName,
+        ...this.modelNames.map(m => r.modelCounts?.[m] || 0),
+        r.total
+      ]);
 
-    const totalsRow = [
-      '', 'Grand Total',
-      ...this.modelNames.map(m => this.columnTotal(m)),
-      this.grandTotal
-    ];
-
-    const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
-    const csv = [headers, ...rows, totalsRow].map(r => r.map(esc).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `ModelWiseSaleReport_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+      const totalsRow = [
+        '', 'Grand Total',
+        ...this.modelNames.map(m => this.columnTotal(m)),
+        this.grandTotal
+      ];
+      const { fromDate, toDate } = this.filterForm.getRawValue();
+      exportExcelFile(headers, [...rows, totalsRow], `ModelWiseSaleReport_${fromDate}_to_${toDate}.xlsx`, 'Model Wise Sales');
+    } catch (error) {
+      console.error('Failed to export model-wise sale report.', error);
+      window.alert('Unable to export Excel file.');
+    } finally {
+      this.exporting = false;
+    }
   }
 }

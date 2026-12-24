@@ -197,6 +197,13 @@ export class HsnCodeMaster implements OnInit {
     const value = this.searchTerm?.trim() || '';
     this.searchSubject.next(value);
   }
+
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.searchSubject.next('');
+  }
+
   openAddModal() {
     this.isDuplicateHSN = false;
 

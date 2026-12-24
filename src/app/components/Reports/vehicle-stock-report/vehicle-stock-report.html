@@ -27,22 +27,7 @@
               Dealer Name
           </label>
 
-          <select
-              formControlName="dealerCode"
-              class="form-select form-select-sm">
-
-              <option value="">
-                  All
-              </option>
-
-              <option
-                  *ngFor="let dealer of dealerList"
-                  [value]="dealer.dealerCode">
-
-                  {{ dealer.dealerName }}
-              </option>
-
-          </select>
+          <app-search-select [options]="dealerList" allLabel="All" [allowAll]="true" placeholder="Dealer code or name..." formControlName="dealerCode"></app-search-select>
 
       </div>        
       
@@ -192,8 +177,9 @@
               Reset
           </button>
 
-          <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload" (click)="exportToCSV()">
-              <i class="ri-file-excel-2-line"></i>
+          <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
+            (click)="exportToExcel()" [disabled]="isLoading || exporting">
+              {{ exporting ? 'Exporting...' : 'Download Excel' }}
           </button>
 
       </div>

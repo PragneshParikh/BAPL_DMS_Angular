@@ -51,6 +51,9 @@
             {{ loading ? 'Searching...' : 'Search' }}
           </button>
         </div>
+        <div class="col-md-2">
+          <button class="btn btn-outline-secondary btn-sm w-100" (click)="resetFilters()" [disabled]="loading">Reset</button>
+        </div>
       </div>
     </div>
   </div>

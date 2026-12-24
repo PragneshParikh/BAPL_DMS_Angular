@@ -7,6 +7,7 @@ import {
   HistoricalJobReportRequest
 } from '../../../core/services/historical-job-report';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 interface Col {
   key: string;
@@ -22,8 +23,9 @@ interface Col {
   styleUrl: './historical-job-report.scss'
 })
 export class HistoricalJobReport implements OnInit {
-  fromDate = this.fyStart();
-  toDate = this.fmt(new Date());
+  private defaultDateRange = getDefaultDateRange();
+  fromDate = this.defaultDateRange.fromDate;
+  toDate = this.defaultDateRange.toDate;
 
   rows: any[] = [];
   totalCount = 0;
@@ -78,12 +80,6 @@ export class HistoricalJobReport implements OnInit {
     return `${d.getFullYear()}-${m}-${day}`;
   }
 
-  private fyStart(): string {
-    const t = new Date();
-    const y = t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1;
-    return `${y}-04-01`;
-  }
-
   private buildReq(): HistoricalJobReportRequest {
     const trimmed = this.searchText?.trim();
     return {
@@ -116,6 +112,16 @@ export class HistoricalJobReport implements OnInit {
   }
 
   onSearch() { this.page = 1; this.search(); }
+
+  resetFilters(): void {
+    this.defaultDateRange = getDefaultDateRange();
+    this.fromDate = this.defaultDateRange.fromDate;
+    this.toDate = this.defaultDateRange.toDate;
+    this.searchText = '';
+    this.page = 1;
+    this.pageSize = 10;
+    this.search();
+  }
 
   search() {
     if (this.fromDate > this.toDate) {

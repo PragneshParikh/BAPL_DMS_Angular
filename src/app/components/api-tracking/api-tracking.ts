@@ -10,6 +10,7 @@ import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { APIUniqueList } from '../../constant';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-api-tracking',
@@ -41,13 +42,7 @@ export class ApiTracking implements OnInit {
   apiUniqueRequired = false;
   selectedStatus: string = '';
   searchCriteria: string = '';
-  dateRange: { from: Date; to: Date } = (() => {
-    const today = new Date();
-    return {
-      from: new Date(today.getFullYear(), today.getMonth(), 1),
-      to: today
-    };
-  })();
+  dateRange: { from: Date; to: Date } = this.getDefaultDateRange();
 
   //#region sorting variables
   sortColumn: string = 'colorname';
@@ -69,6 +64,14 @@ export class ApiTracking implements OnInit {
     private menuAccess: MenuAccessService
   ) {
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
+  }
+
+  private getDefaultDateRange(): { from: Date; to: Date } {
+    const dateRange = getDefaultDateRange();
+    return {
+      from: new Date(`${dateRange.fromDate}T00:00:00`),
+      to: new Date(`${dateRange.toDate}T00:00:00`)
+    };
   }
 
   ngOnInit() {
@@ -118,6 +121,18 @@ export class ApiTracking implements OnInit {
 
     });
 
+  }
+
+  resetFilters(): void {
+    this.dateRange = this.getDefaultDateRange();
+    this.selectedEndPoint = '';
+    this.searchCriteria = '';
+    this.selectedStatus = '';
+    this.apiUniqueRequired = false;
+    this.dataSource = [];
+    this.pagedData = [];
+    this.collectionSize = 0;
+    this.page = 1;
   }
 
   openPayload(RowPayloadModel: any, data: any) {

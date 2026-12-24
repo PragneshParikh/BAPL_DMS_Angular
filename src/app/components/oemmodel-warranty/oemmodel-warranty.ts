@@ -11,6 +11,7 @@ import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { SearchDebouncer } from '../../shared/search/table-search';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-oemmodel-warranty',
   imports: [CommonModule,
@@ -35,7 +36,7 @@ export class OemmodelWarranty {
 sortDirection: { [key: string]: boolean } = {};
   page = 1;
   pageSize = 10;
-today: string = new Date().toISOString().split('T')[0];
+today: string = getDefaultDateRange().toDate;
   searchTerm = '';
   private searchDebounce = new SearchDebouncer(200);   // search runs as you type (one request per pause)
 
@@ -63,17 +64,9 @@ today: string = new Date().toISOString().split('T')[0];
   }
 
   setDefaultDates(): void {
-  const today = new Date();
-
-  const toDate = new Date(today);
-  const fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
-
-  this.filter.effectiveDateTo = this.formatDate(toDate);
-  this.filter.effectiveDateFrom = this.formatDate(fromDate);
-  //this.loadData();
-}
-formatDate(date: Date): string {
-  return date.toISOString().split('T')[0]; // required for Flatpickr
+    const dateRange = getDefaultDateRange();
+    this.filter.effectiveDateFrom = dateRange.fromDate;
+    this.filter.effectiveDateTo = dateRange.toDate;
 }
   //  Load Data from API
  loadData(): void {

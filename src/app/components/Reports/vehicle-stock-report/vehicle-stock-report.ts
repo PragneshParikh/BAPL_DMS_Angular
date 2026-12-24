@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import {
     Component,
     OnInit
@@ -22,16 +23,17 @@ import {
     VehicleStockReportViewModel
 } from '../../../ViewModels/models/vehicle-stock-report.model';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { firstValueFrom } from 'rxjs';
 @Component({
     selector: 'app-vehicle-stock-report',
 
     standalone: true,
 
-    imports: [
-        CommonModule,
+    imports: [CommonModule,
         FormsModule,
-        ReactiveFormsModule
-    ],
+        ReactiveFormsModule, SearchSelect],
 
     templateUrl:
         './vehicle-stock-report.html',
@@ -73,6 +75,7 @@ export class VehicleStockReportComponent
     private static readonly MAX_CHASSIS_SUGGESTIONS = 20;
 
     isLoading: boolean = false;
+    exporting = false;
 
     // NEW — surfaced when loadReport() fails, so a broken request shows
     // something actionable instead of an indefinite "Loading..." with
@@ -172,24 +175,11 @@ get pageNumbers(): number[] {
     // =====================================================
 
     private getDefaultFromDate(): string {
-        const now = new Date();
-        return this.toDateInputString(new Date(now.getFullYear(), now.getMonth(), 1));
+        return getDefaultDateRange().fromDate;
     }
 
     private getDefaultToDate(): string {
-        return this.toDateInputString(new Date());
-    }
-
-    // Formats a Date as 'YYYY-MM-DD' in LOCAL time (not UTC), so it binds
-    // correctly to <input type="date"> and matches what the user's
-    // clock/calendar says "today" is — distinct from formatDate() below,
-    // which formats dates for on-screen display (en-IN, DD/MM/YYYY-style),
-    // not for form control values.
-    private toDateInputString(date: Date): string {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
+        return getDefaultDateRange().toDate;
     }
 
     // =====================================================
@@ -542,5 +532,82 @@ nextPage(): void {
         );
 
         link.click();
+    }
+
+    async exportToExcel(): Promise<void> {
+        if (this.exporting || this.isLoading) return;
+        if (!this.totalRecords) {
+            window.alert('There are no rows to export for the selected filters.');
+            return;
+        }
+
+        this.exporting = true;
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        try {
+            const pageSize = 1000;
+            const filter = this.filterForm.getRawValue();
+            const firstPage = await firstValueFrom(this.reportService.getVehicleStockReport({
+                ...filter,
+                pageIndex: 1,
+                pageSize
+            }));
+            const rows = [...(firstPage.data ?? [])];
+            const totalRecords = firstPage.totalRecords ?? rows.length;
+
+            for (let pageIndex = 2; rows.length < totalRecords; pageIndex++) {
+                const response = await firstValueFrom(this.reportService.getVehicleStockReport({
+                    ...filter,
+                    pageIndex,
+                    pageSize
+                }));
+                const pageRows = response.data ?? [];
+                if (!pageRows.length) {
+                    throw new Error(`Vehicle stock export ended before all ${totalRecords} rows were retrieved.`);
+                }
+                rows.push(...pageRows);
+            }
+
+            if (rows.length !== totalRecords) {
+                throw new Error(`Expected ${totalRecords} vehicle stock rows but received ${rows.length}.`);
+            }
+
+            const headers = [
+                'SR NO', 'DEALER CODE', 'DEALER NAME', 'MODEL CODE', 'MODEL NAME',
+                'OEM MODEL', 'COLOR', 'CHASSIS NO', 'MOTOR NO', 'BATTERY NO',
+                'INVOICE NO', 'DISPATCH DATE', 'RECEIVE DATE', 'STOCK STATUS',
+                'VEHICLE STATUS', 'LOCATION', 'DAYS IN STOCK'
+            ];
+            const exportRows = rows.map((row, index) => [
+                index + 1,
+                row.dealerCode,
+                row.dealerName,
+                row.modelCode,
+                row.modelName,
+                row.oemModelName,
+                row.colorName,
+                row.chassisNo,
+                row.motorNo,
+                row.batteryNo,
+                row.invoiceNo,
+                this.formatDate(row.dispatchDate),
+                this.formatDate(row.receiveDate),
+                row.stockStatus,
+                row.vehicleStatus,
+                row.currentLocation,
+                row.daysInStock
+            ]);
+            const { fromDate, toDate } = this.filterForm.getRawValue();
+            exportExcelFile(
+                headers,
+                exportRows,
+                `VehicleStockReport_${fromDate || 'all'}_to_${toDate || 'all'}.xlsx`,
+                'Vehicle Stock'
+            );
+        } catch (error) {
+            console.error('Failed to export vehicle stock report.', error);
+            window.alert('Unable to export all vehicle stock rows. Please try again.');
+        } finally {
+            this.exporting = false;
+        }
     }
 }

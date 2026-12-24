@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { LineOrderReportService } from '../../../core/services/line-order-report.service';
 import { LineOrderReportRequest } from '../../../ViewModels/models/line-order-report.model';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 interface Col {
   key: string;
@@ -21,8 +22,9 @@ interface Col {
 export class LineOrderReport implements OnInit {
   //lineType: 'Labour' | 'Part' = 'Labour';
   lineType: 'All' | 'Labour' | 'Part' = 'All';
-  fromDate = this.fyStart();
-  toDate = this.fmt(new Date());
+  private defaultDateRange = getDefaultDateRange();
+  fromDate = this.defaultDateRange.fromDate;
+  toDate = this.defaultDateRange.toDate;
   chassisNo = '';
 
   rows: any[] = [];
@@ -80,12 +82,6 @@ export class LineOrderReport implements OnInit {
     return `${d.getFullYear()}-${m}-${day}`;
   }
 
-  private fyStart(): string {
-    const t = new Date();
-    const y = t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1;
-    return `${y}-04-01`;
-  }
-
   private buildReq(): LineOrderReportRequest {
     return {
       lineType: this.lineType,
@@ -121,6 +117,17 @@ export class LineOrderReport implements OnInit {
   }
 
   onSearch() { this.chassisNo = this.chassisNo.trim(); this.page = 1; this.search(); }
+
+  resetFilters(): void {
+    this.lineType = 'All';
+    this.defaultDateRange = getDefaultDateRange();
+    this.fromDate = this.defaultDateRange.fromDate;
+    this.toDate = this.defaultDateRange.toDate;
+    this.chassisNo = '';
+    this.page = 1;
+    this.pageSize = 10;
+    this.search();
+  }
 
   search() {
     if (this.fromDate > this.toDate) {

@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
@@ -13,11 +14,13 @@ import {
   PartsDispatch
 } from '../../../core/services/parts-dispatch';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 
 @Component({
   selector: 'app-part-dispatch-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule, SearchSelect],
   templateUrl: './part-dispatch-report.html',
   providers: [ReportService]
 })
@@ -99,9 +102,7 @@ export class PartDispatchReportComponent implements OnInit {
   }
 
   initDates(): void {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({ fromDate: this.toISO(firstDay), toDate: this.toISO(today) });
+    this.filterForm.patchValue(getDefaultDateRange());
   }
 
   toISO(d: Date): string {
@@ -198,12 +199,17 @@ export class PartDispatchReportComponent implements OnInit {
     return v == null ? '0' : new Intl.NumberFormat('en-IN').format(v);
   }
 
-  async exportToCSV(): Promise<void> {
-    if (!this.totals?.totalRecords || this.exporting) return;
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.isLoading) return;
     this.exporting = true;
     try {
-      const res = await firstValueFrom(this.api.getReport(this.buildFilter(1, 100000)));
+      const filter = this.buildFilter(1, 100000);
+      const res = await firstValueFrom(this.api.getReport(filter));
       const rows = res?.data ?? [];
+      if (!rows.length) {
+        window.alert('There are no rows to export for the selected filters.');
+        return;
+      }
       const headers = [
         'Sr No', 'Invoice Date', 'Invoice No', 'Dealer Code', 'Dealer Name', 'Dealer City', 'Dealer State',
         'Location Code', 'Location Name', 'Part No', 'Item Name', 'HSN Code', 'Qty', 'Rate', 'MRP',
@@ -237,16 +243,15 @@ export class PartDispatchReportComponent implements OnInit {
         x.source,
         x.isSold ? 'Sold' : 'Not Sold'
       ]);
-      const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
-      const csv = [headers, ...data].map(r => r.map(esc).join(',')).join('\r\n');
-      const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `PartDispatchReport_${this.toISO(new Date())}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+     exportExcelFile(
+       headers,
+       data,
+       `PartDispatchReport_${filter.fromDate || 'all'}_to_${filter.toDate || 'all'}.xlsx`,
+       'Part Dispatch'
+     );
     } catch (err) {
       console.error('Part dispatch export error', err);
+      this.errorMessage = 'Unable to export the part dispatch report.';
     } finally {
       this.exporting = false;
     }

@@ -7,11 +7,14 @@ import {
   InvoiceDispatchService,
   InvoiceDispatchFilter
 } from '../../core/services/invoice-dispatchservice';
+import { DealerService } from '../../core/services/dealer-service';
+import { SearchSelect } from '../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-part-invoice-dispatch',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbPaginationModule],
+  imports: [CommonModule, FormsModule, NgbPaginationModule, SearchSelect],
   templateUrl: './part-invoice-dispatch.html'
 })
 export class PartInvoiceDispatch implements OnInit {
@@ -22,17 +25,33 @@ export class PartInvoiceDispatch implements OnInit {
   pageSize = 25;
 
   dealerCode: string | null = null;
+  dealers: any[] = [];
   fromDate: string | null = null;
   toDate: string | null = null;
 
   isLoading = false;
   errorMessage: string | null = null;
+  dealerOptionsError: string | null = null;
 
-  constructor(private invoiceDispatchService: InvoiceDispatchService) { }
+  constructor(
+    private invoiceDispatchService: InvoiceDispatchService,
+    private dealerService: DealerService
+  ) { }
 
   ngOnInit(): void {
     this.setDefaultDates();
+    this.loadDealers();
     this.loadList();
+  }
+
+  private loadDealers(): void {
+    this.dealerService.getDealerDropdown(null).subscribe({
+      next: response => this.dealers = response?.data ?? [],
+      error: error => {
+        console.error('Failed to load dealer options for part dispatch.', error);
+        this.dealerOptionsError = 'Failed to load dealer options.';
+      }
+    });
   }
 
   loadList(): void {
@@ -73,16 +92,9 @@ export class PartInvoiceDispatch implements OnInit {
   }
 
   private setDefaultDates(): void {
-    const today = new Date();
-    this.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
-    this.toDate = this.formatDate(today);
-  }
-
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
   }
 
   onPageChange(page: number): void {

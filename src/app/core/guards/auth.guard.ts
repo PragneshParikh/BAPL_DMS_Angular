@@ -45,13 +45,30 @@ export class AuthGuard {
             return false;
         }
 
+        if (requestedPath === '/dc-info' && this.storageService.isEmployeeRole()) {
+            const menuId = Number(route.data[0]);
+            const permission = this.storageService.getMenuRights()
+                .filter(right => Number(right?.subMenuId) === menuId)
+                .reduce((current, right) => current | (Number(right?.permission) || 0), 0);
+            if ((permission & 1) !== 1) {
+                this.router.navigate(['/']);
+                return false;
+            }
+        }
+
+        const normalizedRole = role.replace(/[^a-z]/g, '');
+        if (requestedPath === '/dealer-challan-approval') {
+            if (this.storageService.canViewDcInfoApproval()) return true;
+            this.router.navigate(['/']);
+            return false;
+        }
+
         // Temporary access rule: Employee/BG Employee users have SuperAdmin-level
         // page access until role-wise permissions are enabled for employees.
         if (this.storageService.hasFullAccessRole()) {
             return true;
         }
 
-        const normalizedRole = role.replace(/[^a-z]/g, '');
         if (requestedPath === '/ffir-report'
             && (normalizedRole === 'dealer' || normalizedRole === 'bgemployee')) {
             return true;

@@ -97,8 +97,9 @@
                   Reset
                 </button>
 
-                <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload" (click)="exportToCSV()">
-                  <i class="ri-file-excel-2-line"></i>
+                <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
+                  (click)="exportToExcel()" [disabled]="isLoading || exporting">
+                  {{ exporting ? 'Exporting...' : 'Download Excel' }}
               </button>
 
               </div>

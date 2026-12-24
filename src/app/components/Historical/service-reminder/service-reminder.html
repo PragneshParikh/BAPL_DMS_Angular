@@ -67,32 +67,41 @@
           }
         </div>
       } @else {
-        <div class="col-sm-12 col-lg-3">
+        <div class="col-sm-12 col-lg-2">
           <label class="form-label" for="newChassisNo">Chassis No.</label>
           <input id="newChassisNo" class="form-control" type="text" maxlength="50"
             [(ngModel)]="newChassisNo" placeholder="Enter exact chassis number">
         </div>
       }
-      @if (isAdmin) {
-        <div class="col-sm-8 col-lg-3">
-          <label class="form-label" for="dealer">Dealer</label>
-          <select id="dealer" class="form-select" [(ngModel)]="dealerCode" (ngModelChange)="onDealerChange()">
-            <option value="">All dealers</option>
-            @for (dealer of dealers; track dealer.dealerCode) {
-              <option [value]="dealer.dealerCode">{{ dealer.dealerName }} ({{ dealer.dealerCode }})</option>
+      @if (!isOld) {
+        <div class="col-sm-6 col-lg-2">
+          <label class="form-label" for="statusFilter">Status</label>
+          <select id="statusFilter" class="form-select" [(ngModel)]="status">
+            <option value="">All statuses</option>
+            @for (option of statuses; track option) {
+              <option [value]="option">{{ option }}</option>
             }
           </select>
         </div>
+      }
+      @if (isAdmin) {
+        <div class="col-sm-8" [class.col-lg-3]="isOld" [class.col-lg-2]="!isOld">
+          <label class="form-label" for="dealer">Dealer</label>
+          <app-search-select [options]="dealers" allLabel="All dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="dealerCode" id="dealer" (valueChange)="onDealerChange()"></app-search-select>
+        </div>
       } @else {
-        <div class="col-sm-8 col-lg-3">
+        <div class="col-sm-8" [class.col-lg-3]="isOld" [class.col-lg-2]="!isOld">
           <label class="form-label" for="dealerScope">Dealer</label>
           <input id="dealerScope" class="form-control" [value]="dealerScopeLabel || 'Your assigned dealer'" disabled>
         </div>
       }
       <div class="col-sm-4 col-lg-2">
-        <button type="button" class="btn btn-primary w-100" (click)="search()" [disabled]="loading">
+        <button type="button" class="btn btn-primary w-100" (click)="search()" [disabled]="loading || exporting">
           <i class="ri-search-line me-1" [class.db-spin]="loading"></i>Search
         </button>
+      </div>
+      <div class="col-sm-4 col-lg-2">
+        <button type="button" class="btn btn-outline-secondary w-100" (click)="resetFilters()" [disabled]="loading || exporting">Reset</button>
       </div>
     </div>
     @if (!isAdmin) {
@@ -111,8 +120,17 @@
 @if (data; as result) {
   <div class="card db-card">
     <div class="card-header db-card-head d-flex justify-content-between align-items-center">
-      <h5 class="card-title mb-0">Reminders</h5>
-      <span class="badge bg-primary-subtle text-primary">{{ result.total | number }} schedule rows</span>
+      <h5 class="card-title mb-0">{{ isOld ? 'Reminders' : 'Service Reminders' }}</h5>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-primary-subtle text-primary">
+          {{ result.rows.length }} records displayed
+        </span>
+        <button type="button" class="btn btn-sm btn-outline-success" (click)="downloadExcel()"
+          [disabled]="loading || exporting || !result.rows.length">
+          <i class="ri-download-line me-1" [class.db-spin]="exporting"></i>
+          {{ exporting ? 'Preparing Excel…' : 'Download Excel' }}
+        </button>
+      </div>
     </div>
     <div class="table-responsive">
       <table class="table table-hover table-sm align-middle mb-0">
@@ -133,9 +151,9 @@
             <th>Service type</th>
             <th>Sequence</th>
             <th>Due date</th>
-            <th>Service date</th>
+            @if (isOld) { <th>Service date</th> }
             <th>Status</th>
-            <th>Servicing dealer</th>
+            <th>Service provider</th>
             <th>Odo reading</th>
             @if (!isOld) { <th>Last DMS service</th> }
           </tr>
@@ -158,30 +176,43 @@
               <td>{{ row.serviceType || '—' }}</td>
               <td>{{ row.sequence ?? '—' }}</td>
               <td class="text-nowrap">{{ row.dueDate ? (row.dueDate | date:'dd/MM/yyyy') : '—' }}</td>
-              <td class="text-nowrap">{{ row.serviceDate ? (row.serviceDate | date:'dd/MM/yyyy') : '—' }}</td>
+              @if (isOld) {
+                <td class="text-nowrap">{{ row.serviceDate ? (row.serviceDate | date:'dd/MM/yyyy') : '—' }}</td>
+              }
               <td><span class="badge bg-light text-dark">{{ row.status || '—' }}</span></td>
               <td class="text-nowrap">{{ row.servicingDealer || '—' }}</td>
               <td class="text-end">{{ row.odoReading ?? '—' }}</td>
-              @if (!isOld) { <td>{{ row.lastDmsServiceDate ? (row.lastDmsServiceDate | date:'dd/MM/yyyy') : '—' }}</td> }
+              @if (!isOld) {
+                <td>{{ row.status?.toLowerCase() === 'availed' && row.lastDmsServiceDate ? (row.lastDmsServiceDate | date:'dd/MM/yyyy') : '—' }}</td>
+              }
             </tr>
           } @empty {
-            <tr><td [attr.colspan]="isOld ? 19 : 20" class="text-center text-muted py-4">
-              {{ loading ? 'Loading reminders…' : 'No reminders found for these filters.' }}
+            <tr><td colspan="19" class="text-center text-muted py-4">
+              {{ loading ? 'Loading reminders…' : (isOld ? 'No reminders found for these filters.' : 'No service reminders found for these filters.') }}
             </td></tr>
           }
         </tbody>
       </table>
     </div>
-    @if (result.total > 0) {
-      <div class="card-body d-flex justify-content-between align-items-center">
-        <small class="text-muted">Page {{ result.page }} of {{ totalPages }}</small>
-        <div class="btn-group">
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="changePage(page - 1)"
-            [disabled]="page <= 1 || loading">Previous</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="changePage(page + 1)"
-            [disabled]="page >= totalPages || loading">Next</button>
-        </div>
+    <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <small class="text-muted">Page {{ result.page }}</small>
+        <label class="d-flex align-items-center gap-2 mb-0">
+          <span class="small text-muted">Rows per page</span>
+          <select class="form-select form-select-sm service-reminder-page-size" [ngModel]="pageSize"
+            (ngModelChange)="changePageSize($event)" [disabled]="loading" aria-label="Rows per page">
+            @for (size of pageSizes; track size) {
+              <option [ngValue]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
       </div>
-    }
+      <div class="btn-group">
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="changePage(page - 1)"
+          [disabled]="page <= 1 || loading">Previous</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="changePage(page + 1)"
+          [disabled]="!result.hasMore || loading">Next</button>
+      </div>
+    </div>
   </div>
 }

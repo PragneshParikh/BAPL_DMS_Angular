@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\part-inward\part-inward-list\part-inward-list.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ViewChild, viewChild } from '@angular/core';
@@ -11,9 +12,10 @@ import { StorageService } from '../../../core/services/storage';
 import { DealerService } from '../../../core/services/dealer-service';
 import { Router } from '@angular/router';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-part-inward-list',
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, NgbPagination, NgbTooltip],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, NgbPagination, NgbTooltip, SearchSelect],
   templateUrl: './part-inward-list.html',
   styleUrl: './part-inward-list.scss',
 })
@@ -93,10 +95,7 @@ export class PartInwardList implements OnInit {
   }
 
   initDefaultDates() {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.filterFormData.toDate = to.toISOString().split('T')[0];
-    this.filterFormData.fromDate = from.toISOString().split('T')[0];
+    Object.assign(this.filterFormData, getDefaultDateRange());
   }
 
   getDealerList() {

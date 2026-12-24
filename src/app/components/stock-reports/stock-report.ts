@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 // src\app\components\stock-reports\stock-report.ts
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -5,6 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { ReportService } from '../../core/services/report.service';
 import { AuthenticationService } from '../../core/services/auth.service';
 import { StockReport, DealerStockGroup } from '../../ViewModels/models/stock-report.model';
+import { exportExcelFile } from '../../shared/excel-export';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 interface DealerOption {
   dealerCode: string;
@@ -14,7 +17,7 @@ interface DealerOption {
 @Component({
   selector: 'app-stock-report',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchSelect],
   templateUrl: './stock-report.html'
 })
 export class StockReportComponent implements OnInit {
@@ -22,6 +25,7 @@ export class StockReportComponent implements OnInit {
   dealerWiseReports: DealerStockGroup[] = [];
   grandTotal: number = 0;
   isLoading = false;
+  exporting = false;
 
   // Filters
   isSuperAdmin = false;
@@ -70,21 +74,9 @@ export class StockReportComponent implements OnInit {
   // Sets fromDate/toDate to the first day of the current month and today,
   // in 'YYYY-MM-DD' form so they bind directly to <input type="date">.
   private setDefaultDateRange(): void {
-    const now = new Date();
-    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    this.fromDate = this.formatDate(firstDayOfMonth);
-    this.toDate = this.formatDate(now);
-  }
-
-  // Small local helper so we don't pull in a date library just for
-  // 'YYYY-MM-DD' formatting. Uses local time (not UTC) so the date shown
-  // matches what the user's calendar/clock says "today" is.
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
   }
 
   loadDealerWiseReport(): void {
@@ -144,53 +136,38 @@ export class StockReportComponent implements OnInit {
     window.print();
   }
 
-  // =========================================
-  // EXPORT CSV
-  // NEW — mirrors the on-screen table exactly: one row per item, a
-  // sub-total row per dealer, and a final grand-total row. Built from
-  // dealerWiseReports directly (already in memory client-side), so unlike
-  // the other reports' exportToExcel()/exportToCSV() this needs no service
-  // call, loading spinner, or error handling around a request — it's a
-  // synchronous flatten-and-download.
-  // =========================================
-
-  exportToCSV(): void {
+  exportToExcel(): void {
     if (!this.dealerWiseReports || this.dealerWiseReports.length === 0) {
+      window.alert('There is no stock data to export for these filters.');
       return;
     }
 
     const headers = ['Sr No', 'Dealer Name', 'Dealer Code', 'Model', 'Colour', 'Total Qty'];
-    const rows: (string | number)[][] = [headers];
-
-    this.dealerWiseReports.forEach(dealer => {
-      dealer.items.forEach((item, i) => {
-        rows.push([
-          i + 1,
-          dealer.dealerName,
-          dealer.dealerCode,
-          item.model,
-          item.colour,
-          item.totalQty
-        ]);
+    const rows: (string | number)[][] = [];
+    this.exporting = true;
+    try {
+      this.dealerWiseReports.forEach(dealer => {
+        dealer.items.forEach((item, index) => {
+          rows.push([
+            index + 1,
+            dealer.dealerName,
+            dealer.dealerCode,
+            item.model,
+            item.colour,
+            item.totalQty
+          ]);
+        });
+        rows.push([`${dealer.dealerName} - Sub Total`, '', '', '', '', dealer.totalQty]);
       });
-
-      rows.push([
-        `${dealer.dealerName} - Sub Total`, '', '', '', '', dealer.totalQty
-      ]);
-    });
-
-    rows.push(['GRAND TOTAL', '', '', '', '', this.grandTotal]);
-
-    const csvContent = rows
-      .map(row => row.map(cell => `"${(cell ?? '').toString().replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `stock-report-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+      rows.push(['GRAND TOTAL', '', '', '', '', this.grandTotal]);
+      exportExcelFile(
+        headers,
+        rows,
+        `Stock_Report_${this.fromDate || 'all'}_to_${this.toDate || 'all'}`,
+        'Stock Report'
+      );
+    } finally {
+      this.exporting = false;
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 // src\app\components\stock-summary-detail\stock-summary-detail.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ViewChild } from '@angular/core';
@@ -11,16 +12,15 @@ import { InventoryService } from '../../core/services/inventory-service';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { ItemMasterService } from '../../core/services/item-master-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-stock-summary-detail',
-  imports: [
-    CommonModule,
+  imports: [CommonModule,
     ReactiveFormsModule,
     FormsModule,
     NgbTooltipModule,
     NgbPagination,
-    NgSelectModule
-  ],
+    NgSelectModule, SearchSelect],
   templateUrl: './stock-summary-detail.html',
   styleUrl: './stock-summary-detail.scss',
 })
@@ -79,6 +79,16 @@ export class StockSummaryDetail implements OnInit {
   }
 
   resetFilters() {
+    const dateRange = getDefaultDateRange();
+    this.stockFilterdFormData = {
+      dateFrom: dateRange.fromDate,
+      dateTo: dateRange.toDate,
+      dealerCode: this.isSuperAdmin ? '' : this.dealerCode,
+      itemCode: []
+    };
+    this.selectAll = false;
+    this.page = 1;
+    this.getDealerStockData();
   }
 
   sort(column: string) {
@@ -107,10 +117,7 @@ export class StockSummaryDetail implements OnInit {
   }
 
   initDefaultDates() {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.stockFilterdFormData.dateTo = to.toISOString().split('T')[0];
-    this.stockFilterdFormData.dateFrom = from.toISOString().split('T')[0];
+    Object.assign(this.stockFilterdFormData, getDefaultDateRange());
   }
 
   getDealerStockData() {

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NewZeroHoursService, NewZeroHoursRow } from '../../../core/services/new-zero-hours';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
-import { monthToDateInputRange } from '../../../shared/date-range';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-new-zero-hours',
@@ -14,7 +14,7 @@ import { monthToDateInputRange } from '../../../shared/date-range';
 export class NewZeroHoursComponent implements OnInit {
   private service = inject(NewZeroHoursService);
   private cdr = inject(ChangeDetectorRef);
-  private readonly defaultDateRange = monthToDateInputRange();
+  private readonly defaultDateRange = getDefaultDateRange();
 
   dealers: { dealerCode: string; dealerName: string }[] = [];
   locations: { locationCode: string; locationName: string }[] = [];
@@ -182,6 +182,17 @@ export class NewZeroHoursComponent implements OnInit {
         this.cdr.detectChanges();
       }
     });
+  }
+
+  resetFilters(): void {
+    this.dealerCode = 'ALL';
+    this.locationCode = 'ALL';
+    this.fromDate = this.defaultDateRange.fromDate;
+    this.toDate = this.defaultDateRange.toDate;
+    this.search = '';
+    this.pageIndex = 1;
+    this.loadLocations();
+    this.onSearch();
   }
 
   onExport(): void {

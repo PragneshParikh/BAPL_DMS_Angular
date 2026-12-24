@@ -14,6 +14,7 @@ import * as XLSX from 'xlsx';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-ebw-invoice-list',
@@ -82,10 +83,7 @@ export class EbwInvoiceList implements OnInit {
     this.canDelete = this.menuAccess.canDelete(this.EBW_LIST_SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.EBW_LIST_SUBMENU_ID);
 
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.filter.fromDate = from.toISOString().split('T')[0];
-    this.filter.toDate = to.toISOString().split('T')[0];
+    Object.assign(this.filter, getDefaultDateRange());
     this.filter.locationCode = this.isAdminOrSuperAdmin ? this.ALL_LOCATIONS : '';
   }
 
@@ -151,6 +149,20 @@ export class EbwInvoiceList implements OnInit {
     }
 
     this.loadList();
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.filter = {
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
+      billNo: '',
+      billType: 'All',
+      locationCode: this.isAdminOrSuperAdmin ? this.ALL_LOCATIONS : ''
+    };
+    this.searchTerm = '';
+    this.page = 1;
+    this.search();
   }
 
   get filteredGrid() {

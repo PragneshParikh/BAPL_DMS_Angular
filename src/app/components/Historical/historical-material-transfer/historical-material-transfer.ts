@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
@@ -13,11 +14,12 @@ import {
   HistoricalMaterialTransferLabor
 } from '../../../core/services/historical-material-transfer';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-historical-material-transfer',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbTooltipModule, SearchSelect],
   templateUrl: './historical-material-transfer.html',
   styleUrl: './historical-material-transfer.scss'
 })
@@ -51,10 +53,11 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
     private storageService: StorageService,
     private api: HistoricalMaterialTransferService
   ) {
+    const dateRange = getDefaultDateRange();
     this.filterForm = this.fb.group({
       dealerCode: [''],
-      fromDate: [this.getDefaultFromDate()],
-      toDate: [this.toDateInputString(new Date())],
+      fromDate: [dateRange.fromDate],
+      toDate: [dateRange.toDate],
       itemName: ['']
     });
   }
@@ -82,8 +85,7 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
   }
 
   private getDefaultFromDate(): string {
-    const d = new Date();
-    return this.toDateInputString(new Date(d.getFullYear(), d.getMonth(), 1));
+    return getDefaultDateRange().fromDate;
   }
 
   private toDateInputString(date: Date): string {
@@ -151,10 +153,11 @@ export class HistoricalMaterialTransfer implements OnInit, OnDestroy {
   }
 
   onReset(): void {
+    const dateRange = getDefaultDateRange();
     this.filterForm.patchValue({
       dealerCode: this.isDealer ? this.loggedInDealerCode : '',
-      fromDate: this.getDefaultFromDate(),
-      toDate: this.toDateInputString(new Date()),
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
       itemName: ''
     });
     this.pageIndex = 1;

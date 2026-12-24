@@ -26,10 +26,7 @@
     <form class="row g-3 align-items-end" (ngSubmit)="apply()">
       <div class="col-md-5">
         <label class="form-label">Dealer</label>
-        <select class="form-select" name="dealer" [(ngModel)]="dealerCode" [disabled]="loading">
-          <option value="">All Dealers</option>
-          @for (d of dealers; track d.dealerCode) { <option [value]="d.dealerCode">{{ d.dealerCode }} - {{ d.dealerName }} ({{ num(d.jobs) }})</option> }
-        </select>
+        <app-search-select [options]="dealers" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="dealerCode" [disabled]="loading" name="dealer"></app-search-select>
       </div>
       <div class="col-md-2 col-6">
         <label class="form-label">Start Date</label>
@@ -39,10 +36,13 @@
         <label class="form-label">End Date</label>
         <input type="date" class="form-control" name="to" [(ngModel)]="toDate" [disabled]="loading">
       </div>
-      <div class="col-md-3">
+      <div class="col-md-2">
         <button type="submit" class="btn btn-primary w-100" [disabled]="!!dateError || loading">
           <i class="ri-search-line me-1" [class.db-spin]="loading"></i>Show Jobs
         </button>
+      </div>
+      <div class="col-md-1">
+        <button type="button" class="btn btn-outline-secondary w-100" (click)="resetFilters()" [disabled]="loading">Reset</button>
       </div>
       @if (dateError && (fromDate || toDate)) { <div class="col-12"><small class="text-danger">{{ dateError }}</small></div> }
     </form>

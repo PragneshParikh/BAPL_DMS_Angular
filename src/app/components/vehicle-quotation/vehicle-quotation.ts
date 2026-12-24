@@ -13,12 +13,13 @@ import { CityService } from '../../core/services/city';
 import { ItemMasterService } from '../../core/services/item-master-service';
 import { OemmodelMasterService } from '../../core/services/oemmodel-master-service';
 import { LedgerMasterService } from '../../core/services/ledger-master';
+import { SearchSelect } from '../../shared/search-select/search-select';
 
 
 @Component({
   selector: 'app-vehicle-quotation',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchSelect],
   templateUrl: './vehicle-quotation.html',
   styleUrls: ['./vehicle-quotation.scss']
 })

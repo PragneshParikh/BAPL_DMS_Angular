@@ -5,6 +5,7 @@
 import { Directive, NgZone, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import ApexCharts from 'apexcharts';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 export type PeriodKey = 'mtd' | 'qtd' | 'fytd' | 'lfy';
 
@@ -294,8 +295,9 @@ export abstract class DashboardBase implements OnDestroy {
   readonly periods = PERIODS;
   readonly links = REPORT_LINKS;
   /** Selected date range (yyyy-MM-dd). 04.12.2026: default = this month (1st - today) on every dashboard. */
-  from = isoDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  to = isoDate(new Date());
+  private readonly dashboardDefaultRange = getDefaultDateRange();
+  from = this.dashboardDefaultRange.fromDate;
+  to = this.dashboardDefaultRange.toDate;
   readonly num = num;
   readonly inr = inr;
   private charts: ApexCharts[] = [];

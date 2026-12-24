@@ -1236,7 +1236,6 @@ async searchGlobalChassis() {
        return;
      }
 
-     const knownDealer = this.serviceCardHistory.find(history => history.dealer?.trim())?.dealer?.trim() || '';
      this.serviceHistoryList = this.serviceHistoryList.map(schedule => {
        const serviceType = this.normalizeModelName(schedule.serviceType);
        const completed = serviceType
@@ -1249,7 +1248,7 @@ async searchGlobalChassis() {
 
        return {
          ...schedule,
-         dealerName: completed?.dealer?.trim() || knownDealer || schedule.dealerName,
+         dealerName: completed?.dealer?.trim() || '',
          ...(completed ? { serviceStatus: 'Availed', jobDate: completed.jobDate } : {})
        };
      });

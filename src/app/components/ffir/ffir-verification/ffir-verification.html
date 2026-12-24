@@ -15,12 +15,7 @@
       </div>
       <div class="col-sm-6 col-lg-3">
         <label class="form-label">Dealer</label>
-        <select class="form-select form-select-sm" [(ngModel)]="filters.dealerCode">
-          <option value="">All Dealers</option>
-          <option *ngFor="let dealer of dealers" [value]="dealer.dealerCode">
-            {{ dealer.dealerName }} ({{ dealer.dealerCode }})
-          </option>
-        </select>
+        <app-search-select [options]="dealers" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="filters.dealerCode"></app-search-select>
       </div>
       <div class="col-sm-6 col-lg-2">
         <label class="form-label">FFIR Status</label>
@@ -37,6 +32,15 @@
           Search
         </button>
       </div>
+      <div class="col-sm-6 col-lg-1 d-grid">
+        <button class="btn btn-outline-secondary btn-sm" (click)="resetFilters()" [disabled]="loading">Reset</button>
+      </div>
+    </div>
+    <div class="d-flex justify-content-end mt-2">
+      <button type="button" class="btn btn-outline-success btn-sm" (click)="exportExcel()"
+        [disabled]="!rows.length || exporting || loading">
+        {{ exporting ? 'Exporting...' : 'Download Excel' }}
+      </button>
     </div>
   </div>
 </div>

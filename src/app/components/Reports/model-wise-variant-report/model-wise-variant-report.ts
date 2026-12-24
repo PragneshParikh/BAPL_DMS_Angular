@@ -12,6 +12,8 @@ import {
 } from '../../../ViewModels/models/Model wise variant stock count.model';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 @Component({
   selector: 'app-model-wise-variant-stock',
   standalone: true,
@@ -51,6 +53,7 @@ export class ModelWiseVariantStockComponent implements OnInit {
   grandTotal = 0;
 
   isLoading = false;
+  exporting = false;
 
   isDealerUser = false;
 
@@ -70,15 +73,8 @@ export class ModelWiseVariantStockComponent implements OnInit {
   }
 
   initDates(): void {
-    const today    = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.toISO(firstDay),
-      toDate:   this.toISO(today)
-    });
+    this.filterForm.patchValue(getDefaultDateRange());
   }
-
-  toISO(d: Date): string { return d.toISOString().split('T')[0]; }
 
   loadDealers(): void {
     this.reportService.getDealerDropdown().subscribe({
@@ -158,30 +154,35 @@ export class ModelWiseVariantStockComponent implements OnInit {
     return this.columnTotals?.[variant] || 0;
   }
 
-  exportToCSV(): void {
-    if (!this.rows.length) return;
+  async exportToExcel(): Promise<void> {
+    if (this.exporting) return;
+    if (!this.rows.length) {
+      window.alert('There are no rows to export.');
+      return;
+    }
 
-    const headers = ['Model', ...this.variantNames, 'Total'];
-    const rows = this.rows.map(r => [
-      r.modelName,
-      ...this.variantNames.map(v => r.variantCounts?.[v] || 0),
-      r.total
-    ]);
+    this.exporting = true;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    try {
+      const headers = ['Model', ...this.variantNames, 'Total'];
+      const rows = this.rows.map(r => [
+        r.modelName,
+        ...this.variantNames.map(v => r.variantCounts?.[v] || 0),
+        r.total
+      ]);
 
-    const totalsRow = [
-      'Grand Total',
-      ...this.variantNames.map(v => this.columnTotal(v)),
-      this.grandTotal
-    ];
-
-    const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
-    const csv = [headers, ...rows, totalsRow].map(r => r.map(esc).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `ModelWiseVariantStock_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+      const totalsRow = [
+        'Grand Total',
+        ...this.variantNames.map(v => this.columnTotal(v)),
+        this.grandTotal
+      ];
+      const { fromDate, toDate } = this.filterForm.getRawValue();
+      exportExcelFile(headers, [...rows, totalsRow], `ModelWiseVariantStock_${fromDate}_to_${toDate}.xlsx`, 'Variant Stock');
+    } catch (error) {
+      console.error('Failed to export model-wise variant stock.', error);
+      window.alert('Unable to export Excel file.');
+    } finally {
+      this.exporting = false;
+    }
   }
 }

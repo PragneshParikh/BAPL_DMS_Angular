@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -17,11 +18,12 @@ import {
   ReportLocationOption
 } from '../../../ViewModels/models/stock-reports.model';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-parts-d2d-report',
   standalone: true,
-  imports: [CommonModule, FormsModule,NgbTooltipModule],
+  imports: [CommonModule, FormsModule,NgbTooltipModule, SearchSelect],
   templateUrl: './parts-d2d-report.html',
   styleUrl: './parts-d2d-report.scss'
 })
@@ -275,10 +277,7 @@ export class PartsD2DReport implements OnInit {
   }
 
   private setDefaultDates(): void {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.filters.fromDate = this.formatDate(from);
-    this.filters.toDate = this.formatDate(to);
+    Object.assign(this.filters, getDefaultDateRange());
   }
 
   private formatDate(date: Date): string {

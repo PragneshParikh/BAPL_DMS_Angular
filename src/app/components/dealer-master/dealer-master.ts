@@ -40,8 +40,8 @@ export class DealerMaster implements OnInit, OnDestroy {
   canEdit = false;
   canDownload = false;
 
-  sortColumn = '';
-  sortDirection: 'asc' | 'desc' = 'asc';
+  sortColumn = 'createdDate';
+  sortDirection: 'asc' | 'desc' = 'desc';
 
   searchTerm = '';
   modalRef!: NgbModalRef;

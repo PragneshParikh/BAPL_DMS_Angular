@@ -11,6 +11,7 @@ import {
   formatPartsD2DBillNo
 } from '../../core/services/local-parts.service';
 import { ToastService } from '../../shared/toaster/toast-service';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-parts-d2d-transactions',
@@ -40,10 +41,9 @@ export class PartsD2DTransactions implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const today = new Date();
-    this.toDate = this.formatDate(today);
-    const from = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.fromDate = this.formatDate(from);
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
     this.localPartsService.getD2DWorkshopLocations().subscribe({
       next: locations => {
         this.locations = locations || [];
@@ -89,6 +89,7 @@ export class PartsD2DTransactions implements OnInit {
       this.errorMessage = 'Date From cannot be later than Date To.';
       return;
     }
+
     this.errorMessage = '';
     this.hasSearched = true;
     if (!this.hasLoadedTransactions) {
@@ -96,6 +97,17 @@ export class PartsD2DTransactions implements OnInit {
       return;
     }
     this.applyFilters();
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
+    this.locationId = null;
+    this.currentPage = 1;
+    this.errorMessage = '';
+    this.hasSearched = true;
+    this.search();
   }
 
   private applyFilters(): void {
@@ -207,13 +219,6 @@ export class PartsD2DTransactions implements OnInit {
 
   goToLastPage(): void {
     this.currentPage = this.totalPages;
-  }
-
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {

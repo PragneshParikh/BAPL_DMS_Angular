@@ -149,6 +149,13 @@ export class Color implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchTerm = '';
+    this.page = 1;
+    this.loadColorData();
+  }
+
   downloadColorExcel() {
     this.loader.show();
 

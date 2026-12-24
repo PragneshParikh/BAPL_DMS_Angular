@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\job-data\job-data.ts
 // Reports > Job Data: dealer (or All Dealers) + Start / End Date over the imported service history
 // (BAPLDMSvad.dbo.JobCardServiceHistory). Dealer-wise totals + job records; server-side filtering and paging;
@@ -12,13 +13,14 @@ import {
 } from '../../../core/services/jobcard-servicehistory-report.service';
 import { StorageService } from '../../../core/services/storage';
 import { ToastService } from '../../../shared/toaster/toast-service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 interface JobDataFilter { dealerCode: string; fromDate: string; toDate: string; }
 
 @Component({
   selector: 'app-job-data',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, SearchSelect],
   templateUrl: './job-data.html',
   styleUrl: '../service-history/service-history.scss'
 })
@@ -48,10 +50,9 @@ export class JobData implements OnInit {
     const role = (this.storage.getRole() || '').toLowerCase().trim();
     this.isAdmin = role === 'superadmin' || role === 'admin';
     if (!this.isAdmin) return;
-    // default: current month up to today
-    const t = new Date();
-    this.fromDate = this.iso(new Date(t.getFullYear(), t.getMonth(), 1));
-    this.toDate = this.iso(t);
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
     this.api.dealers().subscribe({
       next: d => this.dealers = d ?? [],
       error: async e => this.error = 'Dealer list: ' + await this.api.errorText(e)
@@ -71,6 +72,17 @@ export class JobData implements OnInit {
     this.applied = { dealerCode: this.dealerCode, fromDate: this.fromDate, toDate: this.toDate };
     this.page = 1;
     this.load();
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.dealerCode = '';
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
+    this.page = 1;
+    this.pageSize = 50;
+    this.applied = { dealerCode: this.dealerCode, fromDate: this.fromDate, toDate: this.toDate };
+    void this.load();
   }
 
   /** dealer-wise table: click a dealer to see only its jobs */
@@ -117,9 +129,6 @@ export class JobData implements OnInit {
     }
   }
 
-  private iso(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  }
   num(v: number | null | undefined): string { return v == null ? '0' : new Intl.NumberFormat('en-IN').format(v); }
   amt(v: number | null | undefined): string { return v == null ? '—' : new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v); }
   inr(v: number | null | undefined): string {

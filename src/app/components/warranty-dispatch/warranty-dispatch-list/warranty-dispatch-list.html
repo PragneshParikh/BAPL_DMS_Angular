@@ -31,6 +31,11 @@
         <button class="btn btn-sm btn-primary me-2" (click)="searchDispatches()">
           <i class="ri-search-line"></i> Search
         </button>
+        <button type="button" class="btn btn-sm btn-primary" (click)="resetFilters()">Reset</button>
+        <button type="button" class="btn btn-sm btn-outline-success ms-2"
+          (click)="exportToExcel()" [disabled]="exporting">
+          {{ exporting ? 'Exporting...' : 'Download Excel' }}
+        </button>
       </div>
     </div>
 

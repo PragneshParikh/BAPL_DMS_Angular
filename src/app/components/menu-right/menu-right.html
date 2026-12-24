@@ -9,12 +9,7 @@
         <div class="row g-2 mb-3 align-items-end">
             <div class="col-md-4">
                 <label class="form-label">Select Dealer</label>
-                <select class="form-select form-select-sm" [(ngModel)]="selectedDealerCode" (change)="onDealerChange()">
-                    <option value="">-- Select Dealer --</option>
-                    <option *ngFor="let d of dealers" [value]="d.dealerCode">
-                        {{ d.compName }} ({{ d.dealerCode }}) — {{ d.roleName || 'No Role Assigned' }}
-                    </option>
-                </select>
+                <app-search-select [options]="dealers" allLabel="-- Select Dealer --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" (valueChange)="onDealerChange()"></app-search-select>
             </div>
 
             <!-- ADDED — toggle between "grant access" (full tree) and

@@ -42,17 +42,9 @@
                         Dealer <span class="text-danger">*</span>
                     </label>
 
-                    <select class="form-select form-select-sm py-1" [class.is-invalid]="errors.dealerId"
-                        [ngModel]="quotationData.dealerId ?? ''"
-                        (ngModelChange)="quotationData.dealerId = $event; onDealerChange()" name="dealerId">
-
-                        <option value="">Select Dealer</option>
-
-                        <option *ngFor="let d of dealers; trackBy: trackById" [value]="d.id">
-                            {{ d.dealerName }}
-                        </option>
-
-                    </select>
+                    <app-search-select [options]="dealers" allLabel="Select Dealer" [allowAll]="false"
+                        placeholder="Dealer code or name..." [(ngModel)]="quotationData.dealerId" name="dealerId"
+                        [class.is-invalid]="errors.dealerId" (valueChange)="onDealerChange()"></app-search-select>
 
                     <small *ngIf="errors.dealerId" class="text-danger">
                         {{ errors.dealerId }}

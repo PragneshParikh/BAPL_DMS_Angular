@@ -1,9 +1,10 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { forkJoin, Subscription } from 'rxjs';
+import { firstValueFrom, forkJoin, Subscription } from 'rxjs';
 import { StorageService } from '../../core/services/storage';
 import {
   SupportTicket,
@@ -21,6 +22,7 @@ import {
   ApplicationPermissionRequest
 } from './support-ticket.model';
 import { SupportTicketService } from './support-ticket.service';
+import { exportExcelFile } from '../../shared/excel-export';
 
 type AttachmentPreviewKind = 'image' | 'video' | 'pdf' | 'other';
 
@@ -35,7 +37,7 @@ interface AttachmentPreview {
 @Component({
   selector: 'app-support-tickets',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchSelect],
   styleUrls: ['./support-tickets.scss'],
   templateUrl: './support-tickets.html'
 })
@@ -108,6 +110,7 @@ export class SupportTickets implements OnInit, OnDestroy {
   isDealer = false;
   isSupportAgent = false;
   isLoading = false;
+  exporting = false;
   isSaving = false;
   showCreateForm = false;
   showContactPopup = false;
@@ -132,9 +135,25 @@ export class SupportTickets implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.showCreateForm = this.route.snapshot.queryParamMap.get('view') === 'create';
     this.pendingTicketId = this.route.snapshot.queryParamMap.get('ticketId');
     this.detailTicketId = this.pendingTicketId;
     this.ticketRouteSubscription = this.route.queryParamMap.subscribe(params => {
+      const createPage = params.get('view') === 'create';
+      if (createPage !== this.showCreateForm) {
+        this.showCreateForm = createPage;
+        this.errorMessage = '';
+        if (createPage) {
+          this.resetForm();
+          this.dismissSuccessMessage();
+          this.clearNotificationResult();
+        } else {
+          this.showContactPopup = false;
+          this.resetForm();
+          if (this.lookup) this.loadTickets();
+        }
+      }
+
       const ticketId = params.get('ticketId');
       this.detailTicketId = ticketId;
       if (!ticketId) {
@@ -150,9 +169,9 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.isAdmin = role === 'admin' || role === 'superadmin';
     this.isEmployee = role === 'employee';
     this.isDealer = role === 'dealer';
-    const today = new Date();
-    this.filterFromDate = this.dateInputValue(new Date(today.getFullYear(), today.getMonth(), 1));
-    this.filterToDate = this.dateInputValue(today);
+    const today = this.getTodayDate();
+    this.filterFromDate = today;
+    this.filterToDate = today;
     this.loadPage();
   }
 
@@ -218,8 +237,7 @@ export class SupportTickets implements OnInit, OnDestroy {
 
   toggleCreateForm(): void {
     if (this.showCreateForm) {
-      this.showCreateForm = false;
-      this.showContactPopup = false;
+      this.router.navigate(['/support/tickets'], { queryParams: {} });
       return;
     }
 
@@ -227,7 +245,7 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.errorMessage = '';
     this.dismissSuccessMessage();
     this.clearNotificationResult();
-    this.showCreateForm = true;
+    this.router.navigate(['/support/tickets'], { queryParams: { view: 'create' } });
   }
 
   loadPage(): void {
@@ -258,10 +276,8 @@ export class SupportTickets implements OnInit, OnDestroy {
               this.isLoading = false;
             }
           });
-        } else if (this.isDealer) {
-          this.finishPageLoad();
         } else {
-          this.loadTickets();
+          this.finishPageLoad();
         }
       },
       error: error => {
@@ -273,7 +289,11 @@ export class SupportTickets implements OnInit, OnDestroy {
 
   private finishPageLoad(): void {
     this.isLoading = false;
-    if (this.pendingTicketId) this.openLinkedTicket(this.pendingTicketId);
+    if (this.pendingTicketId) {
+      this.openLinkedTicket(this.pendingTicketId);
+      return;
+    }
+    if (!this.showCreateForm) this.loadTickets();
   }
 
   loadTickets(reset = true): void {
@@ -304,8 +324,8 @@ export class SupportTickets implements OnInit, OnDestroy {
   get ticketFilters(): { dealerCode?: string; fromDate?: string; toDate?: string; search?: string } {
     return {
       dealerCode: this.isAdmin || this.isEmployee ? this.filterDealerCode || undefined : undefined,
-      fromDate: this.isAdmin || this.isEmployee || this.isDealer ? this.filterFromDate || undefined : undefined,
-      toDate: this.isAdmin || this.isEmployee || this.isDealer ? this.filterToDate || undefined : undefined,
+      fromDate: this.filterFromDate || undefined,
+      toDate: this.filterToDate || undefined,
       search: this.filterSearchTerm.trim() || undefined
     };
   }
@@ -319,6 +339,69 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.errorMessage = '';
     this.hasSearched = true;
     this.loadTickets();
+  }
+
+  resetFilters(): void {
+    const today = this.getTodayDate();
+    this.filterDealerCode = '';
+    this.filterFromDate = today;
+    this.filterToDate = today;
+    this.filterSearchTerm = '';
+    this.applyFilters();
+  }
+
+  private getTodayDate(): string {
+    const today = new Date();
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  }
+
+  async exportExcel(): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    this.errorMessage = '';
+    const tickets: SupportTicket[] = [];
+    const pageSize = 100;
+    try {
+      let page = 1;
+      let totalCount = Number.POSITIVE_INFINITY;
+      while (tickets.length < totalCount) {
+        const response = await firstValueFrom(this.ticketsApi.getTickets(page, pageSize, this.ticketFilters));
+        tickets.push(...(response.items ?? []));
+        totalCount = response.totalCount ?? tickets.length;
+        if (!response.items?.length || tickets.length >= totalCount) break;
+        page++;
+      }
+      if (!tickets.length) {
+        this.errorMessage = 'There are no support tickets to export for these filters.';
+        return;
+      }
+      exportExcelFile(
+        ['Ticket No.', 'Dealer Code', 'Dealer', 'Contact Person', 'Contact Mobile', 'Category',
+          'Subcategory', 'Team', 'Priority', 'Status', 'Remarks', 'Assigned To', 'Created', 'Updated'],
+        tickets.map(ticket => [
+          ticket.ticketNumber,
+          ticket.dealerCode,
+          ticket.dealerName,
+          ticket.contactPersonName,
+          ticket.contactPersonMobile,
+          ticket.category,
+          ticket.subcategory,
+          ticket.teamName ?? '',
+          ticket.priority,
+          ticket.status,
+          ticket.remarks,
+          ticket.assignedUser?.displayName ?? '',
+          ticket.createdAt ? new Date(ticket.createdAt) : '',
+          ticket.updatedAt ? new Date(ticket.updatedAt) : ''
+        ]),
+        `Support_Tickets_${this.filterFromDate || 'all'}_to_${this.filterToDate || 'all'}`,
+        'Support Tickets'
+      );
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not export support tickets.';
+    } finally {
+      this.exporting = false;
+    }
   }
 
   openTicketDetails(ticket: SupportTicket): void {
@@ -627,14 +710,13 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.ticketsApi.createTicket(data).subscribe({
       next: response => {
         this.isSaving = false;
-        this.showCreateForm = false;
         this.showContactPopup = false;
         this.showSuccessMessage(`Ticket ${response.ticket.ticketNumber} was submitted.`);
         this.notificationMessage = '';
         this.notificationStatus = '';
         this.showNotificationResult(response.notification);
         this.resetForm();
-        this.loadTickets();
+        this.router.navigate(['/support/tickets'], { queryParams: {} });
       },
       error: error => {
         this.isSaving = false;
@@ -695,7 +777,9 @@ export class SupportTickets implements OnInit, OnDestroy {
 
   private activateTicket(ticket: SupportTicket): void {
     this.selectedTicket = ticket;
-    this.assignedUserId = ticket.assignedUser?.userId ?? '';
+    this.assignedUserId = this.isDealerChallan(ticket) && ticket.approval?.status === 'Pending'
+      ? ''
+      : ticket.assignedUser?.userId ?? '';
     this.statusUpdate = this.statusOptions(ticket)[0] ?? ticket.status;
     this.statusNote = '';
     this.reopenReason = '';
@@ -706,7 +790,9 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.superiorQuestion = '';
     this.supportQuestion = '';
     this.loadActivityRecipients(ticket);
-    if (this.isAdmin) this.loadAssignmentOptions(ticket.id);
+    this.assignmentOptions = null;
+    if (this.canManageAssignment(ticket) || this.canDecideApproval(ticket))
+      this.loadAssignmentOptions(ticket.id);
     this.ticketsApi.markRead(ticket.id).subscribe({
       next: () => {
         ticket.hasUnreadUpdates = false;
@@ -779,14 +865,17 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   canRequestApproval(ticket: SupportTicket): boolean {
-    return this.isSupportAgent && !this.isEmployee && ticket.approval?.status !== 'Pending';
+    return !this.isDealerChallan(ticket) &&
+      this.isSupportAgent && !this.isEmployee && ticket.approval?.status !== 'Pending';
   }
 
   canDecideApproval(ticket: SupportTicket): boolean {
     const approval = ticket.approval;
-    return approval?.status === 'Pending' &&
-      (this.isAdmin || (!this.isEmployee &&
-        approval.currentApproverUserId === this.storage.getUserId()));
+    if (approval?.status !== 'Pending') return false;
+    if (this.isDealerChallan(ticket))
+      return approval.currentApproverUserId === this.storage.getUserId();
+    return this.isAdmin || (!this.isEmployee &&
+      approval.currentApproverUserId === this.storage.getUserId());
   }
 
   requestApproval(ticket: SupportTicket): void {
@@ -808,9 +897,19 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   decideApproval(ticket: SupportTicket, decision: 'Approved' | 'Rejected'): void {
+    const note = this.approvalNote.trim();
+    if (this.isDealerChallan(ticket) && decision === 'Rejected' && !note) {
+      this.errorMessage = 'Enter a rejection reason for the Dealer Challan request.';
+      return;
+    }
     this.isSaving = true;
     this.clearNotificationResult();
-    this.ticketsApi.decideApproval(ticket.id, decision, this.approvalNote.trim() || null).subscribe({
+    this.ticketsApi.decideApproval(
+      ticket.id,
+      decision,
+      note || null,
+      this.isDealerChallan(ticket) && decision === 'Approved' ? this.assignedUserId || null : null
+    ).subscribe({
       next: response => {
         this.approvalNote = '';
         this.refreshAfterAction(
@@ -823,6 +922,7 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   statusOptions(ticket: SupportTicket): SupportTicketStatus[] {
+    if (this.isDealerChallan(ticket)) return [];
     switch (ticket.status) {
       case 'New':
         return ['Accepted', 'Rejected'];
@@ -845,12 +945,12 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   canDealerClose(ticket: SupportTicket): boolean {
-    return !this.isAdmin && !this.isSupportAgent &&
+    return !this.isDealerChallan(ticket) && !this.isAdmin && !this.isSupportAgent &&
       (ticket.status === 'Open' || ticket.status === 'Assigned');
   }
 
   canEditTicket(ticket: SupportTicket): boolean {
-    return this.isAdmin || (this.isDealer && ticket.status === 'Open');
+    return !this.isDealerChallan(ticket) && (this.isAdmin || (this.isDealer && ticket.status === 'Open'));
   }
 
   beginTicketEdit(ticket: SupportTicket): void {
@@ -903,8 +1003,17 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   canUpdateTicket(ticket: SupportTicket): boolean {
-    return this.isAdmin || (!this.isEmployee &&
-      ticket.assignedUser?.userId === this.storage.getUserId());
+    return !this.isDealerChallan(ticket) && (this.isAdmin || (!this.isEmployee &&
+      ticket.assignedUser?.userId === this.storage.getUserId()));
+  }
+
+  isDealerChallan(ticket: SupportTicket): boolean {
+    return ticket.category.toLowerCase() === 'services' &&
+      ticket.subcategory.toLowerCase() === 'dc info';
+  }
+
+  canManageAssignment(ticket: SupportTicket): boolean {
+    return this.isAdmin && !this.isDealerChallan(ticket);
   }
 
   loadActivityRecipients(ticket: SupportTicket): void {

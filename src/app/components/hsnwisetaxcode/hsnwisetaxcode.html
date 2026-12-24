@@ -148,7 +148,7 @@
                                 <span class="text-danger">*</span>
                             </label>
 
-                            <input
+                            <input #searchBox
                                 type="text"
                                 class="form-control form-control-sm"
                                 name="taxCode"
@@ -231,6 +231,7 @@
                                     </label>
 
                                 </div>
+                                <button type="button" class="btn btn-outline-secondary btn-sm ms-2" (click)="resetFilters(searchBox)">Reset</button>
 
                             </div>
 

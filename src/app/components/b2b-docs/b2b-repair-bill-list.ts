@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 // src\app\components\b2b-docs\b2b-repair-bill-list.ts
 // 19.12.2026 B2B Repair Bill list (/b2b-repair-bill-list) - RepairBillDocs of the JobCardScanner database,
 // same layout as the B2C /repair-bill-list. Read-only: B2B bills are made in the B2B job card.
@@ -15,7 +16,7 @@ import { B2BDocListBase, ExcelColumn } from './b2b-doc-list-base';
 @Component({
   selector: 'app-b2b-repair-bill-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgbPaginationModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, RouterModule, NgbPaginationModule, NgbTooltipModule, SearchSelect],
   templateUrl: './b2b-repair-bill-list.html',
   styleUrl: './b2b-docs.scss'
 })

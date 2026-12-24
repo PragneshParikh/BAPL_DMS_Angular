@@ -10,13 +10,13 @@ import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { StorageService } from '../../../core/services/storage';
 import { DealerService } from '../../../core/services/dealer-service';
-import { NgSelectModule } from '@ng-select/ng-select';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { LedgerTypes } from '../../../constant';
 import { SearchDebouncer } from '../../../shared/search/table-search';
+import { SearchSelect } from '../../../shared/search-select/search-select';
 @Component({
   selector: 'app-customer-ledger-list',
-  imports: [RouterOutlet, SharedModule, NgbPaginationModule, CommonModule, FormsModule, NgbTooltipModule, NgSelectModule],
+  imports: [RouterOutlet, SharedModule, NgbPaginationModule, CommonModule, FormsModule, NgbTooltipModule, SearchSelect],
   templateUrl: './customer-ledger-list.html',
   styleUrl: './customer-ledger-list.scss',
 })
@@ -37,11 +37,6 @@ export class CustomerLedgerList implements OnInit {
   readonly SUBMENU_ID = 20;
   canCreate = false;
   canDownload = false;
-
-  dealerSearch: string = '';
-  showDropdown = false;
-
-  filteredDealers: any[] = [];
 
   dealerCode: string = '';
 
@@ -72,8 +67,6 @@ export class CustomerLedgerList implements OnInit {
   }
 
   ngOnInit(): void {
-    this.filteredDealers = this.dealers;
-
     if (!this.isSuperAdmin) {
       this.getCustomerLedgerDetails();
       return;
@@ -171,6 +164,15 @@ export class CustomerLedgerList implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchTerm = '';
+    this.selectedDealerCode = '';
+    this.selectedLedgerType = '';
+    this.page = 1;
+    this.getCustomerLedgerDetails();
+  }
+
 
   downloadExcel(): void {
     this.loader.show();
@@ -220,31 +222,4 @@ export class CustomerLedgerList implements OnInit {
     this.getCustomerLedgerDetails();
   }
 
-  filterDealers() {
-    const search = this.dealerSearch.toLowerCase();
-
-    this.filteredDealers = this.dealers.filter(dealer =>
-      dealer.dealerCode.toLowerCase().includes(search) ||
-      dealer.dealerName.toLowerCase().includes(search)
-    );
-
-    this.showDropdown = true;
-  }
-
-  selectDealer(dealer: any) {
-    this.selectedDealerCode = dealer.dealerCode;
-    this.dealerSearch = `${dealer.dealerCode} - ${dealer.dealerName}`;
-    this.showDropdown = false;
-
-    this.onDealerChange();
-  }
-
-  customSearchFn(term: string, item: any): boolean {
-    term = term.toLowerCase();
-
-    return (
-      item.dealerCode?.toLowerCase().includes(term) ||
-      item.dealerName?.toLowerCase().includes(term)
-    );
-  }
 }

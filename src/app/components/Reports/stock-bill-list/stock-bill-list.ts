@@ -7,6 +7,7 @@ import { StorageService } from '../../../core/services/storage';
 import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { ReportService } from '../../../core/services/report.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 
 
@@ -52,13 +53,9 @@ export class StockBillListComponent implements OnInit {
 
     this.dealerCode = this.storageService.getDealerCode();
 
-    const today = new Date();
-
-    this.toDate = today.toISOString().split('T')[0];
-
-    const from = new Date(today.getFullYear(), today.getMonth(), 1);
-
-    this.fromDate = from.toISOString().split('T')[0];
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
 
     this.loadLocations();
 
@@ -128,6 +125,15 @@ export class StockBillListComponent implements OnInit {
         }
       });
 
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
+    this.selectedLocation = '';
+    this.currentPage = 1;
+    this.search();
   }
 
   exportExcel(): void {

@@ -100,6 +100,14 @@ export class ServiceHistory {
     this.card = null; this.cardKey = ''; this.view = 'table';
   }
 
+  resetFilters(): void {
+    this.clear();
+    this.page = 1;
+    this.pageSize = 50;
+    this.sortBy = 'JobDate';
+    this.sortDir = 'desc';
+  }
+
   goTo(p: number): void {
     if (!this.searched || p < 1 || p > this.totalPages || p === this.page) return;
     this.page = p;

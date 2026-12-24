@@ -57,6 +57,7 @@
                                     <button type="submit" class="btn btn-primary btn-sm me-1">
                                         <i class="align-bottom me-1"></i> Search
                                     </button>
+                                    <button type="button" class="btn btn-primary btn-sm me-1" (click)="resetFilters()">Reset</button>
                                     <button *ngIf="canCreate" type="button" class="btn btn-primary btn-sm ms-2" (click)="addNewClaim(null)">
                                         Add
                                     </button>

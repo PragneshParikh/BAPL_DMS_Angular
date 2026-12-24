@@ -9,6 +9,9 @@ import { WarrantyInvoiceService } from '../../../core/services/warranty-invoice-
 import { LedgerMasterService } from '../../../core/services/ledger-master';
 import { StorageService } from '../../../core/services/storage';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { firstValueFrom } from 'rxjs';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-warranty-invoice-list',
   standalone: true,
@@ -27,6 +30,7 @@ export class WarrantyInvoiceList implements OnInit {
 
   totalCount: number = 0;
   totalPages: number = 0;
+  exporting = false;
 
   // Tracks which row's Print dropdown is currently open - only one at a
   // time, matching the same single-menu-open convention already used
@@ -90,28 +94,11 @@ export class WarrantyInvoiceList implements OnInit {
    }
 
   ngOnInit(): void {
-    const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-
-    
-    this.filter.dateFrom = this.formatDate(firstDayOfMonth);
-    this.filter.dateTo = this.formatDate(today);
+    Object.assign(this.filter, getDefaultDateRange());
 
     this.loadSuppliers();
     this.loadLocations();
     this.search();
-  }
-
-  private formatDate(date: Date): string {
-    const d = new Date(date);
-    let month = '' + (d.getMonth() + 1);
-    let day = '' + d.getDate();
-    const year = d.getFullYear();
-
-    if (month.length < 2) month = '0' + month;
-    if (day.length < 2) day = '0' + day;
-
-    return [year, month, day].join('-');
   }
 
   loadSuppliers(): void {
@@ -258,12 +245,8 @@ export class WarrantyInvoiceList implements OnInit {
   }
 
   resetFilter(): void {
-    const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     this.filter = {
-      // dateFrom: '', dateTo: '',
-      dateFrom: this.formatDate(firstDayOfMonth),
-      dateTo: this.formatDate(today),
+      ...getDefaultDateRange(),
        batchNo: '', invoiceNo: '', claimInvoiceNo: '',
       location: null, claimType: '', supplierId: null,
       isApproved: true, pageNumber: 1, pageSize: 25
@@ -275,6 +258,62 @@ export class WarrantyInvoiceList implements OnInit {
     this.claimInvoiceNoSuggestions = [];
     this.showClaimInvoiceNoSuggestions = false;
     this.search();
+  }
+
+  async exportExcel(): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    const rows: any[] = [];
+    const pageSize = 100;
+    try {
+      let pageNumber = 1;
+      let totalCount = Number.POSITIVE_INFINITY;
+      while (rows.length < totalCount) {
+        const response = await firstValueFrom(this.warrantyInvoiceService.searchWarrantyInvoices({
+          ...this.filter,
+          dateFrom: this.filter.dateFrom || null,
+          dateTo: this.filter.dateTo || null,
+          isApproved: true,
+          pageNumber,
+          pageSize
+        }));
+        const items = response?.items ?? [];
+        rows.push(...items);
+        totalCount = Number(response?.totalCount ?? items.length);
+        if (!items.length || rows.length >= totalCount) break;
+        pageNumber++;
+      }
+      if (!rows.length) {
+        this.toaster.show('There are no warranty invoices to export for these filters.', {
+          classname: 'bg-warning text-white', delay: 4000
+        });
+        return;
+      }
+      exportExcelFile(
+        ['Claim Type', 'Invoice Reference', 'Invoice No.', 'Invoice Date', 'Batch No.', 'Batch Date',
+          'Claim Date From', 'Claim Date To', 'Location', 'ERP Invoice No.'],
+        rows.map(invoice => [
+          invoice.claimSubType || invoice.claimType || '',
+          invoice.id ?? '',
+          `${invoice.invoicePrefix ?? ''}${invoice.invoiceNo ?? ''}`,
+          invoice.invoiceDate ? new Date(invoice.invoiceDate) : '',
+          invoice.batchNo ?? '',
+          invoice.batchDate ? new Date(invoice.batchDate) : '',
+          invoice.dateFrom ? new Date(invoice.dateFrom) : '',
+          invoice.dateTo ? new Date(invoice.dateTo) : '',
+          invoice.locationName ?? '',
+          invoice.erpInvoiceNo ?? ''
+        ]),
+        `Warranty_Invoices_${this.filter.dateFrom || 'all'}_to_${this.filter.dateTo || 'all'}`,
+        'Warranty Invoices'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export warranty invoices.', {
+        classname: 'bg-danger text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   goToPage(page: number): void {

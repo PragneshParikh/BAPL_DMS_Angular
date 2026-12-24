@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -6,6 +7,8 @@ import Swal from 'sweetalert2';
 import { DealerService } from '../../../core/services/dealer-service';
 import { FFIRService } from '../../../core/services/ffirservice';
 import { StorageService } from '../../../core/services/storage';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 interface VerificationAttachment {
   id: number;
@@ -19,7 +22,7 @@ interface VerificationAttachment {
 @Component({
   selector: 'app-ffir-verification',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchSelect],
   templateUrl: './ffir-verification.html',
   styleUrl: './ffir-verification.scss'
 })
@@ -36,6 +39,7 @@ export class FFIRVerification implements OnInit {
   page = 1;
   pageSize = 10;
   loading = false;
+  exporting = false;
   attachmentLoading = false;
   attachmentModalOpen = false;
   activeRow: any = null;
@@ -56,9 +60,7 @@ export class FFIRVerification implements OnInit {
       return;
     }
 
-    const today = new Date();
-    this.filters.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
-    this.filters.toDate = this.formatDate(today);
+    Object.assign(this.filters, getDefaultDateRange());
     this.loadDealers();
   }
 
@@ -100,6 +102,64 @@ export class FFIRVerification implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.filters = {
+      ...getDefaultDateRange(),
+      dealerCode: '',
+      status: 'All'
+    };
+    this.page = 1;
+    this.search();
+  }
+
+  exportExcel(): void {
+    if (!this.rows.length) {
+      void Swal.fire('No data', 'There are no FFIR records to export for these filters.', 'info');
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['FFIR No.', 'FFIR Date', 'Job No.', 'Service Head', 'Service Type', 'Sale Date',
+          'Dispatch Date', 'Job Type', 'Dealer', 'Location / City', 'Customer', 'Model',
+          'Purpose', 'Current KMS', 'Motor No.', 'Charger No.', 'Status', 'Observation',
+          'Root Cause', 'Action Taken', 'Quick Suggestion', 'Vehicle Status',
+          'Vehicle Off Road Reason', 'Main Part Affected'],
+        this.rows.map(row => [
+          row.ffirNumber ?? '',
+          row.ffirDate ? new Date(row.ffirDate) : '',
+          row.jobCardNumber ?? '',
+          row.serviceHead ?? '',
+          row.serviceType ?? '',
+          row.saleDate ? new Date(row.saleDate) : '',
+          row.dispatchDate ? new Date(row.dispatchDate) : '',
+          row.jobType ?? '',
+          row.dealerName || row.dealerCode || '',
+          [row.city, row.location].filter(Boolean).join(' / '),
+          row.customerName ?? '',
+          row.modelName ?? '',
+          row.purpose ?? '',
+          row.currentKms ?? '',
+          row.motorNo ?? '',
+          row.chargerNo ?? '',
+          row.status ?? '',
+          [row.complaint, row.detailedObservation].filter(Boolean).join(' | '),
+          row.rootCause ?? '',
+          row.correctiveAction ?? '',
+          row.quickSuggestion ?? '',
+          row.presentVehicleStatus ?? '',
+          row.vehicleOffRoadReason ?? '',
+          row.mainPartAffected ?? ''
+        ]),
+        `FFIR_Verification_${this.filters.fromDate}_to_${this.filters.toDate}`,
+        'FFIR Verification'
+      );
+    } catch (error) {
+      void Swal.fire('Export failed', error instanceof Error ? error.message : 'Could not export FFIR records.', 'error');
+    } finally {
+      this.exporting = false;
+    }
+  }
   refreshPage(): void {
     const start = (this.page - 1) * this.pageSize;
     this.pagedRows = this.rows.slice(start, start + this.pageSize);
@@ -182,10 +242,4 @@ export class FFIRVerification implements OnInit {
     return normalized === 'bgemployee' || normalized === 'admin' || normalized === 'superadmin';
   }
 
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
 }

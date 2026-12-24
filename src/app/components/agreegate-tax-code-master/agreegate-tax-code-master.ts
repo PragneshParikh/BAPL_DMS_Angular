@@ -126,6 +126,13 @@ export class AgreegateTaxCodeMaster implements OnInit {
       this.loadAggreegateTaxCode();
     });
   }
+
+  resetFilters(input: HTMLInputElement): void {
+    input.value = '';
+    this.searchTerm = '';
+    this.page = 1;
+    this.loadAggreegateTaxCode();
+  }
   //  OPEN VIEW MODAL
   openDetails(modal: any, item: any) {
 

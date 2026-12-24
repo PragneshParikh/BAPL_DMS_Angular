@@ -11,13 +11,7 @@
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3 dropdown-wrapper">
                         <label class="form-label">Dealer Name</label>
-                        <select class="form-select form-select-sm" [(ngModel)]="stockFilterdFormData.dealerCode"
-                            name="dealerName">
-                            <option value="">-- Select Dealer --</option>
-                            <option *ngFor="let d of dealerList" [value]="d.dealercode">
-                                {{d.compname}}
-                            </option>
-                        </select>
+                        <app-search-select [options]="dealerList" allLabel="-- Select Dealer --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="stockFilterdFormData.dealerCode" name="dealerName"></app-search-select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Part No</label>

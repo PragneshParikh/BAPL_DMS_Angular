@@ -6,6 +6,8 @@ import { StorageService } from '../../../core/services/storage';
 import { WarrantyDispatchService } from '../../../core/services/warranty-dispatch-service';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 
 @Component({
   selector: 'app-warranty-dispatch-list',
@@ -17,6 +19,7 @@ import { MenuAccessService } from '../../../core/services/menu-access.service';
 export class WarrantyDispatchList implements OnInit {
   readonly SUBMENU_ID = 129;
   dispatchList: any[] = [];
+  exporting = false;
   dateFrom: string = '';
   dateTo: string = '';
   slipNo: string = '';
@@ -36,10 +39,9 @@ export class WarrantyDispatchList implements OnInit {
   }
 
   ngOnInit(): void {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.dateFrom = firstDay.toISOString().split('T')[0];
-    this.dateTo = today.toISOString().split('T')[0];
+    const dateRange = getDefaultDateRange();
+    this.dateFrom = dateRange.fromDate;
+    this.dateTo = dateRange.toDate;
 
    this.isAdmin = true;
 
@@ -92,7 +94,46 @@ export class WarrantyDispatchList implements OnInit {
         console.error('Error fetching dispatch list:', err);
         this.toaster.show('Failed to load dispatch list.', { classname: 'bg-danger text-white', delay: 3000 });
       }
+
     });
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.dateFrom = dateRange.fromDate;
+    this.dateTo = dateRange.toDate;
+    this.slipNo = '';
+    this.searchDispatches();
+  }
+
+  exportToExcel(): void {
+    if (!this.dispatchList.length) {
+      this.toaster.show('There are no warranty dispatches to export.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Slip Prefix', 'Dispatch No.', 'Document Date', 'Dispatched Through', 'Contact Person', 'Mobile No.', 'Document No.'],
+        this.dispatchList.map(item => [
+          item.slipPrefix ?? '',
+          item.dispNo ?? '',
+          item.docDate ? new Date(item.docDate) : '',
+          item.dispatchedThrough ?? '',
+          item.contactPerson ?? '',
+          item.mobileNumber ?? '',
+          item.docNo ?? ''
+        ]),
+        `Warranty_Dispatch_${this.dateFrom || 'all'}_to_${this.dateTo || 'all'}`,
+        'Warranty Dispatch'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export warranty dispatches.', {
+        classname: 'bg-danger text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
 

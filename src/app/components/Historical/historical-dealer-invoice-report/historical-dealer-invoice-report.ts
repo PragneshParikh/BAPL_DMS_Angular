@@ -6,7 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { HistoricalDealerInvoiceReportService } from '../../../core/services/historical-dealer-invoice-report';
 import { LocationMasterService } from '../../../core/services/location-master-service';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
-import { monthToDateInputRange } from '../../../shared/date-range';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-historical-dealer-invoice-report',
@@ -20,7 +20,7 @@ export class HistoricalDealerInvoiceReportComponent implements OnInit {
   private service = inject(HistoricalDealerInvoiceReportService);
   private locationMasterService = inject(LocationMasterService);
   private cdr = inject(ChangeDetectorRef);
-  private readonly defaultDateRange = monthToDateInputRange();
+  private readonly defaultDateRange = getDefaultDateRange();
 
   rows: any[] = [];
   counterRows: any[] = [];
@@ -169,6 +169,19 @@ export class HistoricalDealerInvoiceReportComponent implements OnInit {
           alert(err?.error?.message || 'Failed to load Dealer Invoice Report.');
         }
       });
+  }
+
+  resetFilters(): void {
+    this.dealerCode = this.isAdmin ? '' : this.dealerCode;
+    this.dealerSearch = '';
+    this.showDealerDropdown = false;
+    this.locationCode = '';
+    this.reportType = '';
+    this.searchText = '';
+    this.fromDate = this.defaultDateRange.fromDate;
+    this.toDate = this.defaultDateRange.toDate;
+    this.pageIndex = 1;
+    this.search(true);
   }
 
   onFileSelected(event: Event): void {

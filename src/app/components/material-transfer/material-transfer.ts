@@ -148,10 +148,7 @@ export class MaterialTransfer implements OnInit, OnDestroy {
   }
 
   addMaterialTransfer() {
-    const materialId = 0;
-    const value = Date.now() + '|' + materialId;
-    const encId = btoa(value);
-    this.router.navigate(['/material-transfer', encId]);
+    this.router.navigate(['/material-transfer/add']);
   }
 
   onMaterialClick(row: any) {
@@ -331,6 +328,19 @@ onChangeLocation(event: any) {
     this.page = 1;
     this.tryLoadMaterialTransfer();
     }
+
+  resetFilters(): void {
+    const defaultRange = this.getDefaultDateRange();
+    this.searchSubscription?.unsubscribe();
+    this.searchTerm = '';
+    this.fromDate = defaultRange.from;
+    this.toDate = defaultRange.to;
+    this.selectedLocation = this.isSuperAdmin ? 'ALL' : '';
+    this.pendingIds = null;
+    this.pendingRows = [];
+    this.page = 1;
+    this.tryLoadMaterialTransfer();
+  }
 
   private getSelectedDealerCode(): string {
     if (this.selectedLocation === 'ALL') {

@@ -19,28 +19,16 @@
                         <label class="form-label mb-0 small"> Date To </label>
                         <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.toDate">
                     </div>
-                    <div *ngIf="isSuperAdmin" class="form-group col-md-2 position-relative" #dealerContainer>
+                    <div *ngIf="isSuperAdmin" class="form-group col-md-2">
                         <label class="form-label mb-0 small">Dealer Code</label>
-
-                        <input type="text" class="form-control form-control-sm" placeholder="Search Dealer"
-                            [(ngModel)]="dealerSelected" (input)="filterDealers($event)"
-                            (focus)="showDropdown = true" />
-
-                        <div class="dropdown-menu w-100 show" *ngIf="showDropdown && filteredDealers.length > 0">
-                            <button type="button" class="dropdown-item" (click)="selectDealer(null)">
-                                Select All
-                            </button>
-
-                            <button type="button" class="dropdown-item" *ngFor="let dealer of filteredDealers"
-                                (click)="selectDealer(dealer)">
-
-                                {{ dealer.dealerCode }} - {{ dealer.dealerName }}
-                            </button>
-                        </div>
+                        <app-search-select [options]="dealers" [(ngModel)]="selectedDealer"
+                            allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..."
+                            (valueChange)="onDealerSelect($event)"></app-search-select>
                     </div>
                     <!-- Search Button -->
                     <div class="col-md-auto ms-auto d-flex align-items-end gap-1">
                         <button class="btn btn-primary btn-sm" (click)="onSearch()"> Search </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">Reset</button>
                     </div>
                 </div>
             </div>

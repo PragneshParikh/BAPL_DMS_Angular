@@ -377,6 +377,13 @@ export class Hsnwisetaxcode implements OnInit {
     });
   }
 
+  resetFilters(input: HTMLInputElement): void {
+    input.value = '';
+    this.searchTerm = '';
+    this.page = 1;
+    this.getHsnwiseTaxcodedetails();
+  }
+
 
   // ==========================================
   // PAGINATION

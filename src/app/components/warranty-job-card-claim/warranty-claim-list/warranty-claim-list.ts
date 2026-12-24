@@ -8,6 +8,9 @@ import { StorageService } from '../../../core/services/storage';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { WarrantyJCClaimService } from '../../../core/services/warranty-jcclaim-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { firstValueFrom } from 'rxjs';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-warranty-claim-list',
   standalone: true,
@@ -24,6 +27,7 @@ export class WarrantyClaimList implements OnInit {
   totalCount: number = 0;
   totalPages: number = 0;
   printing: boolean = false;
+  exporting = false;
 
   filter: any = {
     dateFrom: '',
@@ -53,10 +57,7 @@ export class WarrantyClaimList implements OnInit {
   }
 
   ngOnInit(): void {
-    const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filter.dateFrom = this.formatDate(firstDayOfMonth);
-    this.filter.dateTo = this.formatDate(today);
+    Object.assign(this.filter, getDefaultDateRange());
 
     this.search();
   }
@@ -90,17 +91,61 @@ export class WarrantyClaimList implements OnInit {
   }
 
   resetFilter(): void {
-    const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     this.filter = {
-      dateFrom: this.formatDate(firstDayOfMonth),
-      dateTo: this.formatDate(today),
+      ...getDefaultDateRange(),
       chassisNo: '',
       claimNo: null,
       pageNumber: 1,
       pageSize: 25
     };
     this.search();
+  }
+
+  async exportToExcel(): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    const pageSize = 100;
+    const rows: any[] = [];
+    try {
+      let pageNumber = 1;
+      let totalCount = Number.POSITIVE_INFINITY;
+      while (rows.length < totalCount) {
+        const response = await firstValueFrom(this.warrantyJCClaimService.searchWarrantyJCClaims({
+          ...this.filter,
+          dealerCode: this.listDealerCode,
+          pageNumber,
+          pageSize
+        }));
+        const items = response?.items ?? [];
+        rows.push(...items);
+        totalCount = Number(response?.totalCount ?? items.length);
+        if (!items.length || rows.length >= totalCount) break;
+        pageNumber++;
+      }
+      if (!rows.length) {
+        this.toaster.show('There are no warranty claims to export.', { classname: 'bg-warning text-white', delay: 4000 });
+        return;
+      }
+      exportExcelFile(
+        ['Claim No.', 'Claim Date', 'Job Card No.', 'Chassis No.', 'Supplier', 'Total Amount'],
+        rows.map(item => [
+          `${item.claimPrefix ?? ''}${item.claimNo ?? ''}`,
+          item.claimDate ? new Date(item.claimDate) : '',
+          this.formatJobCardNo(item.jobCardNo),
+          item.chassisNo ?? '',
+          item.supplierName ?? '',
+          Number(item.totalAmount) || 0
+        ]),
+        `Warranty_Claims_${this.filter.dateFrom || 'all'}_to_${this.filter.dateTo || 'all'}`,
+        'Warranty Claims'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export warranty claims.', {
+        classname: 'bg-danger text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   goToPage(page: number): void {

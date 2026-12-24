@@ -11,6 +11,7 @@ import { StorageService } from '../../core/services/storage';
 import { SharedModule } from '../../shared/shared.module';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { LedgerMasterService } from '../../core/services/ledger-master';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-bg-free-service',
@@ -69,9 +70,9 @@ export class BgFreeService implements OnInit {
   //   });
   // }
   ngOnInit(): void {
-  const now = new Date();
-  this.fromDate = new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString('en-CA'); 
-  this.toDate = now.toLocaleDateString('en-CA');                                            
+  const dateRange = getDefaultDateRange();
+  this.fromDate = dateRange.fromDate;
+  this.toDate = dateRange.toDate;
 
   this.loadWorkShopLocations();
   this.getSupplierList();
@@ -108,6 +109,14 @@ export class BgFreeService implements OnInit {
   }
 
   onSearch() {
+    this.loadRows();
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.selectedLocation = '';
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
     this.loadRows();
   }
 

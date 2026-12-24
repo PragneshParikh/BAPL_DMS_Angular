@@ -7,6 +7,7 @@ import { NgbPaginationModule, NgbHighlight } from '@ng-bootstrap/ng-bootstrap';
 import { FlatpickrDefaults, FlatpickrModule } from 'angularx-flatpickr';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-proforma-invoice',
   imports: [CommonModule, FormsModule, NgbPaginationModule,
@@ -50,10 +51,14 @@ export class ProformaInvoice implements OnInit {
   }
 
   ngOnInit() {
-    const today = new Date();
-    this.filter.fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filter.toDate = today;
+    this.setDefaultDateRange();
     this.loadInvoices();
+  }
+
+  private setDefaultDateRange(): void {
+    const dateRange = getDefaultDateRange();
+    this.filter.fromDate = new Date(`${dateRange.fromDate}T00:00:00`);
+    this.filter.toDate = new Date(`${dateRange.toDate}T00:00:00`);
   }
 
   //    API CALL
@@ -81,6 +86,19 @@ export class ProformaInvoice implements OnInit {
     );
     this.page = 1;
     this.updatePagination();
+  }
+
+  resetFilters(): void {
+    this.filter = {
+      fromDate: null,
+      toDate: null,
+      documentNo: '',
+      customerName: ''
+    };
+    this.setDefaultDateRange();
+    this.searchTerm = '';
+    this.page = 1;
+    this.onSearch();
   }
 
   //    GLOBAL SEARCH

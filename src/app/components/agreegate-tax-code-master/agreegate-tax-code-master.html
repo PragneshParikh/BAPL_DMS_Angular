@@ -144,9 +144,10 @@
                     <!-- Search Box -->
                     <div class="search-box">
                         <input type="text" class="form-control search" placeholder="Search..."
-                            (input)="searchItems($event)" />
+                            #searchBox (input)="searchItems($event)" />
                         <i class="ri-search-line search-icon"></i>
                     </div>
+                    <button type="button" class="btn btn-outline-secondary btn-sm ms-2" (click)="resetFilters(searchBox)">Reset</button>
                 </div>
             </div>
             <!-- end card header -->

@@ -12,6 +12,7 @@ import { ToastService } from '../../shared/toaster/toast-service';
 import { WarrantyInvoiceService } from '../../core/services/warranty-invoice-service';
 import { LocalPartsLocation, LocalPartsService } from '../../core/services/local-parts.service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-warranty-invoice',
   standalone: true,
@@ -116,9 +117,9 @@ export class WarrantyInvoice implements OnInit {
   this.invoiceDate = this.formatDate(today);
   this.batchDate = this.formatDate(today);
 
-  const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-  this.dateFrom = this.formatDate(firstDayOfMonth);
-  this.dateTo = this.formatDate(today);
+  const dateRange = getDefaultDateRange();
+  this.dateFrom = dateRange.fromDate;
+  this.dateTo = dateRange.toDate;
 
   const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
   this.isAdminOrSuperAdmin = role === 'admin' || role === 'superadmin';
