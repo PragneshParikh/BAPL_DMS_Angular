@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 // src\app\components\b2b-docs\b2b-material-transfer-list.ts
 // 19.12.2026 B2B Material Transfer list (/b2b-material-transfer) - MaterialTransferDocs of the JobCardScanner
 // database, same layout as the B2C /material-transfer. Read-only: B2B transfers are made in the B2B job card.
@@ -15,7 +16,7 @@ import { B2BDocListBase, ExcelColumn } from './b2b-doc-list-base';
 @Component({
   selector: 'app-b2b-material-transfer-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgbPaginationModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, RouterModule, NgbPaginationModule, NgbTooltipModule, SearchSelect],
   templateUrl: './b2b-material-transfer-list.html',
   styleUrl: './b2b-docs.scss'
 })

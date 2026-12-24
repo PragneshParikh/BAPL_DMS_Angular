@@ -11,6 +11,7 @@
         <div class="mm-search"><i class="ri-search-line"></i>
           <input type="text" class="form-control form-control-sm" placeholder="Search menu or page…" [(ngModel)]="menuSearch">
         </div>
+        <button type="button" class="btn btn-sm btn-primary mt-2" (click)="resetFilters()">Reset</button>
       </div>
       <div class="mm-list">
         @for (m of filteredMenus; track m.id) {

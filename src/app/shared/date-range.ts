@@ -3,7 +3,7 @@ export interface DateRangeInput {
   toDate: string;
 }
 
-export function monthToDateInputRange(today = new Date()): DateRangeInput {
+export function getDefaultDateRange(today = new Date()): DateRangeInput {
   const format = (date: Date): string =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
@@ -12,3 +12,5 @@ export function monthToDateInputRange(today = new Date()): DateRangeInput {
     toDate: format(today)
   };
 }
+
+export const monthToDateInputRange = getDefaultDateRange;

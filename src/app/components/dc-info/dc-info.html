@@ -1,0 +1,551 @@
+<div class="container-fluid dc-info-page">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h4 class="mb-1">{{ isCreatePage ? (isReadOnly ? 'View DC Info request' : 'Add DC Info request') : 'DC Info' }}</h4>
+      <p class="text-muted mb-0">
+        {{ isCreatePage ? (isReadOnly ? 'Submitted details are read-only. Use Request Edit / Delete to ask a SuperAdmin for a correction.' : 'Enter the vehicle and part details to submit directly for approval.') : 'Filter and track your DC Info requests.' }}
+      </p>
+    </div>
+    @if (isCreatePage) {
+      <button type="button" class="btn btn-outline-secondary" (click)="backToList()">
+        <i class="ri-arrow-left-line me-1"></i>Back to requests
+      </button>
+    }
+  </div>
+
+  @if (errorMessage) {
+    <div class="alert alert-danger d-flex justify-content-between align-items-start gap-2" role="alert">
+      <span>{{ errorMessage }}</span>
+      <button type="button" class="btn-close" aria-label="Dismiss error" (click)="dismissError()"></button>
+    </div>
+  }
+  @if (successMessage) {
+    <div class="alert alert-success d-flex justify-content-between align-items-start gap-2" role="status">
+      <span>{{ successMessage }}</span>
+      <button type="button" class="btn-close" aria-label="Dismiss success message" (click)="dismissSuccess()"></button>
+    </div>
+  }
+
+  @if (isCreatePage) {
+    <div class="card mb-4">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="mb-0">{{ isReadOnly ? 'Submitted DC Info request' : 'Create DC Info request' }}</h5>
+        @if (isReadOnly && isTsm && detailRequest?.canRequestChanges) {
+          <div class="d-flex align-items-center gap-2">
+            @if (pendingRecordChangeRequest; as change) {
+              <span class="badge bg-warning text-dark">{{ change.action }} Requested</span>
+            }
+            <button type="button" class="btn btn-sm btn-outline-primary"
+              (click)="openChangeRequestDialog('Record')" [disabled]="!canRequestRecordChange">
+              Request Edit / Delete for Record
+            </button>
+          </div>
+        }
+      </div>
+      <div class="card-body">
+        @if (isReadOnly) {
+          <div class="alert alert-info py-2" role="status">
+            This request is read-only. If a correction is needed, request an edit or delete from a SuperAdmin.
+          </div>
+        }
+        <fieldset [disabled]="isReadOnly" class="border-0 p-0 m-0">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="dc-dealer" class="form-label">Dealer <span class="text-danger">*</span></label>
+            <app-search-select id="dc-dealer" [options]="dealers" [ngModel]="selectedDealerCode"
+              (valueChange)="onDealerSelection($event)" [allowAll]="false" allLabel="Select Dealer"
+              placeholder="Dealer code or name..." name="dcDealer"></app-search-select>
+          </div>
+          <div class="col-md-6">
+            <label for="dc-chassis" class="form-label">Chassis number <span class="text-danger">*</span></label>
+            <div class="position-relative">
+              <input id="dc-chassis" class="form-control" type="text"
+                [(ngModel)]="selectedChassisNo" (ngModelChange)="onChassisInput($event)"
+                (focus)="onChassisFocus()" (blur)="hideChassisOptions()"
+                (keydown.enter)="onChassisCommit()"
+                [disabled]="!selectedDealerCode" [attr.aria-busy]="isLoadingChassis"
+                placeholder="Type to search or select a chassis number" name="dcChassis"
+                autocomplete="off">
+              @if (showChassisOptions) {
+                <div class="dropdown-menu show w-100 dc-chassis-dropdown">
+                  @if (isLoadingChassis) {
+                    <div class="dropdown-item text-muted">Searching chassis numbers...</div>
+                  }
+                  @for (chassis of chassisOptions; track chassis) {
+                    <button type="button" class="dropdown-item"
+                      (mousedown)="$event.preventDefault(); selectChassis(chassis)">
+                      {{ chassis }}
+                    </button>
+                  }
+                  @if (!isLoadingChassis && chassisLoadFailed) {
+                    <div class="dropdown-item text-danger">Chassis numbers could not be loaded.</div>
+                  } @else if (!isLoadingChassis && !chassisOptions.length) {
+                    <div class="dropdown-item text-muted">No chassis numbers found for this dealer.</div>
+                  }
+                </div>
+              }
+            </div>
+            @if (isLoadingChassis && !showChassisOptions) {
+              <small class="text-muted">Loading dealer chassis numbers...</small>
+            }
+          </div>
+          @if (isLoadingVehicle) {
+            <div class="col-12 text-muted">Loading vehicle and customer details...</div>
+          }
+          @if (vehicle) {
+            <div class="col-12">
+              <div class="dc-info-section">
+                <h6>Vehicle and customer details</h6>
+                <div class="row g-3">
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Customer name</label>
+                    <input class="form-control form-control-sm" [value]="vehicle.customerName || ''" readonly>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Mobile</label>
+                    <input class="form-control form-control-sm" [value]="vehicle.customerMobile || ''" readonly>
+                  </div>
+                  <div class="col-12 col-lg-6">
+                    <label class="form-label">Address</label>
+                    <textarea class="form-control form-control-sm" [value]="vehicle.customerAddress || ''" rows="2" readonly></textarea>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Chassis</label>
+                    <input class="form-control form-control-sm" [value]="vehicle.chassisNo || ''" readonly>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Engine</label>
+                    <input class="form-control form-control-sm" [value]="vehicle.engineNo || ''" readonly>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Sale date</label>
+                    <input class="form-control form-control-sm"
+                      [value]="vehicle.saleDate ? (vehicle.saleDate | date:'dd-MM-yyyy') : ''" readonly>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Sold dealer</label>
+                    <input class="form-control form-control-sm"
+                      [value]="vehicle.soldDealerName ? vehicle.soldDealerName + ' (' + vehicle.soldDealerCode + ')' : ''" readonly>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Sold customer</label>
+                    <input class="form-control form-control-sm" [value]="vehicle.soldCustomerName || vehicle.customerName || ''" readonly>
+                  </div>
+                  <div class="col-sm-6 col-lg-3">
+                    <label class="form-label">Model</label>
+                    <input class="form-control form-control-sm" [value]="vehicle.modelName || ''" readonly>
+                  </div>
+                </div>
+                <div class="row g-3 mt-1">
+                  @for (battery of vehicle.batteries; track $index) {
+                    <div class="col-12 col-lg-6">
+                      <div class="row g-2 border rounded p-2 mx-0">
+                        <div class="col-12"><strong>Battery {{ battery.position || $index + 1 }}</strong></div>
+                        @for (detail of [
+                          { label: 'Serial number', value: battery.serialNumber },
+                          { label: 'Make', value: battery.make },
+                          { label: 'Capacity', value: battery.capacity },
+                          { label: 'Chemical type', value: battery.chemicalType }
+                        ]; track detail.label) {
+                          <div class="col-sm-6">
+                            <label class="form-label">{{ detail.label }}</label>
+                            <input class="form-control form-control-sm" [value]="detail.value || ''" readonly>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  } @empty {
+                    <div class="col-12 text-muted small">No battery details found for this chassis.</div>
+                  }
+                </div>
+                <div class="row g-3 mt-1">
+                  @for (group of [
+                    { label: 'Motor', values: vehicle.motors },
+                    { label: 'Charger', values: vehicle.chargers },
+                    { label: 'Controller', values: vehicle.controllers },
+                    { label: 'Converter', values: vehicle.converters }
+                  ]; track group.label) {
+                    @for (component of group.values; track $index) {
+                      <div class="col-sm-6 col-lg-3">
+                        <label class="form-label">{{ group.label }} {{ component.position || $index + 1 }}</label>
+                        <input class="form-control form-control-sm" [value]="component.componentNumber || ''" readonly>
+                      </div>
+                    }
+                  }
+                </div>
+              </div>
+            </div>
+          }
+
+          <div class="col-12">
+            <div class="dc-info-section">
+              <h6>Part details</h6>
+              <div class="row g-3">
+                <div class="col-lg-5">
+                  <label for="dc-part" class="form-label">Part code <span class="text-danger">*</span></label>
+                  <div class="position-relative">
+                    <input id="dc-part" class="form-control" type="text"
+                      [ngModel]="selectedPartCode" (ngModelChange)="onPartInput($event)"
+                      (focus)="onPartFocus()" (blur)="onPartBlur()" (keydown.enter)="onPartCommit()"
+                      name="dcPart" [attr.aria-busy]="isLoadingParts"
+                      placeholder="Search or select a finished-good part code" autocomplete="off">
+                    @if (showPartOptions) {
+                      <div class="list-group position-absolute top-100 start-0 w-100 shadow"
+                        style="z-index: 1050; max-height: 16rem; overflow-y: auto;">
+                        @if (isLoadingParts) {
+                          <div class="list-group-item text-muted">Searching finished-good parts...</div>
+                        }
+                        @if (partsLoadFailed) {
+                          <div class="list-group-item text-danger">Finished-good parts could not be loaded.</div>
+                        }
+                        @for (part of parts; track part.partGroupId + ':' + part.partCode) {
+                          <button type="button" class="list-group-item list-group-item-action"
+                            (mousedown)="$event.preventDefault()" (click)="selectPart(part)">
+                            <strong>{{ part.partCode }}</strong>
+                            @if (part.description) { <span> — {{ part.description }}</span> }
+                            <small class="text-muted ms-1">{{ part.partGroupId === 1 ? 'Part' : 'Finished good' }}</small>
+                          </button>
+                        }
+                        @if (!isLoadingParts && !partsLoadFailed && !parts.length) {
+                          <div class="list-group-item text-muted">
+                            {{ selectedPartCode.trim() ? 'No finished-good parts match this search.' : 'No active finished-good part codes available.' }}
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                </div>
+                <div class="col-sm-4 col-lg-2">
+                  <label for="dc-part-quantity" class="form-label">Quantity <span class="text-danger">*</span></label>
+                  <input id="dc-part-quantity" class="form-control" type="number" min="1" step="1"
+                    [(ngModel)]="selectedQuantity" name="dcPartQuantity">
+                </div>
+                <div class="col-lg-5">
+                  <label class="form-label">Part description</label>
+                  <textarea class="form-control" [value]="selectedPart?.description || ''" rows="2" readonly></textarea>
+                </div>
+                @if (selectedPartPreview; as preview) {
+                  <div class="col-sm-4 col-lg-2">
+                    <label class="form-label">Rate</label>
+                    <input class="form-control form-control-sm" [value]="preview.rate | number:'1.2-2'" readonly>
+                  </div>
+                  <div class="col-sm-4 col-lg-2">
+                    <label class="form-label">CGST Amt.</label>
+                    <input class="form-control form-control-sm" [value]="preview.cgstAmount | number:'1.2-2'" readonly>
+                  </div>
+                  <div class="col-sm-4 col-lg-2">
+                    <label class="form-label">SGST Amt.</label>
+                    <input class="form-control form-control-sm" [value]="preview.sgstAmount | number:'1.2-2'" readonly>
+                  </div>
+                  <div class="col-sm-4 col-lg-2">
+                    <label class="form-label">IGST Amt.</label>
+                    <input class="form-control form-control-sm" [value]="preview.igstAmount | number:'1.2-2'" readonly>
+                  </div>
+                  <div class="col-sm-4 col-lg-2">
+                    <label class="form-label">Amount</label>
+                    <input class="form-control form-control-sm" [value]="preview.amount | number:'1.2-2'" readonly>
+                  </div>
+                  <div class="col-sm-4 col-lg-2">
+                    <label class="form-label">MRP</label>
+                    <input class="form-control form-control-sm" [value]="preview.mrp | number:'1.2-2'" readonly>
+                  </div>
+                }
+                <div class="col-12">
+                  <button type="button" class="btn btn-sm btn-outline-primary"
+                    (click)="addSelectedPart()"
+                    [disabled]="!selectedPart || hasInvalidSelectedQuantity">
+                    <i class="ri-add-line me-1"></i>Add part
+                  </button>
+                </div>
+                <div class="col-12">
+                  <label for="dc-remarks" class="form-label">Remarks</label>
+                  <textarea id="dc-remarks" class="form-control" [(ngModel)]="remarks" name="dcRemarks"
+                    maxlength="2000" rows="3" placeholder="Add supporting details (optional)"></textarea>
+                </div>
+              </div>
+          </div>
+        </div>
+        </div>
+        </fieldset>
+        <div class="row g-3 mt-2">
+          <div class="col-12">
+                  <h6 class="mb-2">Selected part codes <span class="text-danger">*</span></h6>
+                  <div class="table-responsive">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                      <thead>
+                        <tr>
+                          <th>Part code</th><th>Description</th><th>Qty</th><th>Rate</th>
+                          <th>CGST Amt.</th><th>SGST Amt.</th><th>IGST Amt.</th><th>Amount</th><th>MRP</th>
+                          @if (!isReadOnly) { <th class="text-center">Action</th> }
+                          @if (isReadOnly && isTsm && detailRequest?.canRequestChanges) { <th>Change request</th> }
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (part of selectedParts; track part.id || part.partGroupId + ':' + part.partCode; let index = $index) {
+                          <tr>
+                            <td>{{ part.partCode }}</td>
+                            <td>{{ part.partDescription || '—' }}</td>
+                            <td>
+                              @if (isReadOnly) {
+                                {{ part.quantity }}
+                              } @else {
+                                <input class="form-control form-control-sm dc-part-quantity" type="number" min="1" step="1"
+                                  [ngModel]="part.quantity" (ngModelChange)="updatePartQuantity(index, $event)"
+                                  [name]="'dcPartQuantity' + index">
+                              }
+                            </td>
+                            <td class="text-end">{{ part.rate | number:'1.2-2' }}</td>
+                            <td class="text-end">{{ part.cgstAmount | number:'1.2-2' }}</td>
+                            <td class="text-end">{{ part.sgstAmount | number:'1.2-2' }}</td>
+                            <td class="text-end">{{ part.igstAmount | number:'1.2-2' }}</td>
+                            <td class="text-end">{{ part.amount | number:'1.2-2' }}</td>
+                            <td class="text-end">{{ part.mrp | number:'1.2-2' }}</td>
+                            @if (!isReadOnly) {
+                              <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-danger"
+                                  (click)="removePart(index)" title="Remove part" aria-label="Remove part">
+                                  <i class="ri-delete-bin-line"></i>
+                                </button>
+                              </td>
+                            }
+                            @if (isReadOnly && isTsm && detailRequest?.canRequestChanges) {
+                              <td class="text-nowrap">
+                                @if (pendingRecordChangeRequest; as recordChange) {
+                                  <span class="badge bg-warning text-dark">{{ recordChange.action }} Requested</span>
+                                } @else if (pendingPartChangeRequest(part.id); as partChange) {
+                                  <span class="badge bg-warning text-dark">{{ partChange.action }} Requested</span>
+                                } @else {
+                                  <button type="button" class="btn btn-sm btn-outline-primary"
+                                    (click)="openChangeRequestDialog('Part', part.id)"
+                                    [disabled]="!canRequestPartChange(part.id)">
+                                    Request Edit / Delete
+                                  </button>
+                                }
+                              </td>
+                            }
+                          </tr>
+                        } @empty {
+                          <tr><td [attr.colspan]="isReadOnly ? (isTsm ? 10 : 9) : 10" class="text-center text-muted">Add one or more part codes.</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+        </div>
+        @if (isReadOnly && detailRequest?.changeRequests?.length) {
+          <div class="mt-4">
+            <h6>Change / delete request history</h6>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle">
+                <thead class="table-light">
+                  <tr><th>Scope</th><th>Action</th><th>Requested by</th><th>Assigned SuperAdmin</th><th>Status</th><th>Reason / response</th><th>Date</th></tr>
+                </thead>
+                <tbody>
+                  @for (change of detailRequest?.changeRequests ?? []; track change.id) {
+                    <tr>
+                      <td>{{ change.scope === 'Record' ? 'Entire record' : 'Part code: ' + (change.partCode || '') }}</td>
+                      <td>{{ change.action }}</td>
+                      <td>{{ change.requestedByName }}<small class="d-block text-muted">{{ change.requestedByDesignation }}</small></td>
+                      <td>{{ change.assignedSuperAdminName }}</td>
+                      <td><span class="badge" [ngClass]="change.status === 'Pending' ? 'bg-warning text-dark' : change.status === 'Approved' ? 'bg-success' : 'bg-secondary'">{{ change.status }}</span></td>
+                      <td>{{ change.reason }}<small class="d-block text-muted">{{ change.reviewRemarks || '' }}</small></td>
+                      <td>{{ change.requestedAt | date:'short' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+          @if (!isReadOnly) {
+            <div class="d-flex justify-content-end mt-3">
+              <button type="button" class="btn btn-primary" (click)="createRequest()"
+                [disabled]="isSaving || isLoadingParts || !vehicle || !selectedParts.length || !selectedDealerCode || hasInvalidPartQuantity">
+                {{ isSaving ? 'Saving...' : 'Submit DC Info request' }}
+              </button>
+            </div>
+          }
+        @if (changeRequestOpen) {
+          <div class="dc-change-request-backdrop" (click)="closeChangeRequestDialog()">
+            <section class="dc-change-request-dialog card shadow" role="dialog" aria-modal="true"
+              aria-labelledby="dc-change-request-title" (click)="$event.stopPropagation()">
+              <div class="card-header d-flex justify-content-between align-items-center gap-2">
+                <h5 id="dc-change-request-title" class="mb-0">Request Edit / Delete</h5>
+                <button type="button" class="btn-close" aria-label="Close"
+                  (click)="closeChangeRequestDialog()"></button>
+              </div>
+              <div class="card-body">
+                <div class="mb-3">
+                  <label for="dc-change-scope" class="form-label">Request scope</label>
+                  <select id="dc-change-scope" class="form-select" [(ngModel)]="changeRequestScope"
+                    (ngModelChange)="onChangeRequestScopeChange($event)" name="dcChangeScope">
+                    <option value="Record" [disabled]="!canRequestRecordChange">Entire record</option>
+                    <option value="Part" [disabled]="!availableChangeRequestParts.length">Individual part code</option>
+                  </select>
+                </div>
+                @if (changeRequestScope === 'Part') {
+                  <div class="mb-3">
+                    <label for="dc-change-part" class="form-label">Part code</label>
+                    <select id="dc-change-part" class="form-select" [(ngModel)]="changeRequestPartId"
+                      (ngModelChange)="selectChangeRequestPart($event)" name="dcChangePart">
+                      <option [ngValue]="null">Select a part code</option>
+                      @for (part of availableChangeRequestParts; track part.id) {
+                        <option [ngValue]="part.id">{{ part.partCode }} — {{ part.partDescription }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+                <div class="mb-3">
+                  <label for="dc-change-action" class="form-label">Request type</label>
+                  <select id="dc-change-action" class="form-select" [(ngModel)]="changeRequestAction"
+                    name="dcChangeAction">
+                    <option value="Edit">Edit</option>
+                    <option value="Delete">Delete</option>
+                  </select>
+                </div>
+                <div class="mb-3">
+                  <label for="dc-change-superadmin" class="form-label">Assign SuperAdmin</label>
+                  <select id="dc-change-superadmin" class="form-select"
+                    [(ngModel)]="changeRequestSuperAdminUserId" name="dcChangeSuperAdmin"
+                    [disabled]="isLoadingSuperAdmins || isSaving">
+                    <option value="">{{ isLoadingSuperAdmins ? 'Loading SuperAdmins...' : 'Select SuperAdmin' }}</option>
+                    @for (admin of superAdminOptions; track admin.userId) {
+                      <option [value]="admin.userId">{{ admin.displayName }} ({{ admin.email }})</option>
+                    }
+                  </select>
+                  @if (!isLoadingSuperAdmins && !superAdminOptions.length) {
+                    <small class="text-danger">No active SuperAdmins are available.</small>
+                  }
+                </div>
+                <div class="mb-3">
+                  <label for="dc-change-reason" class="form-label">Reason <span class="text-danger">*</span></label>
+                  <textarea id="dc-change-reason" class="form-control" rows="3" maxlength="2000"
+                    [(ngModel)]="changeRequestReason" name="dcChangeReason"
+                    placeholder="Explain what needs to be corrected or deleted"></textarea>
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-outline-secondary"
+                    (click)="closeChangeRequestDialog()">Cancel</button>
+                  <button type="button" class="btn btn-primary" (click)="submitChangeRequest()"
+                    [disabled]="isSaving || isLoadingSuperAdmins || !canSubmitChangeRequest">
+                    {{ isSaving ? 'Sending...' : 'Submit request' }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  @if (!isCreatePage) {
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-2">
+            <label for="dc-filter-from" class="form-label">From date</label>
+            <input id="dc-filter-from" class="form-control" type="date"
+              [(ngModel)]="filterFromDate" name="dcFilterFrom">
+          </div>
+          <div class="col-md-2">
+            <label for="dc-filter-to" class="form-label">To date</label>
+            <input id="dc-filter-to" class="form-control" type="date"
+              [(ngModel)]="filterToDate" name="dcFilterTo">
+          </div>
+          <div class="col-md-2">
+            <label for="dc-filter-status" class="form-label">Status</label>
+            <select id="dc-filter-status" class="form-select" [(ngModel)]="filterStatus" name="dcFilterStatus">
+              <option value="All">All</option>
+              <option value="PendingSuperAdmin">Pending SuperAdmin review</option>
+              <option value="Pending">Pending</option>
+              <option value="Approved">Approved</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label for="dc-filter-search" class="form-label">Search requests</label>
+            <input id="dc-filter-search" class="form-control" type="search"
+              [(ngModel)]="filterSearchTerm" name="dcFilterSearch"
+              placeholder="Request, dealer, chassis, customer or part code"
+              (keydown.enter)="applyFilters()">
+          </div>
+          <div class="col-md-4 d-flex align-items-end gap-2">
+            <button type="button" class="btn btn-sm btn-primary flex-fill" (click)="applyFilters()" [disabled]="isLoading">Search</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" (click)="resetFilters()" [disabled]="isLoading">Reset</button>
+            <button type="button" class="btn btn-sm btn-outline-success flex-fill"
+              (click)="exportToExcel()" [disabled]="exporting || isLoading">
+              <i class="ri-file-excel-2-line me-1"></i>{{ exporting ? 'Exporting...' : 'Excel' }}
+            </button>
+            @if (!isSuperAdmin) {
+              <button type="button" class="btn btn-sm btn-primary flex-fill" (click)="openCreatePage()">
+                <i class="ri-add-line me-1"></i>Add
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">My DC Info requests</h5>
+        <span class="text-muted small">{{ requests.length }} request(s)</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>Sr. No.</th><th>Request ID</th><th>Submitted</th><th>Issue dealer</th><th>Chassis</th><th>Sold dealer / customer</th><th>Part codes</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            @for (request of pagedRequests; track request.id; let rowIndex = $index) {
+              <tr (dblclick)="openRequestDetails(request)" title="Double-click to view the submitted request">
+                <td>{{ (page - 1) * pageSize + rowIndex + 1 }}</td>
+                <td>{{ request.requestNumber }}</td>
+                <td>{{ request.createdAt | date:'short' }}</td>
+                <td>{{ request.dealerName }} <small class="d-block text-muted">{{ request.dealerCode }}</small></td>
+                <td>{{ request.chassisNo }}</td>
+                <td>{{ request.vehicle.soldDealerName || '—' }}<small class="d-block text-muted">{{ request.vehicle.soldCustomerName || '—' }}</small></td>
+                <td>
+                  @for (part of request.parts; track part.id) {
+                    <div class="mb-1">
+                      {{ part.partCode }}
+                      @if (pendingPartChangeFor(request, part.id); as change) {
+                        <span class="badge bg-warning text-dark ms-1">{{ change.action }} Requested</span>
+                      }
+                    </div>
+                  }
+                </td>
+                <td>
+                  <span class="badge" [ngClass]="statusClass(request.status)">{{ request.status }}</span>
+                  @if (pendingRecordChangeFor(request); as change) {
+                    <span class="badge bg-warning text-dark ms-1">{{ change.action }} Requested</span>
+                  }
+                </td>
+                <td class="text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-primary"
+                    (click)="openRequestDetails(request)" (dblclick)="$event.stopPropagation()"
+                    title="View request details" aria-label="View request details">
+                    <i class="ri-eye-line" aria-hidden="true"></i>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="text-center text-muted py-4">
+                {{ isLoading ? 'Loading requests...' : 'No DC Info requests found.' }}
+              </td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (totalPages > 1) {
+        <div class="card-footer d-flex justify-content-between align-items-center">
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="changePage(page - 1)" [disabled]="page <= 1">Previous</button>
+          <span>Page {{ page }} of {{ totalPages }}</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="changePage(page + 1)" [disabled]="page >= totalPages">Next</button>
+        </div>
+      }
+    </div>
+
+  }
+</div>

@@ -93,6 +93,13 @@ export class ExtendedBatteryWarrantyList implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchTerm = '';
+    this.page = 1;
+    this.getExtendedBatteryWarrantyList();
+  }
+
   onSort(column: string) {
 
     if (this.sortColumn !== column) {

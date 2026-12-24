@@ -9,6 +9,8 @@ import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { filterRows } from '../../../shared/search/table-search';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-bg-role-master-list',
@@ -20,6 +22,7 @@ export class BgRoleMasterList {
   roleList: BgRoleMappingModel[] = [];
   filteredList: BgRoleMappingModel[] = [];
   searchText: string = '';
+  exporting = false;
 
   readonly SUBMENU_ID = 100;
   canCreate = false;
@@ -60,6 +63,28 @@ export class BgRoleMasterList {
 
   applyFilter() {
     this.filteredList = filterRows(this.roleList, this.searchText, ['roleName']);
+  }
+  resetFilters(): void { this.searchText = ''; this.applyFilter(); }
+  exportToExcel(): void {
+    if (!this.filteredList.length) {
+      this.toaster.show('There are no BG roles to export.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Role Name'],
+        this.filteredList.map(role => [role.roleName]),
+        `BG_Roles_${getDefaultDateRange().toDate}`,
+        'BG Roles'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export BG roles.', {
+        classname: 'bg-warning text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
   onAdd() {
     this.router.navigate(['/bg-role-master/add']);

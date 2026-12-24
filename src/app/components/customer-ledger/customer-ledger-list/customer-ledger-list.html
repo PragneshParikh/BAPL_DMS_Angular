@@ -16,16 +16,9 @@
                             <div *ngIf="isSuperAdmin" class="col-md-2">
                                 <label class="form-label form-label-sm mb-1">Dealer Code</label>
 
-                                <ng-select class="ng-select-sm" [items]="dealers"
-                                    bindLabel="dealerName" bindValue="dealerCode" [(ngModel)]="selectedDealerCode"
-                                    [searchable]="true" [clearable]="false" placeholder="Select Dealer Code"
-                                    [searchFn]="customSearchFn" (change)="onDealerChange()">
-
-                                    <ng-template ng-option-tmp let-item="item">
-                                        {{ item.dealerCode }} - {{ item.dealerName }}
-                                    </ng-template>
-
-                                </ng-select>
+                                <app-search-select [options]="dealers" [(ngModel)]="selectedDealerCode"
+                                    allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..."
+                                    (valueChange)="onDealerChange()"></app-search-select>
                             </div>
 
                             <div class="col-md-2">
@@ -40,6 +33,7 @@
                             </div>
 
                             <div class="col-md-auto ms-md-auto d-flex align-items-end gap-2">
+                                <button type="button" class="btn btn-sm btn-primary" (click)="resetFilters()">Reset</button>
                                 <button class="btn btn-sm btn-primary" (click)="newLedger()">
                                     Add
                                 </button>

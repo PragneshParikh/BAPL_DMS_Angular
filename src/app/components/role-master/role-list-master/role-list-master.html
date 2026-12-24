@@ -16,6 +16,14 @@
             <input type="text" class="form-control form-control-sm" placeholder="Search role or category..."
               [(ngModel)]="searchText" (input)="applyFilter()">
           </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-primary btn-sm" (click)="resetFilters()">Reset</button>
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-outline-success btn-sm" (click)="exportExcel()" [disabled]="exporting">
+              {{ exporting ? 'Exporting...' : 'Download Excel' }}
+            </button>
+          </div>
         </div>
 
         <!-- Table -->

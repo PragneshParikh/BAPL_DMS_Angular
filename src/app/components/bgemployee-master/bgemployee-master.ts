@@ -77,6 +77,7 @@ export class BgemployeeMaster implements OnInit {
 
   zones:            ZoneViewModel[]       = [];
   hierarchyZones:   HierarchyZoneOption[] = [];
+  readonly allZonesValue = '__ALL_ZONES__';
   selectedZone:     string               = '';
   zoneDealers:      ZoneDealerViewModel[] = [];
   loadingDealers:   boolean              = false;
@@ -519,7 +520,22 @@ export class BgemployeeMaster implements OnInit {
 
   get departmentDesignations(): any[] {
     const departmentId = Number(this.employeeData.department);
-    return this.designations.filter(d => Number(d.departmentId) === departmentId);
+    const designations = this.designations.filter(d => Number(d.departmentId) === departmentId);
+    return designations.sort((left, right) => {
+      const leftLevel = this.hierarchyLevelFor(
+        this.selectedMasterDepartmentKey,
+        left.abbreviation || left.designationName
+      );
+      const rightLevel = this.hierarchyLevelFor(
+        this.selectedMasterDepartmentKey,
+        right.abbreviation || right.designationName
+      );
+      if (leftLevel < 0 && rightLevel < 0)
+        return Number(left.designationId) - Number(right.designationId);
+      if (leftLevel < 0) return 1;
+      if (rightLevel < 0) return -1;
+      return leftLevel - rightLevel;
+    });
   }
 
   private normalizeHierarchyRole(designation: unknown): string {
@@ -542,14 +558,18 @@ export class BgemployeeMaster implements OnInit {
   private hierarchyLevelFor(department: string, designation: string | null | undefined): number {
     const name = this.normalizeHierarchyRole(designation);
     const levels = department === 'SERVICES'
-      ? ['ENGINEER', 'SRENGINEER', 'TSM', 'RSM', 'ZSM']
-      : ['COMMANDO', 'TSM', 'RSM', 'ZSM'];
+      ? [
+          'ENGINEER', 'SRENGINEER', 'TSM', 'RSM', 'ZSM',
+          'DEPUTYMANAGER', 'MANAGER', 'SENIORMANAGER',
+          'ASSISTANTGENERALMANAGER', 'DEPUTYGENERALMANAGER', 'GENERALMANAGER', 'VP'
+        ]
+      : ['COMMANDO', 'TSM', 'RSM', 'ZSM', 'VP'];
     return levels.indexOf(name);
   }
 
   private reportingRolesFor(department: string, designation: string | null | undefined): string[] {
     const role = this.normalizeHierarchyRole(designation);
-    if (role === 'ZSM') return ['VP'];
+    if (role === 'ZSM') return department === 'SERVICES' ? ['VP', 'GENERALMANAGER'] : ['VP'];
     if (role === 'RSM') return ['ZSM'];
     if (role === 'TSM') return ['RSM', 'ZSM'];
     if (department === 'SERVICES') {
@@ -684,12 +704,39 @@ export class BgemployeeMaster implements OnInit {
     this.employeeData.mappedZoneMasterIds = [...selected].sort((a, b) => a - b).join(',');
   }
 
+  get allHierarchyZonesSelected(): boolean {
+    const zoneIds = this.hierarchyZones.flatMap(zone => zone.zoneMasterIds);
+    const selected = this.currentHierarchyZoneIds;
+    return zoneIds.length > 0 && zoneIds.every(id => selected.has(id));
+  }
+
+  toggleAllHierarchyZones(event: Event): void {
+    const selected = this.currentHierarchyZoneIds;
+    const checked = (event.target as HTMLInputElement).checked;
+    this.hierarchyZones.flatMap(zone => zone.zoneMasterIds).forEach(id =>
+      checked ? selected.add(id) : selected.delete(id)
+    );
+    this.employeeData.mappedZoneMasterIds = [...selected].sort((a, b) => a - b).join(',');
+  }
+
   get currentZoneSelection(): Set<number> {
     if (!this.selectedZone) return new Set();
     if (!this.zoneSelectionMap.has(this.selectedZone)) {
-      this.zoneSelectionMap.set(this.selectedZone, new Set());
+      const selectedIds = this.isAllZonesSelected
+        ? this.addedDealers.map(row => Number(row.dealerId))
+        : this.addedDealers
+            .filter(row => row.zone === this.selectedZone)
+            .map(row => Number(row.dealerId));
+      this.zoneSelectionMap.set(
+        this.selectedZone,
+        new Set(selectedIds.filter(id => Number.isInteger(id) && id > 0))
+      );
     }
     return this.zoneSelectionMap.get(this.selectedZone)!;
+  }
+
+  get isAllZonesSelected(): boolean {
+    return this.selectedZone === this.allZonesValue;
   }
 
   isDealerSelected(dealerId: number): boolean {
@@ -731,13 +778,20 @@ export class BgemployeeMaster implements OnInit {
 
   /** dealers already in the Added table for the zone shown */
   get currentZoneAddedCount(): number {
-    return this.addedDealers.filter(r => r.zone === this.selectedZone).length;
+    return this.isAllZonesSelected
+      ? this.addedDealers.length
+      : this.addedDealers.filter(r => r.zone === this.selectedZone).length;
   }
 
   /** selection differs from what is already added -> Add / Update button enabled */
   get currentZoneDirty(): boolean {
     const sel = this.currentZoneSelection;
-    const added = new Set(this.addedDealers.filter(r => r.zone === this.selectedZone).map(r => r.dealerId));
+    const added = new Set(
+      (this.isAllZonesSelected
+        ? this.addedDealers
+        : this.addedDealers.filter(r => r.zone === this.selectedZone)
+      ).map(r => Number(r.dealerId))
+    );
     if (sel.size !== added.size) return true;
     for (const id of sel) if (!added.has(id)) return true;
     return false;
@@ -759,7 +813,7 @@ export class BgemployeeMaster implements OnInit {
 
   /** open a zone from its chip (shows that zone's dealers with the added ones ticked) */
   openZone(zone: string): void {
-    if (!zone || zone === '—' || zone === this.selectedZone) return;
+    if (!zone || zone === '—' || zone === this.allZonesValue || zone === this.selectedZone) return;
     this.selectedZone = zone;
     this.onZoneChange();
   }
@@ -770,7 +824,9 @@ export class BgemployeeMaster implements OnInit {
   }
 
   isAddedInZone(dealerId: number): boolean {
-    return this.addedDealers.some(r => r.dealerId === dealerId && r.zone === this.selectedZone);
+    return this.addedDealers.some(r =>
+      r.dealerId === dealerId && (this.isAllZonesSelected || r.zone === this.selectedZone)
+    );
   }
 
   clearCurrentZoneSelection(): void {
@@ -797,10 +853,19 @@ export class BgemployeeMaster implements OnInit {
     if (cached) { this.zoneDealers = cached; return; }
 
     this.loadingDealers = true;
-    this.zoneMasterService.getDealersByZone(zone).subscribe({
+    const dealers$ = this.isAllZonesSelected
+      ? this.zoneMasterService.getAllDealersForMapping()
+      : this.zoneMasterService.getDealersByZone(zone);
+    dealers$.subscribe({
       next: (res: ZoneDealerViewModel[]) => {
-        this.zoneDealerCache.set(zone, res ?? []);
-        if (this.selectedZone === zone) this.zoneDealers = res ?? [];
+        const dealers = res ?? [];
+        this.zoneDealerCache.set(zone, dealers);
+        if (this.selectedZone === zone) {
+          this.zoneDealers = dealers;
+          if (this.isAllZonesSelected && this.addedDealers.length === 0 && this.currentZoneSelection.size === 0) {
+            this.zoneSelectionMap.set(zone, new Set(dealers.map(dealer => dealer.dealerId)));
+          }
+        }
         this.loadingDealers = false;
       },
       error: (err) => {
@@ -816,6 +881,28 @@ export class BgemployeeMaster implements OnInit {
     // 26.11.2026 - an empty selection is allowed: it removes this zone's dealers (Update)
     const sel = this.currentZoneSelection;
     if (sel.size === 0 && this.currentZoneAddedCount === 0) return;
+
+    if (this.isAllZonesSelected) {
+      const seen = new Set<number>();
+      this.addedDealers = this.zoneDealers
+        .filter(dealer => {
+          if (!sel.has(dealer.dealerId) || seen.has(dealer.dealerId)) return false;
+          seen.add(dealer.dealerId);
+          return true;
+        })
+        .map(dealer => ({
+          zone:       dealer.zone || '—',
+          dealerId:   dealer.dealerId,
+          dealerName: dealer.dealerName,
+          dealerCode: dealer.dealerCode,
+          cityName:   dealer.cityName ?? dealer.city,
+          isActive:   dealer.isActive,
+        }));
+      this.addedDealers.forEach(row => this.assignedDealersMap.delete((row.dealerCode || '').trim()));
+      this.sortAddedDealers();
+      this.syncPayloadFromAddedDealers();
+      return;
+    }
 
     const zone = this.selectedZone;
 
@@ -890,6 +977,10 @@ export class BgemployeeMaster implements OnInit {
     this.employeeData.mappedZoneIds  = this.addedDealers.map(r => r.dealerId).join(',');
     this.employeeData.dealerCode     = this.addedDealers.map(r => r.dealerCode).join(',');
     this.selectedLocations           = this.addedDealers.map(r => r.dealerCode);
+    this.zoneSelectionMap.set(
+      this.allZonesValue,
+      new Set(this.addedDealers.map(row => Number(row.dealerId)).filter(id => Number.isInteger(id) && id > 0))
+    );
   }
 
   /**

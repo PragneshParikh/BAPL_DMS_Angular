@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\parts-stock-details\parts-stock-details.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ViewChild } from '@angular/core';
@@ -17,9 +18,10 @@ import {
   ReportDealerOption,
   ReportLocationOption
 } from '../../../ViewModels/models/stock-reports.model';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-parts-stock-details',
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, NgbTooltip],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, NgbTooltip, SearchSelect],
   templateUrl: './parts-stock-details.html',
   styleUrl: './parts-stock-details.scss',
 })
@@ -78,10 +80,7 @@ export class PartsStockDetails implements OnInit {
   }
 
   initDefaultDates() {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.stockReportFilterFormData.toDate = to.toISOString().split('T')[0];
-    this.stockReportFilterFormData.fromDate = from.toISOString().split('T')[0];
+    Object.assign(this.stockReportFilterFormData, getDefaultDateRange());
   }
 
   getDealerList() {

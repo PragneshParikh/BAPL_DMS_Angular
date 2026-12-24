@@ -10,6 +10,7 @@ import { SharedModule } from '../../shared/shared.module';
 import { StorageService } from '../../core/services/storage';
 import { B2BJobcardService } from '../../components/b2b-jobcard/services/b2b-jobcard.service';
 import { B2BJobCardFilter, B2BJobCardListRow } from '../../components/b2b-jobcard/models/b2b-jobcard.model';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-job-search',
@@ -53,11 +54,12 @@ export class JobSearch {
       this.dealerCode = this.storageService.getDealerCode();
     }
 
+    const dateRange = getDefaultDateRange();
     this.formData = {
       jobNo: null,
       manualJobNo: null,
-      dateFrom: new Date(new Date().setDate(new Date().getDate() - 15)).toISOString().split('T')[0],
-      dateTo: new Date().toISOString().split('T')[0],
+      dateFrom: dateRange.fromDate,
+      dateTo: dateRange.toDate,
       registerNo: '',
       chassisNo: ''
     };

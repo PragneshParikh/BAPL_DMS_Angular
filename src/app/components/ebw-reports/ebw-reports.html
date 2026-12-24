@@ -24,14 +24,7 @@
 
             <div class="col-xl-3 col-lg-3 col-md-6">
               <label class="form-label">Dealer</label>
-              <select class="form-select form-select-sm" #dealerCode="ngModel" name="dealerCode"
-                      [(ngModel)]="filterFormData.selectedDealerCode" required
-                      [disabled]="!isSuperAdmin">
-                <option value="">-- Select --</option>
-                <option *ngFor="let dealer of dealerList" [value]="dealer.dealerCode">
-                  {{ dealer.dealerName }}
-                </option>
-              </select>
+              <app-search-select #dealerCode="ngModel" [options]="dealerList" allLabel="-- Select --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="filterFormData.selectedDealerCode" [disabled]="!isSuperAdmin" name="dealerCode" required></app-search-select>
               @if (dealerCode.invalid && dealerCode.touched) {
               <small class="text-danger">Dealer is required</small>
               }

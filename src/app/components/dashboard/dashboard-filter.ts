@@ -5,10 +5,11 @@
 import { Component, EventEmitter, Input, OnChanges, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DateRange, FyOption, defaultRange, fmtRange, fyOptions, isoDate } from './dashboard-kit';
+import { DateRange, FyOption, defaultRange, fmtRange, fyOptions } from './dashboard-kit';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 /** 1st of this month (yyyy-MM-dd) */
-export function monthStart(today = new Date()): string { return isoDate(new Date(today.getFullYear(), today.getMonth(), 1)); }
+export function monthStart(today = new Date()): string { return getDefaultDateRange(today).fromDate; }
 
 @Component({
   selector: 'app-db-filter',
@@ -66,8 +67,9 @@ export function monthStart(today = new Date()): string { return isoDate(new Date
   `]
 })
 export class DashboardFilter implements OnChanges {
-  @Input() from = monthStart();
-  @Input() to = isoDate(new Date());
+  private readonly defaultDateRange = getDefaultDateRange();
+  @Input() from = this.defaultDateRange.fromDate;
+  @Input() to = this.defaultDateRange.toDate;
   @Input() loading = false;
   /** 02.12.2026 - overview: first option "Select" = no financial year picked (the dates are this month by default) */
   @Input() showSelect = false;
@@ -76,7 +78,7 @@ export class DashboardFilter implements OnChanges {
   @Output() rangeChange = new EventEmitter<DateRange>();
 
   readonly fys: FyOption[] = fyOptions();
-  readonly today = isoDate(new Date());
+  readonly today = this.defaultDateRange.toDate;
   fy = 'all';
 
   get label(): string { return this.from && this.to ? fmtRange(this.from, this.to) : ''; }

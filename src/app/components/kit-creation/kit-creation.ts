@@ -118,6 +118,13 @@ export class KitCreation implements OnInit {
       this.getKitCreationData();
     });
   }
+
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchTerm = '';
+    this.page = 1;
+    this.getKitCreationData();
+  }
   onKitClick(rowData: any) {
     if (rowData) {
       this.router.navigate(['/kit-creation', rowData.id]);

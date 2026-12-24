@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 // src\app\components\warranty-job-card-claim\warranty-job-card-claim.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
@@ -17,11 +18,12 @@ import { DealerService } from '../../core/services/dealer-service';
 import { LocalPartsLocation, LocalPartsService } from '../../core/services/local-parts.service';
 import { locationAreaMaster } from '../../constant';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-warranty-job-card-claim',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SearchSelect],
   templateUrl: './warranty-job-card-claim.html',
   styleUrl: './warranty-job-card-claim.scss',
 })
@@ -107,17 +109,15 @@ export class WarrantyJobCardClaim implements OnInit {
     });
 
     const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const lastnintyDayeOfMonth = new Date(today.getFullYear(), today.getMonth(), 90);
-
-    this.fromDate = this.formatDate(lastnintyDayeOfMonth);
-    this.toDate = this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
 
     //const today = new Date();
     this.failureDate = this.formatDate(today); 
 
-    this.jobSearch.rBillfromDate = this.formatDate(firstDayOfMonth);
-    this.jobSearch.rBilltoDate = this.formatDate(today);
+    this.jobSearch.rBillfromDate = dateRange.fromDate;
+    this.jobSearch.rBilltoDate = dateRange.toDate;
     
     const viewClaimIdRaw = sessionStorage.getItem('viewWarrantyJCClaimId');
     if (viewClaimIdRaw) {
@@ -527,6 +527,18 @@ loadJobCarDetails(): void {
     });
   }
 
+  resetJobSearch(): void {
+    const dateRange = getDefaultDateRange();
+    this.jobSearch = {
+      jobNo: null,
+      rBillfromDate: dateRange.fromDate,
+      rBilltoDate: dateRange.toDate,
+      locationId: ''
+    };
+    this.selectedLocationId = null;
+    this.loadJobCarDetails();
+  }
+
   openJobSearch(content: any) {
     if (this.isDealerUser && !this.selectedDealerCode) {
       this.toaster.show('Please select a Dealer first.', { classname: 'bg-warning text-white', delay: 3000 });
@@ -535,11 +547,9 @@ loadJobCarDetails(): void {
 
     this.selectedLocationId = null;
     this.jobSearch.jobNo = null;
-    const today = new Date();
-
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.jobSearch.rBillfromDate = this.formatDate(firstDayOfMonth);
-    this.jobSearch.rBilltoDate = this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.jobSearch.rBillfromDate = dateRange.fromDate;
+    this.jobSearch.rBilltoDate = dateRange.toDate;
     this.loadJobCarDetails();
     this.modalService.open(content, {
       size: 'xl',

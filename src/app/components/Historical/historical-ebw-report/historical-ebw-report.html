@@ -24,21 +24,11 @@
             <div class="card shadow-sm mb-3">
                 <div class="card-body py-2">
                 <div class="row g-2 align-items-end">
-                <div class="col-md-3 position-relative" *ngIf="isAdmin">
-            <label class="form-label small mb-1">Dealer</label>
-            <input type="text" class="form-control form-control-sm" placeholder="Type dealer code or name..."
-                    autocomplete="off" [(ngModel)]="dealerSearch"
-                    (focus)="showDealerDropdown = true" (blur)="onDealerBlur()" (input)="onDealerInput()" />
-            <div *ngIf="showDealerDropdown" class="list-group position-absolute w-100 shadow-sm mt-1"
-                style="z-index: 1050; max-height: 220px; overflow-y: auto;">
-                <button type="button" class="list-group-item list-group-item-action py-1 px-2 small fw-semibold"
-                        (mousedown)="$event.preventDefault(); selectDealer(null)">All Dealers</button>
-                <button type="button" class="list-group-item list-group-item-action py-1 px-2 small"
-                        *ngFor="let d of filteredDealers"
-                        (mousedown)="$event.preventDefault(); selectDealer(d)">
-                {{ d.dealerCode }} - {{ d.dealerName }}
-                </button>
-            </div>
+                <div class="col-md-3" *ngIf="isAdmin">
+                  <label class="form-label small mb-1">Dealer</label>
+                  <app-search-select [options]="dealers" [(ngModel)]="filter.dealerCode"
+                    allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..."
+                    (valueChange)="load()"></app-search-select>
             </div>
 
             <div class="col-md-2">
@@ -66,9 +56,12 @@
                  [(ngModel)]="filter.search" (keyup.enter)="load()" />
         </div>
 
-        <div class="col-md-1 d-flex gap-1">
+        <div class="col-md-2 d-flex gap-1">
           <button type="button" class="btn btn-primary btn-sm" (click)="load()" [disabled]="loading">
             {{ loading ? 'Loading...' : 'Search' }}
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" (click)="resetFilters()" [disabled]="loading">
+            Reset
           </button>
         </div>
       </div>

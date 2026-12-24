@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
-import { monthToDateInputRange } from '../../../shared/date-range';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { SearchSelect } from '../../../shared/search-select/search-select';
 
 export interface VehicleWarrantyRow {
   id: number;
@@ -39,7 +40,7 @@ export interface VehicleWarrantyRow {
 @Component({
   selector: 'app-vehicle-warranty',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, NgbTooltipModule, SearchSelect],
   templateUrl: './vehicle-warranty.html',
   styleUrl: './vehicle-warranty.scss'
 })
@@ -53,12 +54,9 @@ export class VehicleWarrantyComponent implements OnInit {
   loading = false;
   importing = false;
 
-   dealerSearch = '';
-  showDealerDropdown = false;
-
   // Filters
   dealerCode = '';
-  private readonly defaultDateRange = monthToDateInputRange();
+  private readonly defaultDateRange = getDefaultDateRange();
   fromDate = this.defaultDateRange.fromDate;
   toDate = this.defaultDateRange.toDate;
   searchText = '';
@@ -97,25 +95,14 @@ export class VehicleWarrantyComponent implements OnInit {
     });
   }
 
-  get filteredDealers() {
-    const q = this.dealerSearch.trim().toLowerCase();
-    if (!q || this.dealerCode) return this.dealers;
-    return this.dealers.filter(d => `${d.dealerCode} - ${d.dealerName}`.toLowerCase().includes(q));
-  }
-
-  onDealerInput(): void {
+  resetFilters(): void {
     this.dealerCode = '';
-    this.showDealerDropdown = true;
-  }
-
-  onDealerBlur(): void {
-    setTimeout(() => { this.showDealerDropdown = false; this.cdr.detectChanges(); }, 180);
-  }
-
-  selectDealer(d: { dealerCode: string; dealerName: string } | null): void {
-    this.dealerCode = d?.dealerCode ?? '';
-    this.dealerSearch = d ? `${d.dealerCode} - ${d.dealerName}` : '';
-    this.showDealerDropdown = false;
+    this.fromDate = this.defaultDateRange.fromDate;
+    this.toDate = this.defaultDateRange.toDate;
+    this.searchText = '';
+    this.pageIndex = 1;
+    this.pageSize = 25;
+    this.search();
   }
   
   search(resetPage = false): void {

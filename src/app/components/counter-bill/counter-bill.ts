@@ -1,6 +1,6 @@
 // src\app\components\counter-bill\counter-bill.ts
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
@@ -14,7 +14,7 @@ import { readDashboardDrill } from '../../shared/dashboard-drill';
 
 @Component({
   selector: 'app-counter-bill',
-  imports: [CommonModule, FormsModule, NgbModule],
+  imports: [CommonModule, FormsModule, NgbModule, SearchSelect],
   templateUrl: './counter-bill.html',
   styleUrl: './counter-bill.scss',
 })
@@ -41,27 +41,11 @@ export class CounterBill implements OnInit {
   isSuperAdmin: boolean;
   dealerCode: string;
   dealers: any[] = [];
-  filteredDealers: any[] = [];
-  dealerFilter: string = '';
   selectedDealer: string = '';
-  dealerSelected: string = '';
-  showDropdown: boolean = false;
 
   constructor(private router: Router, private counterBillService: CounterBillService, private loader: LoaderService,
-    private storageService: StorageService, private dealerService: DealerService, private eRef: ElementRef,
+    private storageService: StorageService, private dealerService: DealerService,
     private routeReuseStrategy: PageRouteReuseStrategy) { }
-  @ViewChild('dealerContainer')
-  dealerContainer!: ElementRef;
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent) {
-
-    if (
-      this.dealerContainer &&
-      !this.dealerContainer.nativeElement.contains(event.target)
-    ) {
-      this.showDropdown = false;
-    }
-  }
   ngOnInit(): void {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
     const today = new Date();
@@ -81,50 +65,31 @@ export class CounterBill implements OnInit {
 
 
   getDealerList() {
-    this.dealerSelected = 'All Dealers';
     this.dealerService.getDealerDropdown(null).subscribe((res) => {
       this.dealers = res.data;
-      this.filteredDealers = [...this.dealers];
     });
   }
 
-  filterDealers(event: any) {
-    const search = event.target.value.toLowerCase();
-    if (!search) {
-      this.selectedDealer = '';
-      this.loadData();
-    }
-    this.filteredDealers = this.dealers.filter(
-      d =>
-        d.dealerCode.toLowerCase().includes(search) ||
-        d.dealerName.toLowerCase().includes(search)
-    );
-
-    this.showDropdown = true;
-  }
-
-  selectDealer(dealer: any) {
-
-    if (!dealer) {
-
-      this.selectedDealer = '';
-      this.dealerSelected = 'All Dealer'
-    } else {
-      this.selectedDealer = dealer.dealerCode;
-      this.dealerSelected = this.selectedDealer + '-' + dealer.dealerName;
-    }
-
-    this.showDropdown = false;
+  onDealerSelect(dealerCode: string | null): void {
+    this.selectedDealer = dealerCode ?? '';
+    this.page = 1;
     this.loadData();
-  }
-  onDealerSelect(dealer: any) {
-    this.dealerFilter = dealer.dealerCode;
   }
 
   onSearch(): void {
     this.loadData();
     this.page = 1;
     this.updatePagination();
+  }
+
+  resetFilters(): void {
+    this.filter = getDefaultDateRange();
+    if (this.isSuperAdmin) {
+      this.selectedDealer = '';
+    }
+    this.searchTerm = '';
+    this.page = 1;
+    this.onSearch();
   }
 
   onSearchChange(): void {
@@ -195,12 +160,6 @@ export class CounterBill implements OnInit {
       });
   }
 
-  private toDateInputString(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
   downloadExcel(): void {
     this.loader.show();
     let dealerCode = '';

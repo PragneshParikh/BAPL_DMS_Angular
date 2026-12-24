@@ -26,12 +26,7 @@
             <label class="form-label mb-1">
               Dealer Name
             </label>
-            <select class="form-select form-select-sm" [(ngModel)]="dealerCode">
-              <option value="">All Dealers</option>
-              <option *ngFor="let dealer of dealerList" [value]="dealer.dealerCode">
-                {{ dealer.dealerName }}
-              </option>
-            </select>
+            <app-search-select [options]="dealerList" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="dealerCode"></app-search-select>
           </div>
 
           <!-- FROM DATE -->
@@ -75,8 +70,8 @@
             </button>
 
             <button type="button" class="btn btn-success btn-sm" *ngIf="canDownload"
-                (click)="exportToCSV()" [disabled]="reportData.length === 0" title="Export to Excel">
-              <i class="ri-file-excel-2-line"></i>
+                (click)="exportToExcel()" [disabled]="loading || exporting">
+              {{ exporting ? 'Exporting...' : 'Download Excel' }}
             </button>
 
           </div>

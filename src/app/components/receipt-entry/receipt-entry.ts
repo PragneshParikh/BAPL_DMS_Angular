@@ -15,6 +15,7 @@ import { LocationMasterService } from '../../core/services/location-master-servi
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
 import { readDashboardDrill } from '../../shared/dashboard-drill';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-receipt-entry',
   templateUrl: './receipt-entry.html',
@@ -78,14 +79,12 @@ export class ReceiptEntry implements OnInit {
         this.filter.dealerCode = this.storageService.getDealerCode();
 
     }
-    const today = new Date();
-
     // this.loadReceiptEntries();
     // 19.12.2026 opened from a dashboard: use its dates
     const drill = this.drill;
-    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filter.fromDate = drill.from ?? this.formatDate(firstOfMonth);
-    this.filter.toDate = drill.to ?? this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.filter.fromDate = drill.from ?? dateRange.fromDate;
+    this.filter.toDate = drill.to ?? dateRange.toDate;
     this.setupSearch();
     this.fetchLocations();
       this.searchSubject.next(''); // initial load
@@ -107,6 +106,19 @@ export class ReceiptEntry implements OnInit {
   onSearch(): void {
     this.page = 1;
     this.loadReceiptEntries();
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.filter = {
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
+      ...(this.isSuperAdmin ? {} : { dealerCode: this.storageService.getDealerCode() })
+    };
+    this.searchTerm = '';
+    this.selectedLocation = '';
+    this.page = 1;
+    this.onSearch();
   }
 
   private formatDate(date: Date): string {

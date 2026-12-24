@@ -1,0 +1,31 @@
+.dc-info-page {
+  .dc-chassis-dropdown {
+    display: block;
+    max-height: 16rem;
+    overflow-y: auto;
+    z-index: 1050;
+  }
+
+  .dc-info-section {
+    padding: 1rem;
+    border: 1px solid var(--vz-border-color, #e9ebec);
+    border-radius: .5rem;
+    background: var(--vz-light, #f8f9fa);
+  }
+
+  .dc-change-request-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1060;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgb(0 0 0 / 45%);
+  }
+
+  .dc-change-request-dialog {
+    width: min(100%, 34rem);
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}

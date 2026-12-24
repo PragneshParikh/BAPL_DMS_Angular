@@ -1,9 +1,11 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 interface NewVehicleWarrantyRow {
   id: number;
@@ -41,7 +43,7 @@ interface WarrantyDealer {
 @Component({
   selector: 'app-new-vehicles-warranty',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, NgbTooltipModule, SearchSelect],
   templateUrl: './new-vehicles-warranty.html',
   styleUrl: './new-vehicles-warranty.scss'
 })
@@ -66,9 +68,9 @@ export class NewVehiclesWarrantyComponent implements OnInit {
   ngOnInit(): void {
     const role = (localStorage.getItem('role') || localStorage.getItem('Role') || '').toLowerCase();
     this.isAdmin = role.includes('admin');
-    const today = new Date();
-    this.fromDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
-    this.toDate = this.localDateString(today);
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
     if (this.isAdmin) this.loadDealers();
     this.search();
   }
@@ -92,6 +94,16 @@ export class NewVehiclesWarrantyComponent implements OnInit {
         alert(error?.error?.message || 'Failed to load New Vehicles Warranty data.');
       }
     });
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.dealerCode = '';
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
+    this.searchText = '';
+    this.pageIndex = 1;
+    this.search(true);
   }
 
   loadDealers(): void {

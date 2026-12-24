@@ -16,6 +16,8 @@ import { StorageService } from '../../core/services/storage';
 import { LocationMasterService } from '../../core/services/location-master-service';
 import { LocationName } from '../../ViewModels/ReceiptEntryModel';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { SearchSelect } from '../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-vehicle-sale-bill',
   imports: [CommonModule,
@@ -23,7 +25,8 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
     NgbHighlight,
     NgbPaginationModule,
     FlatpickrModule,
-    NgbTooltipModule
+    NgbTooltipModule,
+    SearchSelect
   ],
   templateUrl: './vehicle-sale-bill.html',
   styleUrl: './vehicle-sale-bill.scss',
@@ -54,7 +57,7 @@ export class VehicleSaleBill {
   };
   searchChanged: Subject<string> = new Subject();
   isSuperAdmin: boolean;
-  dealerCode: string;
+  dealerCode = '';
   customerTypeOptions: { value: string; name: string }[] = [];
   billingTypeOptions = BillingTypeOptions;
   locations: any[] = [];
@@ -63,9 +66,6 @@ export class VehicleSaleBill {
   selectedForm22Bills: any[] = [];
   selectedInvoiceBills: any[] = [];
   dealers: any;
-  filteredDealers: any[];
-  selectedDealer: string = 'All Dealers';
-  showDropdown: boolean;
   expandedBillId: number | null = null;
   expandedBill: null;
 
@@ -92,9 +92,7 @@ export class VehicleSaleBill {
       this.getDealerList();
     }
     this.fetchLocations();
-    const today = new Date();
-    this.filter.fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filter.toDate = today;
+    this.setDefaultDateRange();
 
     this.searchChanged.pipe(debounceTime(200)).subscribe(() => {
       this.loadData();
@@ -105,34 +103,18 @@ export class VehicleSaleBill {
   getDealerList() {
     this.dealerService.getDealerDropdown(null).subscribe((res) => {
       this.dealers = res.data;
-      this.filteredDealers = [...this.dealers];
     });
   }
 
-  selectDealer(dealer: any) {
-
-    if (!dealer) {
-
-      this.dealerCode = '';
-      this.selectedDealer = 'All Dealers';
-    } else {
-      this.dealerCode = dealer.dealerCode;
-      this.selectedDealer = dealer.dealerName;
-    }
-
-    this.showDropdown = false;
+  onDealerChange(dealerCode: string | null): void {
+    this.dealerCode = dealerCode ?? '';
     this.loadData();
   }
 
-  filterDealers(event: any) {
-    const search = event.target.value.toLowerCase();
-    if (!search) {
-      this.selectedDealer = '';
-      this.loadData();
-    }
-    this.filteredDealers = this.dealers.filter(d => d.dealerCode.toLowerCase().includes(search) || d.dealerName.toLowerCase().includes(search));
-
-    this.showDropdown = true;
+  private setDefaultDateRange(): void {
+    const dateRange = getDefaultDateRange();
+    this.filter.fromDate = new Date(`${dateRange.fromDate}T00:00:00`);
+    this.filter.toDate = new Date(`${dateRange.toDate}T00:00:00`);
   }
 
   loadData() {
@@ -183,6 +165,20 @@ export class VehicleSaleBill {
 
   // FILTER BUTTON
   onSearch() {
+    this.loadData();
+  }
+
+  resetFilters(): void {
+    this.filter = {
+      fromDate: null,
+      toDate: null,
+      status: '',
+      customerType: ''
+    };
+    this.setDefaultDateRange();
+    this.searchText = '';
+    this.dealerCode = this.isSuperAdmin ? '' : this.storageService.getDealerCode();
+    this.page = 1;
     this.loadData();
   }
 

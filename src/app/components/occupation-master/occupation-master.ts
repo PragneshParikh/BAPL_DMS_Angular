@@ -13,6 +13,7 @@ import { Occupation, OccupationApiResponse } from '../../ViewModels/OccupationMa
 import { OccupationService } from '../../core/services/occupation-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { exportExcelFile } from '../../shared/excel-export';
 @Component({
   selector: 'app-occupation-master',
   imports: [CommonModule, FormsModule, NgbPaginationModule, NgbHighlight, NgbTooltipModule],
@@ -28,6 +29,7 @@ export class OccupationMaster implements OnInit {
   sortColumn = '';
   sortDirection: 'asc' | 'desc' = 'asc';
   searchTerm = '';
+  exporting = false;
   page = 1;
   pageSize = 10;
   selectedOccupation: Occupation = {
@@ -88,6 +90,34 @@ export class OccupationMaster implements OnInit {
   onSearchChange(): void {
     this.filteredOccupations = filterRows(this.allOccupations, this.searchTerm, ['occupationName']);
     this.page = 1;
+  }
+
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.onSearchChange();
+  }
+
+  exportExcel(): void {
+    if (!this.filteredOccupations.length) {
+      this.toastService.show('There are no occupations to export.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Occupation Name', 'Active'],
+        this.filteredOccupations.map(item => [item.occupationName, item.isActive ? 'Yes' : 'No']),
+        'Occupation_Master',
+        'Occupations'
+      );
+    } catch (error) {
+      this.toastService.show(error instanceof Error ? error.message : 'Could not export occupations.', {
+        classname: 'bg-danger text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   /* ================= MODAL ================= */

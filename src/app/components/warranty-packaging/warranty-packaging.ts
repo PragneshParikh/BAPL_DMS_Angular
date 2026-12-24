@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 // src\app\components\warranty-packaging\warranty-packaging.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
@@ -14,7 +15,7 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
 @Component({
   selector: 'app-warranty-packaging',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SearchSelect],
   templateUrl: './warranty-packaging.html',
   styleUrl: './warranty-packaging.scss',
 })

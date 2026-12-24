@@ -88,6 +88,14 @@ export class DispatchMaster implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.selectedMasterType = this.masterTypeList[0] ?? '';
+    this.searchName = '';
+    this.perPageRecords = 25;
+    this.page = 1;
+    this.loadRecords();
+  }
+
   onPageChange(page: number): void {
     this.page = page;
     this.loadRecords();

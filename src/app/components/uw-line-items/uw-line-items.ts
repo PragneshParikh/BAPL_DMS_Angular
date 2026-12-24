@@ -8,6 +8,7 @@ import { ToastService } from '../../shared/toaster/toast-service';
 import { UwLineItemService } from '../../core/services/uw-line-item-service';
 import { DealerService } from '../../core/services/dealer-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-uw-line-item',
   standalone: true,
@@ -74,11 +75,9 @@ export class UwLineItem implements OnInit {
   }
 
   ngOnInit(): void {
-    const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-
-    this.filter.dateFrom = this.formatDate(firstDayOfMonth);
-    this.filter.dateTo = this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.filter.dateFrom = dateRange.fromDate;
+    this.filter.dateTo = dateRange.toDate;
 
     this.search();
   }
@@ -101,13 +100,6 @@ export class UwLineItem implements OnInit {
 
     sessionStorage.setItem('viewWarrantyJCClaimId', String(item.warrantyJcclaimId));
     this.router.navigate(['/warranty-job-card-claim']);
-  }
-
-  formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
   }
 
   onDealerSearchInput(): void {
@@ -226,12 +218,11 @@ export class UwLineItem implements OnInit {
   }
 
   resetFilter(): void {
-    const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const dateRange = getDefaultDateRange();
 
     this.filter = {
-      dateFrom: this.formatDate(firstDayOfMonth),
-      dateTo: this.formatDate(today),
+      dateFrom: dateRange.fromDate,
+      dateTo: dateRange.toDate,
       dealerName: '',
       dealerCode: '',
       status: '',

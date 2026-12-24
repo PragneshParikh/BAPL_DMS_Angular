@@ -24,7 +24,8 @@ export const MODULES = [
   { key: '', label: 'All modules' },
   { key: 'showroom', label: 'ShowRoom' },
   { key: 'workshop', label: 'WorkShop' },
-  { key: 'account', label: 'Account' }
+  { key: 'account', label: 'Account' },
+  { key: 'support', label: 'Support' }
 ];
 
 interface MenuForm {
@@ -99,6 +100,12 @@ export class MenuMasterPanel implements OnInit {
     // a menu matches by its own name or by any of its pages
     return this.topMenus.filter(m => m.menuName.toLowerCase().includes(q)
       || this.pagesOf(m.id).some(p => `${p.menuName} ${p.pathName ?? ''}`.toLowerCase().includes(q)));
+  }
+
+  resetFilters(): void {
+    this.menuSearch = '';
+    this.pageSearch = '';
+    this.roleSearch = '';
   }
 
   get selectedMenu(): MenuAdminRow | null {

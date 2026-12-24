@@ -63,6 +63,7 @@
                                 <i class="ri-search-line align-bottom me-1"></i>
                                 Search
                             </button>
+                            <button type="button" class="btn btn-primary btn-sm me-2" (click)="resetFilters()">Reset</button>
 
                             <button *ngIf="canDownload" type="button" class="btn btn-success btn-sm" [ngbTooltip]="'Export to Excel'"
                                 (click)="downloadApiTrackingExcel()">

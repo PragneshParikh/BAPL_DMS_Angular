@@ -44,6 +44,7 @@
           <button type="button" class="btn btn-primary btn-sm" [disabled]="isLoading || !filter.locationCode" (click)="search()">
             {{ isLoading ? 'Loading…' : 'Search' }}
           </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="isLoading" (click)="resetFilters()">Reset</button>
 
           <!-- <div class="filter-field filter-search">
             <input type="text" class="form-control form-control-sm" placeholder="Search..."

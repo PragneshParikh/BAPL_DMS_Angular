@@ -45,20 +45,6 @@ export class SidebarComponent implements OnInit {
     translate.setDefaultLang('en');
   }
 
-  private ensureSupportTicketsMenu(items: MenuItem[]): void {
-    if (this.hasRouteRecursive(items, '/support/tickets')) return;
-
-    const supportItem: MenuItem = {
-      id: -1601,
-      label: 'Tickets',
-      link: '/support/tickets',
-      icon: 'ri-customer-service-2-line',
-      module: 'support',
-    };
-
-    items.push(supportItem);
-  }
-
   private ensureSupportCategoryMasterMenu(items: MenuItem[]): void {
     if (!this.storageService.hasFullAccessRole()) return;
 
@@ -139,6 +125,43 @@ export class SidebarComponent implements OnInit {
       module: 'account',
       parentId: accountsGroup.id
     }];
+  }
+
+  private ensureDcInfoApprovalMenu(items: MenuItem[]): void {
+    if (this.hasRouteRecursive(items, '/dealer-challan-approval')) return;
+    if (!this.storageService.canViewDcInfoApproval()) return;
+
+    let warrantyGroup = this.findMenuGroup(items, 'bg warranty') ??
+      this.findMenuGroup(items, 'warranty');
+    if (!warrantyGroup) {
+      warrantyGroup = {
+        id: -1880,
+        label: 'BG Warranty',
+        icon: 'ri-shield-check-line',
+        module: 'workshop',
+        isCollapsed: true,
+        subItems: []
+      };
+      items.push(warrantyGroup);
+    }
+
+    warrantyGroup.subItems = [...(warrantyGroup.subItems ?? []), {
+      id: 188,
+      label: 'DC Info Approval',
+      link: '/dealer-challan-approval',
+      module: 'workshop',
+      parentId: warrantyGroup.id
+    }];
+  }
+
+  private removeUnauthorizedDcInfoApprovalMenu(items: MenuItem[]): MenuItem[] {
+    return items.flatMap(item => {
+      if (item.link === '/dealer-challan-approval') return [];
+      if (!item.subItems?.length) return [item];
+
+      const subItems = this.removeUnauthorizedDcInfoApprovalMenu(item.subItems);
+      return subItems.length ? [{ ...item, subItems }] : [];
+    });
   }
 
   async ngOnInit() {
@@ -622,6 +645,7 @@ export class SidebarComponent implements OnInit {
   /** Distinct AutoDash-style icon per top-level menu (API sends one generic icon). */
   private static readonly MENU_ICONS: { [key: string]: string } = {
     'dashboard': 'ri-dashboard-3-line',   // ADDED — real "Dashboard" group now comes from MenuMaster
+    'support': 'ri-customer-service-2-line',
     'master': 'ri-database-2-line',
     'process': 'ri-loop-right-line',
     'reports': 'ri-bar-chart-2-line',
@@ -663,21 +687,6 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
   private filterMenuByModule(module: string) {
     if (!this.menuItems) return;
     const selected = this.moduleKey(module);
-    if (selected === 'support') {
-      const title = this.menuItems.find((item: any) => item.isTitle);
-      this.filteredMenuItems = [
-        ...(title ? [JSON.parse(JSON.stringify(title))] : []),
-        {
-          id: -1601,
-          label: 'Tickets',
-          link: '/support/tickets',
-          icon: 'ri-customer-service-2-line',
-          module: 'support'
-        }
-      ];
-      setTimeout(() => this.initActiveMenu());
-      return;
-    }
 
     const isSuperAdmin = this.storageService.hasFullAccessRole();
 
@@ -699,7 +708,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
         if (Array.isArray(menu.subItems)) {
           return menu.subItems.length > 0;
         }
-        return true;
+        return !menu.module || this.moduleKey(menu.module) === selected;
       });
 
     filteredMenu.forEach((m: MenuItem) => (m.icon = this.iconFor(m)));
@@ -736,14 +745,17 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           // API may return a plain array or a wrapped object ({ data: [...] })
           const raw = Array.isArray(menu) ? menu : (menu?.data ?? menu?.result ?? menu?.items ?? []);
           this.menuItems = this.normalizeMenu(raw);
+          if (!this.storageService.canViewDcInfoApproval()) {
+            this.menuItems = this.removeUnauthorizedDcInfoApprovalMenu(this.menuItems);
+          }
           this.ensurePartsD2DReportMenu(this.menuItems);
           this.ensureFFIRReportsMenu(this.menuItems);
           this.ensureItemLedgerMenu(this.menuItems);
           this.ensureVehicleTransferReportMenu(this.menuItems);
-          this.ensureSupportTicketsMenu(this.menuItems);
           this.ensureSupportCategoryMasterMenu(this.menuItems);
           this.ensureRoleConfigurationMenu(this.menuItems);
           this.ensureDealerLedgerMenu(this.menuItems);
+          this.ensureDcInfoApprovalMenu(this.menuItems);
           this.menuService.setSidebarMenu(this.menuItems);
           this.pageTabs.setMenuLabels(
             this.menuLabelMap(this.menuItems),
@@ -759,34 +771,6 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
       });
     });
   }
-
-  // ---------------------------------------------------------------- footer: user + logout
-  // 26.11.2026 - BG employees carry a comma list of dealer codes: show name + "code · N dealers", not the list
-  private get footerCodes(): string[] {
-    const u: any = this.authService.currentUserValue ?? {};
-    return (u.dealerCode || this.storageService.getDealerCode() || '').toString()
-      .split(',').map((c: string) => c.trim()).filter(Boolean);
-  }
-  get userName(): string {
-    const u: any = this.authService.currentUserValue ?? {};
-    if (this.storageService.isEmployeeRole()) {
-      const employeeName = (u.employeeName || u.displayName || '').toString().trim();
-      if (employeeName) return employeeName;
-    } else if (u.compName && this.footerCodes.length <= 1) {
-      return u.compName.toString();
-    }
-    const local = (u.email || u.userName || '').toString().split('@')[0];
-    const pretty = local.split(/[._-]+/).filter(Boolean).map((p: string) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
-    return pretty || (u.compName || u.firstName || 'User').toString();
-  }
-  get userCode(): string {
-    const u: any = this.authService.currentUserValue ?? {};
-    const codes = this.footerCodes;
-    const employeeCode = u.bgEmployeeCode || u.employeeCode;
-    if (employeeCode) return codes.length > 1 ? `${employeeCode} · ${codes.length} dealers` : employeeCode.toString();
-    return codes.length > 1 ? `${codes.length} dealers` : (codes[0] || '');
-  }
-  get userInitial(): string { return this.userName.charAt(0).toUpperCase() || 'U'; }
 
   logout(): void {
     if (!confirm('Log out of BGauss DMS?')) return;

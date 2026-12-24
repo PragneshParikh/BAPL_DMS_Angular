@@ -192,6 +192,12 @@ export class ComplaintMaster implements OnInit {
     this.refreshGrid();
   }
 
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.refreshGrid();
+  }
+
   sortColumn: string = '';
   sortDirection: 'asc' | 'desc' = 'asc';
 

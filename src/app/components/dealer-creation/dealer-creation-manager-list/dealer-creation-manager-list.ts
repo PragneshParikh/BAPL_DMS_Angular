@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subject, takeUntil, debounceTime, distinctUntilChanged, firstValueFrom } from 'rxjs';
 import { DealerCreationManagerService } from '../../../core/services/dealer-creation-manager';
 import { DealerListModel } from '../../../ViewModels/models/DealerListModel';
 import { LoaderService } from '../../../core/services/loader';
@@ -14,6 +14,7 @@ import { BgRoleService } from '../../../core/services/bg-role';
 import { BgRoleMappingModel } from '../../../ViewModels/models/BgRoleMappingModel';
 import { DealerLocationModel } from '../../../ViewModels/models/DealerMenuAccessModel';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { exportExcelFile } from '../../../shared/excel-export';
 @Component({
   selector: 'app-dealer-creation-manager-list',
   standalone: true,
@@ -31,6 +32,7 @@ export class DealerCreationManagerList implements OnInit, OnDestroy {
   pageSize = 20;
   totalRecords = 0;
   isLoading = false;
+  exporting = false;
   errorMessage = '';
   Math = Math;
 
@@ -177,6 +179,55 @@ export class DealerCreationManagerList implements OnInit, OnDestroy {
     this.showDealerDropdown = false;
     this.pageIndex = 1;
     this.loadDealers();
+  }
+
+  async exportToExcel(): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    const raw = this.filterForm.value;
+    const pageSize = 100;
+    const dealers: DealerListModel[] = [];
+    try {
+      let pageIndex = 1;
+      let totalRecords = Number.POSITIVE_INFINITY;
+      while (dealers.length < totalRecords) {
+        const response = await firstValueFrom(this.dealerService.getAll({
+          search: raw.search || undefined,
+          dealerCode: raw.dealerCode || undefined,
+          status: raw.status || undefined,
+          pageIndex,
+          pageSize
+        }));
+        dealers.push(...(response.data ?? []));
+        totalRecords = response.totalRecords ?? dealers.length;
+        if (!response.data?.length || dealers.length >= totalRecords) break;
+        pageIndex++;
+      }
+      if (!dealers.length) {
+        this.toaster.show('There are no dealers to export for these filters.', {
+          classname: 'bg-warning text-white', delay: 4000
+        });
+        return;
+      }
+      exportExcelFile(
+        ['Dealer Code', 'Dealer Name', 'Email', 'Creation Date', 'Status'],
+        dealers.map(dealer => [
+          dealer.dealercode,
+          dealer.compname,
+          dealer.email ?? '',
+          dealer.createdDate ? new Date(dealer.createdDate) : '',
+          dealer.isActive ? 'Active' : 'Inactive'
+        ]),
+        'Dealer_Role_Assignment',
+        'Dealers'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export dealers.', {
+        classname: 'bg-danger text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   onEdit(dealer: DealerListModel): void {

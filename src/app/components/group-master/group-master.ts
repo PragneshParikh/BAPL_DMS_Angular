@@ -266,6 +266,12 @@ export class GroupMaster implements OnInit {
     this.refreshGrid();
   }
 
+  resetFilters(): void {
+    this.searchText = '';
+    this.page = 1;
+    this.applySearch();
+  }
+
   //#region Pagination
 
   pageChange(page: number): void {

@@ -16,14 +16,8 @@
 
         <div class="d-flex align-items-center gap-2">
             <!-- DEALER FILTER — SuperAdmin only -->
-            <select *ngIf="isSuperAdmin" class="form-select form-select-sm" style="width:220px;"
-                [(ngModel)]="selectedDealerCode"
-                (ngModelChange)="onDealerFilterChange()">
-                <option value="">All Dealers</option>
-                <option *ngFor="let d of dealerList" [value]="d.dealerCode ?? d.DealerCode ?? d.dealercode">
-                    {{ getDealerDisplayName(d) }}
-                </option>
-            </select>
+            <app-search-select [options]="dealerList" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" (valueChange)="onDealerFilterChange()"></app-search-select>
+            <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">Reset</button>
 
             <!-- EXPORT EXCEL -->
             <button *ngIf="canDownload" class="btn btn-success btn-sm" [ngbTooltip]="'Export to Excel'" (click)="downloadExcel()">

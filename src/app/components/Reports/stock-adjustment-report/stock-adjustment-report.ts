@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { FormsModule, NgForm, ReactiveFormsModule } from '@angular/forms';
@@ -12,17 +13,16 @@ import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { Router } from '@angular/router';
 import * as XLSX from 'xlsx';
 import { ReportDealerOption, ReportLocationOption, StockAdjustmentReportRow } from '../../../ViewModels/models/stock-reports.model';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 
 @Component({
   selector: 'app-stock-adjustment-report',
   standalone: true,
-  imports: [
-    CommonModule,
+  imports: [CommonModule,
     ReactiveFormsModule,
     FormsModule,
-    NgbTooltip
-  ],
+    NgbTooltip, SearchSelect],
   templateUrl: './stock-adjustment-report.html',
   styleUrl: './stock-adjustment-report.scss'
 })
@@ -87,14 +87,7 @@ export class StockAdjustmentReport implements OnInit {
   }
 
   initDefaultDates(): void {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-
-    this.reportFilterFormData.toDate =
-      to.toISOString().split('T')[0];
-
-    this.reportFilterFormData.fromDate =
-      from.toISOString().split('T')[0];
+    Object.assign(this.reportFilterFormData, getDefaultDateRange());
   }
 
   getDealerList(): void {

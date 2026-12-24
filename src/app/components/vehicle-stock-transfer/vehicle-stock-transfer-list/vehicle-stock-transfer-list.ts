@@ -12,6 +12,7 @@ import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { filterRows } from '../../../shared/search/table-search';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-vehicle-stock-transfer-list',
   imports: [CommonModule, FormsModule, NgbPaginationModule, FlatpickrModule, NgbTooltipModule],
@@ -55,9 +56,7 @@ export class VehicleStockTransferList implements OnInit {
 
   ngOnInit(): void {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
-    const today = new Date();
-    this.filter.fromDate = this.formatDate(new Date(today.getFullYear(), today.getMonth(), 1));
-    this.filter.toDate = this.formatDate(today);
+    Object.assign(this.filter, getDefaultDateRange());
     if (!this.isSuperAdmin) {
       this.filter.dealerCode = this.storageService.getDealerCode();
     }
@@ -79,13 +78,6 @@ let dealerCode = '';
           this.locationList = data;
         }
       });
-  }
-
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
   }
 
   loadTransfers() {
@@ -116,6 +108,19 @@ let dealerCode = '';
     this.loadTransfers();
     this.page = 1;
     this.updatePagination();
+  }
+
+  resetFilters(): void {
+    this.filter = {
+      ...getDefaultDateRange(),
+      receivingLocation: '',
+      issuingLocation: '',
+      dealerCode: this.isSuperAdmin ? '' : this.storageService.getDealerCode()
+    };
+    this.searchTerm = '';
+    this.page = 1;
+    this.getLocations();
+    this.loadTransfers();
   }
 
   onSearchChange() {

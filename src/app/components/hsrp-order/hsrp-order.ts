@@ -14,6 +14,7 @@ import { PrefixService } from '../../core/services/prefix';
 import { log } from 'console';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-hsrp-order',
   imports: [CommonModule, NgbModule, FormsModule, FlatpickrModule],
@@ -69,13 +70,10 @@ export class HSRPOrder implements OnInit {
   }
 
   async ngOnInit() {
-
-    const today = new Date();
-    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-
+    const dateRange = getDefaultDateRange();
     this.filter = {
-      fromDate: firstOfMonth,
-      toDate: today
+      fromDate: new Date(`${dateRange.fromDate}T00:00:00`),
+      toDate: new Date(`${dateRange.toDate}T00:00:00`)
     };
     this.orderId = this.route.snapshot.paramMap.get('id');
 
@@ -136,6 +134,18 @@ export class HSRPOrder implements OnInit {
     this.getPendingHSRPOrder();
   }
 
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.filter = {
+      fromDate: new Date(`${dateRange.fromDate}T00:00:00`),
+      toDate: new Date(`${dateRange.toDate}T00:00:00`)
+    };
+    this.searchTerm = '';
+    this.selectedType = 'order';
+    this.page = 1;
+    this.getPendingHSRPOrder();
+  }
+
   onTypeChange() {
     if (this.selectedType === "inward") {
       this.router.navigate(['/hsrp-inward']);
@@ -171,8 +181,7 @@ export class HSRPOrder implements OnInit {
   formatDate(date: Date | null): string | undefined {
     if (!date) return undefined;
 
-    const d = new Date(date);
-    return d.toISOString().split('T')[0]; // yyyy-MM-dd
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; // yyyy-MM-dd
   }
 
   // ---------------- EDIT ----------------

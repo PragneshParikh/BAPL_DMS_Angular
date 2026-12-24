@@ -1,0 +1,505 @@
+<div class="page-title-box d-sm-flex align-items-center justify-content-between mb-2">
+  <h5 class="mb-0">
+    {{ selectedChangeRequest ? 'Review Change / Delete Request' : selectedRequest ? 'Review DC Info Request' : activeView === 'changeRequests' ? 'Assigned Change Requests' : 'DC Info Approval' }}
+  </h5>
+  @if (selectedChangeRequest) {
+    <button class="btn btn-outline-secondary btn-sm" type="button" (click)="closeChangeRequestDetails()">
+      <i class="ri-arrow-left-line me-1"></i>Back to requests
+    </button>
+  } @else if (selectedRequest) {
+    <button class="btn btn-outline-secondary btn-sm" type="button" (click)="closeDetails()">
+      <i class="ri-arrow-left-line me-1"></i>Back to requests
+    </button>
+  }
+</div>
+
+@if (errorMessage) {
+  <div class="alert alert-danger d-flex justify-content-between align-items-start gap-2" role="alert">
+    <span>{{ errorMessage }}</span>
+    <button type="button" class="btn-close" aria-label="Dismiss messages" (click)="dismissMessages()"></button>
+  </div>
+}
+@if (successMessage) {
+  <div class="alert alert-success d-flex justify-content-between align-items-start gap-2" role="status">
+    <span>{{ successMessage }}</span>
+    <button type="button" class="btn-close" aria-label="Dismiss messages" (click)="dismissMessages()"></button>
+  </div>
+}
+
+@if (isSuperAdmin) {
+  <div class="btn-group mb-3" role="group" aria-label="DC Info views">
+    <button type="button" class="btn"
+      [ngClass]="activeView === 'approvals' ? 'btn-primary' : 'btn-outline-primary'"
+      (click)="setActiveView('approvals')">Approval records</button>
+    <button type="button" class="btn"
+      [ngClass]="activeView === 'changeRequests' ? 'btn-primary' : 'btn-outline-primary'"
+      (click)="setActiveView('changeRequests')">
+      Assigned change requests <span class="badge bg-light text-dark ms-1">{{ changeRequests.length }}</span>
+    </button>
+  </div>
+}
+
+@if (selectedChangeRequest; as change) {
+  <div class="card mb-3">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h6 class="mb-1">{{ change.requestNumber }} · {{ change.action }} requested</h6>
+        <small class="text-muted">{{ change.requestedAt | date:'dd-MM-yyyy HH:mm' }}</small>
+      </div>
+      <span class="badge bg-warning text-dark">{{ change.status }}</span>
+    </div>
+    <div class="card-body">
+      @if (changeRequestParent; as parent) {
+        <div class="row g-2 mb-4">
+          <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Scope</span><strong>{{ change.scope === 'Record' ? 'Entire record' : 'Part code: ' + (change.partCode || '') }}</strong></div></div>
+          <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Requested by</span><strong>{{ change.requestedByName }}</strong><small>{{ change.requestedByEmployeeCode || change.requestedByDesignation }}</small></div></div>
+          <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Dealer / chassis</span><strong>{{ parent.dealerName }}</strong><small>{{ parent.chassisNo }}</small></div></div>
+          <div class="col-12"><div class="dc-review-field"><span>Reason</span><strong>{{ change.reason }}</strong></div></div>
+        </div>
+
+        @if (change.action === 'Edit') {
+          <h6 class="dc-review-section-title">
+            {{ change.scope === 'Record' ? 'Review all part lines' : 'Edit requested part line' }}
+          </h6>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered align-middle">
+              <thead class="table-light">
+                <tr><th>Part code</th><th>Group</th><th>Description</th><th>Qty</th><th>Rate</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Amount</th><th>MRP</th>
+                  @if (change.scope === 'Record') { <th>Action</th> }
+                </tr>
+              </thead>
+              <tbody>
+                @for (part of reviewParts; track part.id || $index; let index = $index) {
+                  <tr>
+                    <td>
+                      <div class="position-relative">
+                        <input class="form-control form-control-sm"
+                          [ngModel]="replacementPartTargetIndex === index ? newPartCode : part.partCode"
+                          (ngModelChange)="searchReplacementParts(index, $event)"
+                          [name]="'changePartCode' + index">
+                        @if (replacementPartTargetIndex === index && partSearchOptions.length) {
+                          <div class="list-group position-absolute top-100 start-0 w-100 shadow" style="z-index: 1050;">
+                            @for (option of partSearchOptions; track option.partGroupId + ':' + option.partCode) {
+                              <button type="button" class="list-group-item list-group-item-action"
+                                (click)="chooseReplacementPart(index, option)">
+                                <strong>{{ option.partCode }}</strong> — {{ option.description || 'No description' }}
+                              </button>
+                            }
+                          </div>
+                        }
+                      </div>
+                    </td>
+                    <td>{{ part.partGroupId === 1 ? 'Part' : 'Finished good' }}</td>
+                    <td>{{ part.partDescription || '—' }}</td>
+                    <td><input class="form-control form-control-sm dc-review-quantity" type="number" min="1" step="1"
+                      [ngModel]="part.quantity" (ngModelChange)="updatePartQuantity(index, $event)"
+                      [name]="'changePartQuantity' + index"></td>
+                    <td class="text-end">{{ part.rate | number:'1.2-2' }}</td>
+                    <td class="text-end">{{ part.cgstAmount | number:'1.2-2' }}</td>
+                    <td class="text-end">{{ part.sgstAmount | number:'1.2-2' }}</td>
+                    <td class="text-end">{{ part.igstAmount | number:'1.2-2' }}</td>
+                    <td class="text-end">{{ part.amount | number:'1.2-2' }}</td>
+                    <td class="text-end">{{ part.mrp | number:'1.2-2' }}</td>
+                    @if (change.scope === 'Record') {
+                      <td><button class="btn btn-sm btn-outline-danger" type="button"
+                        (click)="removeReviewPart(index)" title="Remove part line">
+                        <i class="ri-delete-bin-line"></i>
+                      </button></td>
+                    }
+                  </tr>
+                } @empty {
+                  <tr><td [attr.colspan]="change.scope === 'Record' ? 11 : 10" class="text-center text-muted">No part lines are available.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (change.scope === 'Record') {
+            <div class="border rounded p-3 mb-3">
+              <label for="dc-change-add-part" class="form-label">Add a part line</label>
+              <div class="input-group">
+                <input id="dc-change-add-part" class="form-control" [ngModel]="newPartCode"
+                  (ngModelChange)="searchParts($event)" placeholder="Search item master part codes">
+                <button type="button" class="btn btn-outline-primary" (click)="addReviewPart()"
+                  [disabled]="!selectedNewPart || hasInvalidNewPartQuantity">Add part</button>
+              </div>
+              @if (partSearchOptions.length && replacementPartTargetIndex === null) {
+                <div class="list-group mt-1">
+                  @for (option of partSearchOptions; track option.partGroupId + ':' + option.partCode) {
+                    <button type="button" class="list-group-item list-group-item-action" (click)="choosePart(option)">
+                      <strong>{{ option.partCode }}</strong> — {{ option.description || 'No description' }}
+                    </button>
+                  }
+                </div>
+              }
+              <div class="row g-2 mt-1">
+                <div class="col-sm-3">
+                  <label for="dc-change-add-quantity" class="form-label">Quantity</label>
+                  <input id="dc-change-add-quantity" class="form-control form-control-sm" type="number"
+                    min="1" step="1" [(ngModel)]="newPartQuantity" name="changeNewPartQuantity">
+                </div>
+              </div>
+            </div>
+          }
+        } @else {
+          <div class="alert alert-warning">
+            Approving this request will {{ change.scope === 'Record' ? 'cancel the entire DC Info record' : 'remove part code ' + change.partCode }}.
+          </div>
+        }
+
+        <div class="mb-3">
+          <label for="dc-change-decision-remarks" class="form-label">Decision remarks (optional)</label>
+          <textarea id="dc-change-decision-remarks" class="form-control" rows="2" maxlength="2000"
+            [(ngModel)]="changeDecisionRemarks" name="changeDecisionRemarks"></textarea>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-danger" (click)="decideChangeRequest('Rejected')"
+            [disabled]="savingReview || loadingChangeRequestDetail">Reject</button>
+          <button type="button" class="btn btn-success" (click)="decideChangeRequest('Approved')"
+            [disabled]="savingReview || loadingChangeRequestDetail ||
+              (change.action === 'Edit' && (!reviewParts.length || hasInvalidReviewPartQuantity || hasInvalidNewPartQuantity))">
+            {{ change.action === 'Delete' ? 'Approve Delete' : 'Approve & Edit' }}
+          </button>
+        </div>
+      } @else {
+        <div class="text-muted">{{ loadingChangeRequestDetail ? 'Loading the DC Info record...' : 'The requested record could not be loaded.' }}</div>
+      }
+    </div>
+  </div>
+} @else if (selectedRequest; as request) {
+  <div class="card mb-3">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h6 class="mb-1">{{ request.requestNumber }}</h6>
+        <small class="text-muted">Submitted {{ request.createdAt | date:'dd-MM-yyyy HH:mm' }}</small>
+      </div>
+      <span class="badge" [ngClass]="statusClass(request.status)">{{ request.status }}</span>
+    </div>
+    <div class="card-body">
+      <h6 class="dc-review-section-title">Request and customer</h6>
+      <div class="row g-2 mb-4">
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Submitted by</span><strong>{{ request.createdByName }}</strong><small>{{ request.createdByDesignation }}</small></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Dealer</span><strong>{{ request.dealerName }}</strong><small>{{ request.dealerCode }}</small></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Customer</span><strong>{{ request.vehicle.customerName || '—' }}</strong></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Mobile</span><strong>{{ request.vehicle.customerMobile || '—' }}</strong></div></div>
+        <div class="col-12 col-lg-6"><div class="dc-review-field"><span>Customer address</span><strong>{{ request.vehicle.customerAddress || '—' }}</strong></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Chassis</span><strong>{{ request.chassisNo }}</strong></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Sale date</span><strong>{{ request.vehicle.saleDate ? (request.vehicle.saleDate | date:'dd-MM-yyyy') : '—' }}</strong></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Sold dealer</span><strong>{{ request.vehicle.soldDealerName || '—' }}</strong><small>{{ request.vehicle.soldDealerCode || '' }}</small></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Sold customer</span><strong>{{ request.vehicle.soldCustomerName || '—' }}</strong></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="dc-review-field"><span>Model</span><strong>{{ request.vehicle.modelName || '—' }}</strong></div></div>
+      </div>
+
+      <h6 class="dc-review-section-title">Vehicle components</h6>
+      <div class="row g-3 mb-4">
+        @for (battery of request.vehicle.batteries; track $index) {
+          <div class="col-sm-6 col-lg-3">
+            <strong>Battery {{ battery.position || $index + 1 }}</strong>
+            <div>{{ battery.serialNumber || '—' }}</div>
+            <small class="text-muted">{{ battery.make || '' }} {{ battery.capacity || '' }} {{ battery.chemicalType || '' }}</small>
+          </div>
+        } @empty {
+          <div class="col-12 text-muted">No battery information was found in the sale record.</div>
+        }
+        @for (group of [
+          { name: 'Motor', values: request.vehicle.motors },
+          { name: 'Charger', values: request.vehicle.chargers },
+          { name: 'Controller', values: request.vehicle.controllers },
+          { name: 'Converter', values: request.vehicle.converters }
+        ]; track group.name) {
+          @for (component of group.values; track $index) {
+            <div class="col-sm-6 col-lg-3">
+              <strong>{{ group.name }} {{ component.position || $index + 1 }}</strong>
+              <div>{{ component.componentNumber || '—' }}</div>
+            </div>
+          }
+        }
+      </div>
+
+      <h6 class="dc-review-section-title">Part details</h6>
+      <div class="table-responsive mb-4">
+        <table class="table table-sm table-bordered align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Part code</th><th>Group</th><th>Description</th><th>Qty</th><th>Rate</th>
+              <th>CGST Amt.</th><th>SGST Amt.</th><th>IGST Amt.</th><th>Amount</th><th>MRP</th>
+              @if (request.canManage) { <th>Action</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (part of reviewParts; track part.id || $index; let index = $index) {
+              <tr>
+                <td>{{ part.partCode }}</td>
+                <td>{{ part.partGroupId === 1 ? 'Part' : 'Finished good' }}</td>
+                <td>{{ part.partDescription || '—' }}</td>
+                <td>
+                  @if (request.canManage) {
+                    <input class="form-control form-control-sm dc-review-quantity" type="number" min="1" step="1"
+                      [ngModel]="part.quantity" (ngModelChange)="updatePartQuantity(index, $event)"
+                      [name]="'reviewPartQuantity' + index">
+                  } @else {
+                    {{ part.quantity }}
+                  }
+                </td>
+                <td class="text-end">{{ part.rate | number:'1.2-2' }}</td>
+                <td class="text-end">{{ part.cgstAmount | number:'1.2-2' }}</td>
+                <td class="text-end">{{ part.sgstAmount | number:'1.2-2' }}</td>
+                <td class="text-end">{{ part.igstAmount | number:'1.2-2' }}</td>
+                <td class="text-end">{{ part.amount | number:'1.2-2' }}</td>
+                <td class="text-end">{{ part.mrp | number:'1.2-2' }}</td>
+                @if (request.canManage) {
+                  <td><button class="btn btn-sm btn-outline-danger" type="button"
+                    (click)="removeReviewPart(index)" title="Remove part" aria-label="Remove part">
+                    <i class="ri-delete-bin-line"></i>
+                  </button></td>
+                }
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="request.canManage ? 11 : 10" class="text-center text-muted">No part codes.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (request.canManage) {
+        <div class="border rounded p-3 mb-4">
+          <h6>SuperAdmin changes</h6>
+          <label for="dc-review-part" class="form-label">Add or replace a part code</label>
+          <div class="input-group">
+            <input id="dc-review-part" class="form-control" [ngModel]="newPartCode"
+              (ngModelChange)="searchParts($event)" placeholder="Search item master part codes">
+            <button type="button" class="btn btn-outline-primary" (click)="addReviewPart()"
+              [disabled]="!selectedNewPart || hasInvalidNewPartQuantity">Add part</button>
+          </div>
+          @if (partSearchOptions.length) {
+            <div class="list-group mt-1">
+              @for (part of partSearchOptions; track part.partGroupId + ':' + part.partCode) {
+                <button type="button" class="list-group-item list-group-item-action" (click)="choosePart(part)">
+                  <strong>{{ part.partCode }}</strong> — {{ part.description || 'No description' }}
+                </button>
+              }
+            </div>
+          }
+          <small class="text-muted d-block mt-1">To replace a part code, remove its row and add the replacement. Quantity changes recalculate tax and amount values.</small>
+          <div class="row g-2 align-items-end mt-1">
+            <div class="col-sm-3 col-md-2">
+              <label for="dc-review-new-quantity" class="form-label">Quantity</label>
+              <input id="dc-review-new-quantity" class="form-control form-control-sm" type="number"
+                min="1" step="1" [(ngModel)]="newPartQuantity" name="reviewNewPartQuantity">
+            </div>
+          </div>
+          <div class="mt-3">
+            <label for="dc-review-remarks" class="form-label">Request remarks</label>
+            <textarea id="dc-review-remarks" class="form-control" rows="2" maxlength="2000"
+              [(ngModel)]="request.remarks"></textarea>
+          </div>
+          <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+            <button type="button" class="btn btn-outline-danger" (click)="deleteRequest(request)"
+              [disabled]="savingReview">Delete request</button>
+            <button type="button" class="btn btn-outline-primary" (click)="saveSuperAdminReview(request)"
+              [disabled]="savingReview || !reviewParts.length">
+              {{ savingReview ? 'Saving...' : 'Save changes' }}
+            </button>
+            @if (request.status === 'PendingSuperAdmin') {
+              <button type="button" class="btn btn-primary" (click)="forwardToGeneralManager(request)"
+                [disabled]="savingReview || !reviewParts.length">
+                {{ savingReview ? 'Processing...' : 'Send to General Manager' }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (request.superAdminRemarks) {
+        <h6 class="dc-review-section-title">Private remarks to SuperAdmin</h6>
+        <p class="border rounded p-2 mb-4">{{ request.superAdminRemarks }}</p>
+      }
+
+      <h6 class="dc-review-section-title">Request remarks</h6>
+      <p class="border rounded p-2 mb-4">{{ request.remarks || 'No request remarks.' }}</p>
+
+      <h6 class="dc-review-section-title">Approval history</h6>
+      <div class="table-responsive mb-4">
+        <table class="table table-sm table-bordered align-middle">
+          <thead class="table-light">
+            <tr><th>Round</th><th>Approver</th><th>Designation</th><th>Status</th><th>Remarks</th><th>Decision date</th></tr>
+          </thead>
+          <tbody>
+            @for (step of request.approvalSteps; track step.approvalRound + '-' + step.stepOrder) {
+              <tr>
+                <td>{{ step.approvalRound }} · {{ step.stepOrder }}</td>
+                <td>{{ step.approverName }}</td>
+                <td>{{ step.approverDesignation }}</td>
+                <td><span class="badge" [ngClass]="statusClass(step.status)">{{ step.status }}</span></td>
+                <td>{{ step.remarks || '—' }}</td>
+                <td>{{ step.decidedAt ? (step.decidedAt | date:'dd-MM-yyyy HH:mm') : '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="text-center text-muted">No approval history found.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (request.canDecide) {
+        <div class="mb-3">
+          <label for="dc-approval-remarks" class="form-label">Your remarks (optional for approval; required for rejection)</label>
+          <textarea id="dc-approval-remarks" class="form-control" rows="3" maxlength="2000"
+            [(ngModel)]="approvalRemarks" placeholder="Enter remarks for this decision"></textarea>
+        </div>
+        <div class="d-flex justify-content-end gap-2">
+          <button class="btn btn-danger" type="button" (click)="decide(request, 'Rejected')"
+            [disabled]="savingStatusForId === request.id">Reject</button>
+          <button class="btn btn-success" type="button" (click)="decide(request, 'Approved')"
+            [disabled]="savingStatusForId === request.id">Approve</button>
+        </div>
+      }
+    </div>
+  </div>
+} @else if (activeView === 'changeRequests') {
+  <div class="card">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Request / Date</th>
+              <th>Requested By</th>
+              <th>Scope</th>
+              <th>Action</th>
+              <th>Reason</th>
+              <th>Open</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (change of changeRequests; track change.id) {
+              <tr>
+                <td>{{ change.requestNumber }}<small class="d-block text-muted">{{ change.requestedAt | date:'dd-MM-yyyy HH:mm' }}</small></td>
+                <td>{{ change.requestedByName }}<small class="d-block text-muted">{{ change.requestedByEmployeeCode || change.requestedByDesignation }}</small></td>
+                <td>{{ change.scope === 'Record' ? 'Entire record' : 'Part code: ' + (change.partCode || '—') }}</td>
+                <td><span class="badge" [ngClass]="change.action === 'Delete' ? 'bg-danger' : 'bg-primary'">{{ change.action }}</span></td>
+                <td>{{ change.reason }}</td>
+                <td><button class="btn btn-outline-primary btn-sm" type="button"
+                  (click)="openChangeRequestDetails(change)">Review</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="text-center text-muted py-4">
+                {{ loading ? 'Loading assigned change requests...' : 'No pending change requests are assigned to you.' }}
+              </td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+} @else {
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-sm-6 col-lg-2">
+          <label for="dc-approval-from" class="form-label">Date From</label>
+          <input id="dc-approval-from" type="date" class="form-control form-control-sm" [(ngModel)]="filters.fromDate">
+        </div>
+        <div class="col-sm-6 col-lg-2">
+          <label for="dc-approval-to" class="form-label">Date To</label>
+          <input id="dc-approval-to" type="date" class="form-control form-control-sm" [(ngModel)]="filters.toDate">
+        </div>
+        <div class="col-sm-6 col-lg-2">
+          <label for="dc-approval-status" class="form-label">Status</label>
+          <select id="dc-approval-status" class="form-select form-select-sm" [(ngModel)]="filters.status">
+            <option value="Pending">Pending</option>
+            <option value="Approved">Approved</option>
+            <option value="Rejected">Rejected</option>
+            <option value="Cancelled">Cancelled</option>
+            <option value="All">All</option>
+          </select>
+        </div>
+        <div class="col-sm-6 col-lg-4">
+          <label for="dc-approval-search" class="form-label">Search</label>
+          <input id="dc-approval-search" type="search" class="form-control form-control-sm"
+            [(ngModel)]="filters.search" (keydown.enter)="search()"
+            placeholder="Request, dealer, chassis, customer or part code">
+        </div>
+        <div class="col-sm-6 col-lg-2 d-grid">
+          <button class="btn btn-primary btn-sm" type="button" (click)="search()" [disabled]="loading">
+            {{ loading ? 'Searching...' : 'Search' }}
+          </button>
+        </div>
+        <div class="col-sm-6 col-lg-2 d-grid">
+          <button class="btn btn-outline-secondary btn-sm" type="button" (click)="resetFilters()" [disabled]="loading">Reset</button>
+        </div>
+        <div class="col-sm-6 col-lg-2 d-grid">
+          <button class="btn btn-outline-success btn-sm" type="button" (click)="exportToExcel()"
+            [disabled]="exporting || loading">{{ exporting ? 'Exporting...' : 'Download Excel' }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>S.No</th>
+              <th>Action</th>
+              <th>Request / Date</th>
+              <th>Submitted By</th>
+              <th>Dealer</th>
+              <th>Customer / Chassis</th>
+              <th>Sold Dealer / Customer</th>
+              <th>Part Codes</th>
+              <th>Status</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (request of pagedRequests; track request.id) {
+              <tr (dblclick)="openDetails(request)">
+                <td>{{ (page - 1) * pageSize + $index + 1 }}</td>
+                <td class="text-nowrap">
+                  @if (request.canManage) {
+                    <span class="badge bg-info text-dark">SuperAdmin review</span>
+                  } @else if (request.canDecide) {
+                    <span class="badge bg-warning text-dark">GM decision</span>
+                  } @else {
+                    <span class="text-muted">View only</span>
+                  }
+                </td>
+                <td>{{ request.requestNumber }}<br><small>{{ request.createdAt | date:'dd-MM-yyyy HH:mm' }}</small></td>
+                <td>{{ request.createdByName }}<small class="d-block text-muted">{{ request.createdByDesignation }}</small></td>
+                <td>{{ request.dealerName }}<small class="d-block text-muted">{{ request.dealerCode }}</small></td>
+                <td>
+                  {{ request.vehicle.customerName || '—' }}
+                  <small class="d-block text-muted">{{ request.vehicle.customerMobile || '—' }}</small>
+                  <small class="d-block text-muted">{{ request.chassisNo }}</small>
+                </td>
+                <td>{{ request.vehicle.soldDealerName || '—' }}<small class="d-block text-muted">{{ request.vehicle.soldCustomerName || '—' }}</small></td>
+                <td>@for (part of request.parts; track part.id) { <div>{{ part.partCode }}</div> }</td>
+                <td><span class="badge" [ngClass]="statusClass(request.status)">{{ request.status }}</span></td>
+                <td>
+                  <button class="btn btn-outline-primary btn-sm" type="button" (click)="openDetails(request)"
+                    (dblclick)="$event.stopPropagation()">Details</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="10" class="text-center text-muted py-4">
+                  {{ loading ? 'Loading DC Info approvals...' : 'No DC Info approval requests found.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex justify-content-between align-items-center p-2">
+        <small class="text-muted">{{ requests.length }} request(s)</small>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary" type="button" (click)="changePage(-1)" [disabled]="page <= 1">Previous</button>
+          <span class="btn btn-light disabled">Page {{ page }} of {{ pageCount }}</span>
+          <button class="btn btn-outline-secondary" type="button" (click)="changePage(1)" [disabled]="page >= pageCount">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

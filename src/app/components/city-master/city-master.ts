@@ -98,6 +98,12 @@ loadData() {
     this.refreshData();
   }
 
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.onSearch();
+  }
+
   //    SORT
   sort(field: string) {
 

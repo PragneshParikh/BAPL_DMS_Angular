@@ -13,6 +13,8 @@ import {
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
 import { ActivatedRoute } from '@angular/router';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 @Component({
   selector: 'app-total-sale-dealer-wise',
   standalone: true,
@@ -47,6 +49,7 @@ export class TotalSaleDealerWiseComponent implements OnInit {
   rows: TotalSaleReportDealerWiseRow[] = [];
   grandTotal: TotalSaleReportDealerWiseRow | null = null;
   isLoading = false;
+  exporting = false;
 
   // The backend already forces dealerCode for a dealer login regardless of
   // what this filter sends — hiding it is purely cosmetic, since a dealer
@@ -91,17 +94,7 @@ export class TotalSaleDealerWiseComponent implements OnInit {
   }
 
   initDates(): void {
-    const today    = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.toISO(firstDay),
-      toDate:   this.toISO(today)
-    });
-  }
-
-  // 02.12.2026 local date - toISOString() is UTC, so in IST the 1st of the month became the last day of the previous month
-  toISO(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    this.filterForm.patchValue(getDefaultDateRange());
   }
 
   // 02.12.2026 dashboard drill-down: ?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd&dealerCode=X override the defaults
@@ -164,36 +157,39 @@ export class TotalSaleDealerWiseComponent implements OnInit {
     this.loadReport();
   }
 
-  exportToCSV(): void {
-    if (!this.rows.length) return;
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.isLoading) return;
+    if (!this.rows.length) {
+      window.alert('There are no rows to export.');
+      return;
+    }
 
-    const headers = [
-      'Dealer Code', 'Dealer Name', 'Dealer City', 'Dealer State',
-      'Total Units', 'Cash', 'Credit',
-      'Item Rate', 'Pre-GST Disc', 'Taxable', 'SGST', 'CGST', 'IGST',
-      'FAME II', 'Reg Amt', 'Insurance', 'Post-GST Disc', 'Final Amount', 'Total Amount'
-    ];
-
-    const toRow = (r: TotalSaleReportDealerWiseRow) => [
-      r.dealerCode, r.dealerName, r.dealerCity ?? '', r.dealerState ?? '',
-      r.totalUnitsSold, r.cashCount, r.creditCount,
-      r.totalItemRate, r.totalPreGstDiscount, r.totalTaxableAmount,
-      r.totalSgstAmount, r.totalCgstAmount, r.totalIgstAmount,
-      r.totalFameIIDiscount, r.totalRegAmount, r.totalInsuranceAmount,
-      r.totalPostGstDiscount, r.totalFinalAmount, r.totalAmount
-    ];
-
-    const rows = this.rows.map(toRow);
-    if (this.grandTotal) rows.push(toRow(this.grandTotal));
-
-    const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
-    const csv = [headers, ...rows].map(r => r.map(esc).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `TotalSaleReportDealerWise_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    this.exporting = true;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    try {
+      const headers = [
+        'Dealer Code', 'Dealer Name', 'Dealer City', 'Dealer State',
+        'Total Units', 'Cash', 'Credit',
+        'Item Rate', 'Pre-GST Disc', 'Taxable', 'SGST', 'CGST', 'IGST',
+        'FAME II', 'Reg Amt', 'Insurance', 'Post-GST Disc', 'Final Amount', 'Total Amount'
+      ];
+      const toRow = (r: TotalSaleReportDealerWiseRow) => [
+        r.dealerCode, r.dealerName, r.dealerCity ?? '', r.dealerState ?? '',
+        r.totalUnitsSold, r.cashCount, r.creditCount,
+        r.totalItemRate, r.totalPreGstDiscount, r.totalTaxableAmount,
+        r.totalSgstAmount, r.totalCgstAmount, r.totalIgstAmount,
+        r.totalFameIIDiscount, r.totalRegAmount, r.totalInsuranceAmount,
+        r.totalPostGstDiscount, r.totalFinalAmount, r.totalAmount
+      ];
+      const rows = this.rows.map(toRow);
+      if (this.grandTotal) rows.push(toRow(this.grandTotal));
+      const { fromDate, toDate } = this.filterForm.getRawValue();
+      exportExcelFile(headers, rows, `TotalSaleReport_${fromDate || 'all'}_to_${toDate || 'all'}.xlsx`, 'Total Sales');
+    } catch (error) {
+      console.error('Failed to export total sale report.', error);
+      window.alert('Unable to export Excel file.');
+    } finally {
+      this.exporting = false;
+    }
   }
 }

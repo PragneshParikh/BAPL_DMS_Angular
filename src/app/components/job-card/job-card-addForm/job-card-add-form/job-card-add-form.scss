@@ -114,6 +114,17 @@ color: white;
     overflow-x: auto;
 }
 
+.service-schedule-table {
+    max-height: 220px;
+}
+
+.service-schedule-table .table th,
+.service-schedule-table .table td {
+    padding: 0.25rem 0.45rem;
+    line-height: 1.15;
+    font-size: 11px;
+}
+
 .dropdown-menu {
     z-index: 1060 !important;
 }

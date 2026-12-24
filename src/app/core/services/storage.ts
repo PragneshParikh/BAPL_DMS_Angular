@@ -123,6 +123,30 @@ export class StorageService {
         return normalizedRole === 'employee' || normalizedRole === 'bgemployee';
     }
 
+    canViewDcInfoApproval(): boolean {
+        const role = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
+        if (role === 'superadmin') return true;
+
+        const designation = (this.getUser()?.employeeDesignation || '')
+            .toString()
+            .toLowerCase()
+            .replace(/[^a-z]/g, '');
+        const isGeneralManager = designation.includes('generalmanager') &&
+            !designation.includes('assistant') &&
+            !designation.includes('deputy');
+        const isVicePresident = designation === 'vp' ||
+            designation.endsWith('vp') ||
+            designation.includes('vicepresident') ||
+            designation === 'nationalhead';
+        const isZonalSalesManager = designation.endsWith('zsm') ||
+            designation.includes('zonalsalesmanager') ||
+            designation.includes('zonesalesmanager');
+        const isRegionalSalesManager = designation.endsWith('rsm') ||
+            designation.includes('regionalsalesmanager');
+
+        return isGeneralManager || isVicePresident || isZonalSalesManager || isRegionalSalesManager;
+    }
+
     hasFullAccessRole(): boolean {
         const normalizedRole = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
         return normalizedRole === 'superadmin' || normalizedRole === 'admin' || this.isEmployeeRole();

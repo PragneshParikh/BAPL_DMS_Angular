@@ -138,7 +138,7 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
     if (!this.processShortcuts.length) return;
 
     const host = this.elementRef.nativeElement;
-    const row = host.querySelector<HTMLElement>('.process-shortcuts');
+    const row = host.querySelector<HTMLElement>('.process-shortcuts-toolbar');
     const list = host.querySelector<HTMLElement>('.process-shortcuts-list');
     const items = Array.from(host.querySelectorAll<HTMLElement>('.process-shortcuts-item'));
     const moreButton = host.querySelector<HTMLElement>('.process-shortcuts-more-button');
@@ -186,14 +186,16 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
       const link = this.menuLink(item);
       if (link && !item.isTitle && this.moduleMatches(module, selectedModule)) {
         const normalizedLink = this.normalizeMenuLink(link);
+        const menuId = this.menuId(item);
+        const createLink = this.findCreateRoute(menuId, normalizedLink);
         const key = `${normalizedLink}|${label}`.toLowerCase();
         if (!seen.has(key)) {
           seen.add(key);
           shortcuts.push({
             key,
             label,
-            link: normalizedLink,
-            listLink: this.findListRoute(item, normalizedLink),
+            link: createLink,
+            listLink: this.findListRoute(menuId, normalizedLink),
             module
           });
         }
@@ -205,11 +207,62 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
     }
   }
 
-  private findListRoute(menuItem: any, currentLink: string): string | null {
-    const menuId = Number(menuItem?.id ?? menuItem?.menuId ?? menuItem?.Id);
-    if (!Number.isSafeInteger(menuId) || menuId < 1) return null;
+  private menuId(menuItem: any): number | null {
+    const menuId = Number(
+      menuItem?.subMenuId ??
+      menuItem?.SubMenuId ??
+      menuItem?.submenuId ??
+      menuItem?.id ??
+      menuItem?.menuId ??
+      menuItem?.Id
+    );
+    return Number.isSafeInteger(menuId) && menuId > 0 ? menuId : null;
+  }
 
-    const listRoutes: string[] = [];
+  private findCreateRoute(menuId: number | null, currentLink: string): string {
+    if (menuId === null) return currentLink;
+    const routes = this.routesForMenu(menuId);
+    const createRoute = routes.find(route => route.isCreate);
+    if (createRoute) return createRoute.link;
+
+    const hasListRoute = routes.some(route => route.isList);
+    if (hasListRoute) {
+      const entryRoute = routes
+        .filter(route => !route.isList && !route.hasParameters)
+        .sort((left, right) => left.link.length - right.link.length)[0];
+      if (entryRoute) return entryRoute.link;
+    }
+    return currentLink;
+  }
+
+  private findListRoute(menuId: number | null, currentLink: string): string | null {
+    if (menuId === null) return null;
+    const routes = this.routesForMenu(menuId);
+    const listRoute = routes.find(route => route.isList);
+    if (listRoute) return listRoute.link;
+
+    if (routes.some(route => route.isCreate)) {
+      const listViewRoute = routes
+        .filter(route => !route.isCreate && !route.hasParameters)
+        .sort((left, right) => left.link.length - right.link.length)[0];
+      if (listViewRoute) return listViewRoute.link;
+    }
+
+    return null;
+  }
+
+  private routesForMenu(menuId: number): Array<{
+    link: string;
+    isCreate: boolean;
+    isList: boolean;
+    hasParameters: boolean;
+  }> {
+    const matchingRoutes: Array<{
+      link: string;
+      isCreate: boolean;
+      isList: boolean;
+      hasParameters: boolean;
+    }> = [];
     const collect = (routes: Route[], parentPath = ''): void => {
       for (const route of routes) {
         const path = route.path ?? '';
@@ -219,11 +272,18 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
           ? routeData[0]
           : (routeData as any)?.menuId ?? (routeData as any)?.pageMenuId);
         const hasComponent = route.component !== undefined || route.loadComponent !== undefined;
-        const isListRoute = /(?:list|listing)(?:$|\/)/i.test(fullPath);
+        const componentName = route.component?.name ?? '';
+        const isList = /(?:list|listing)(?:$|\/)/i.test(fullPath) || /list/i.test(componentName);
+        const isCreate = /(?:^|\/)(?:add|new|create)(?:\/|$)|addform|createform/i.test(fullPath) ||
+          /add|createform/i.test(componentName);
+        const hasParameters = fullPath.split('/').some(segment => segment.startsWith(':'));
+        const hasSupportedCreateParameter = isCreate && /:test(?:\/|$)/i.test(fullPath);
+        const link = fullPath.replace(/:([a-zA-Z0-9_]+)/g, (_match, parameter: string) =>
+          parameter.toLowerCase() === 'test' ? 'test' : `:${parameter}`);
 
         if (routeMenuId === menuId && hasComponent && !route.redirectTo &&
-            !path.includes(':') && isListRoute && fullPath !== currentLink) {
-          listRoutes.push(fullPath);
+            (!hasParameters || hasSupportedCreateParameter)) {
+          matchingRoutes.push({ link, isCreate, isList, hasParameters });
         }
 
         if (route.children?.length) collect(route.children, fullPath.replace(/^\/+/, ''));
@@ -231,7 +291,11 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
     };
     collect(this.router.config);
 
-    return listRoutes.sort((left, right) => left.length - right.length)[0] ?? null;
+    return matchingRoutes.sort((left, right) => {
+      if (left.isCreate !== right.isCreate) return left.isCreate ? 1 : -1;
+      if (left.isList !== right.isList) return left.isList ? -1 : 1;
+      return left.link.length - right.link.length;
+    });
   }
 
   private menuChildren(item: any): any[] {

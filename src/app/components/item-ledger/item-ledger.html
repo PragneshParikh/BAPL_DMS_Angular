@@ -57,13 +57,7 @@
       </div>
       <div class="col-xl-2 col-lg-6 col-md-6" *ngIf="isAdmin">
         <label class="form-label">Dealer</label>
-        <select class="form-select form-select-sm" [(ngModel)]="selectedDealerCode"
-          [disabled]="isLoadingDealers" (ngModelChange)="onDealerChange()">
-          <option value="">All Dealers</option>
-          <option *ngFor="let dealer of dealerOptions" [value]="dealer.dealerCode">
-            {{ dealer.dealerName }} ({{ dealer.dealerCode }})
-          </option>
-        </select>
+        <app-search-select [options]="dealerOptions" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" [disabled]="isLoadingDealers" (valueChange)="onDealerChange()"></app-search-select>
       </div>
       <div class="col-xl-2 col-lg-6 col-md-6">
         <label class="form-label">Transaction Type</label>

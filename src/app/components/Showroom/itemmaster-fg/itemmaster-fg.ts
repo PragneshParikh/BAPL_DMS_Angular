@@ -105,6 +105,13 @@ export class ItemmasterFG implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchTerm = '';
+    this.page = 1;
+    this.loadItems();
+  }
+
   // download excel
   downloadItemMasterExcel() {
 

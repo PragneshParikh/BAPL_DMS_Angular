@@ -10,6 +10,7 @@ import { LocationMasterService } from '../../../core/services/location-master-se
 import { FreeServiceClaimService } from '../../../core/services/free-service-claim';
 import { Router } from '@angular/router';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-free-service-claim-list',
@@ -69,10 +70,9 @@ export class FreeServiceClaimList implements OnInit {
   }
 
   initDefaultDates() {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.filterFormData.dateTo = to.toISOString().split('T')[0];
-    this.filterFormData.dateFrom = from.toISOString().split('T')[0];
+    const dateRange = getDefaultDateRange();
+    this.filterFormData.dateTo = dateRange.toDate;
+    this.filterFormData.dateFrom = dateRange.fromDate;
   }
 
   onPageChange(page: any) {
@@ -81,6 +81,15 @@ export class FreeServiceClaimList implements OnInit {
   }
 
   onSearch() {
+    this.page = 1;
+    this.getSubmittedClaimByDealer();
+  }
+
+  resetFilters(): void {
+    this.initDefaultDates();
+    this.filterFormData.location = '';
+    this.filterFormData.claimNo = '';
+    this.filterFormData.status = '';
     this.page = 1;
     this.getSubmittedClaimByDealer();
   }

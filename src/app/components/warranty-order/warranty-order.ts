@@ -13,6 +13,7 @@ import { WarrantyOrderService } from '../../core/services/warranty-order-service
 import { WarrantyInvoiceService } from '../../core/services/warranty-invoice-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { PageTabsService } from '../../core/services/page-tabs.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-warranty-order',
   standalone: true,
@@ -77,9 +78,9 @@ export class WarrantyOrder implements OnInit {
     this.orderDate = this.formatDate(today);
     this.batchDate = this.formatDate(today);
 
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.dateFrom = this.formatDate(firstDayOfMonth);
-    this.dateTo = this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.dateFrom = dateRange.fromDate;
+    this.dateTo = dateRange.toDate;
 
     const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
     this.isAdminOrSuperAdmin = role === 'admin' || role === 'superadmin';

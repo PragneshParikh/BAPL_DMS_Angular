@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\part-dispatch-kit-report\part-dispatch-kit-report.ts
 import { Component, OnInit } from '@angular/core';
 
@@ -13,15 +14,15 @@ import {
   PartDispatchKitReportViewModel
 } from '../../../ViewModels/models/part-dispatch-kit-report.model';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 @Component({
   selector: 'app-part-dispatch-kit-report',
 
   standalone: true,
 
-  imports: [
-    CommonModule,
-    FormsModule
-  ],
+  imports: [CommonModule,
+    FormsModule, SearchSelect],
 
   templateUrl:
     './part-dispatch-kit-report.html',
@@ -35,6 +36,7 @@ implements OnInit {
   canDownload = false;
 
   loading = false;
+  exporting = false;
 
   reportData:
     PartDispatchKitReportViewModel[] = [];
@@ -78,11 +80,9 @@ implements OnInit {
   // =========================================
 
   private setDefaultDateRange(): void {
-    const now = new Date();
-    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    this.fromDate = this.toDateInputString(firstDayOfMonth);
-    this.toDate = this.toDateInputString(now);
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
   }
 
   private toDateInputString(date: Date): string {
@@ -221,43 +221,48 @@ implements OnInit {
     return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB');
   }
 
-  exportToCSV(): void {
-    if (!this.reportData || this.reportData.length === 0) {
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.loading) return;
+    if (!this.reportData.length) {
+      window.alert('There are no rows to export.');
       return;
     }
 
-    const headers = [
-      'Sr No', 'PO Number', 'PO Date', 'Submit To ERP Date', 'PO Type',
-      'Company Name', 'Mobile No', 'Dealer Code', 'Dealer City', 'Dealer State',
-      'Location Code', 'Location Name', 'Location City'
-    ];
-
-    const rows = this.reportData.map(item => [
-      item.srNo,
-      item.poNumber,
-      this.formatDateForExport(item.poDate),
-      this.formatDateForExport(item.submitToERPDate),
-      item.poType,
-      item.companyName,
-      item.mobileNo,
-      item.dealerCode,
-      item.dealerCity,
-      item.dealerState,
-      item.locationCode,
-      item.locationName,
-      item.locationCity
-    ]);
-
-    const csvContent = [headers, ...rows]
-      .map(row => row.map(cell => `"${(cell ?? '').toString().replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `part-dispatch-kit-report-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    this.exporting = true;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    try {
+      const headers = [
+        'Sr No', 'PO Number', 'PO Date', 'Submit To ERP Date', 'PO Type',
+        'Company Name', 'Mobile No', 'Dealer Code', 'Dealer City', 'Dealer State',
+        'Location Code', 'Location Name', 'Location City'
+      ];
+      const rows = this.reportData.map(item => [
+        item.srNo,
+        item.poNumber,
+        this.formatDateForExport(item.poDate),
+        this.formatDateForExport(item.submitToERPDate),
+        item.poType,
+        item.companyName,
+        item.mobileNo,
+        item.dealerCode,
+        item.dealerCity,
+        item.dealerState,
+        item.locationCode,
+        item.locationName,
+        item.locationCity
+      ]);
+      const dateRange = getDefaultDateRange();
+      exportExcelFile(
+        headers,
+        rows,
+        `PartDispatchKit_${this.fromDate || dateRange.fromDate}_to_${this.toDate || dateRange.toDate}.xlsx`,
+        'Part Dispatch Kit'
+      );
+    } catch (error) {
+      console.error('Failed to export part dispatch kit report.', error);
+      window.alert('Unable to export Excel file.');
+    } finally {
+      this.exporting = false;
+    }
   }
 }

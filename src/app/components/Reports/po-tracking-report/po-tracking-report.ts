@@ -7,7 +7,7 @@ import {
   FormBuilder,
   FormGroup
 } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { firstValueFrom, forkJoin } from 'rxjs';
 import { ReportService } from '../../../core/services/report.service';
 import {
   POTrackingReportViewModel,
@@ -17,6 +17,8 @@ import {
 } from '../../../ViewModels/models/po-tracking-report.model';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 @Component({
   selector: 'app-po-tracking-report',
   standalone: true,
@@ -35,6 +37,7 @@ export class POTrackingReportComponent implements OnInit {
   reportData: POTrackingReportViewModel[] = [];
 
   isLoading        : boolean = false;
+  exporting        : boolean = false;
   dropdownsLoading : boolean = false;
 
   totalRecords: number = 0;
@@ -138,37 +141,14 @@ export class POTrackingReportComponent implements OnInit {
   }
 
   initializeDates(): void {
-
-    const today    = new Date();
-    const firstDay = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      1
-    );
-
-    this.filterForm.patchValue({
-      fromDate: this.formatDateForInput(firstDay),
-      toDate  : this.formatDateForInput(today)
-    });
-  }
-
-  formatDateForInput(date: Date): string {
-    return date.toISOString().split('T')[0];
+    this.filterForm.patchValue(getDefaultDateRange());
   }
 
   loadReport(): void {
 
     this.isLoading = true;
 
-    const filter: POTrackingFilterModel = {
-      dealerCode: this.filterForm.get('dealerCode')?.value || '',
-      fromDate  : this.parseDate(this.filterForm.get('fromDate')?.value),
-      toDate    : this.parseDate(this.filterForm.get('toDate')?.value),
-      poType    : this.filterForm.get('poType')?.value || '',
-      poStatus  : this.filterForm.get('poStatus')?.value || '',  // ✅ "Active" | "Inactive" | ""
-      pageIndex : this.pageIndex,
-      pageSize  : this.pageSize
-    };
+    const filter = this.buildFilter(this.pageIndex, this.pageSize);
 
     this.reportService
       .getPOTrackingReport(filter)
@@ -209,6 +189,18 @@ export class POTrackingReportComponent implements OnInit {
 
   parseDate(dateString: string): Date | undefined {
     return dateString ? new Date(dateString) : undefined;
+  }
+
+  private buildFilter(pageIndex: number, pageSize: number): POTrackingFilterModel {
+    return {
+      dealerCode: this.filterForm.get('dealerCode')?.value || '',
+      fromDate: this.parseDate(this.filterForm.get('fromDate')?.value),
+      toDate: this.parseDate(this.filterForm.get('toDate')?.value),
+      poType: this.filterForm.get('poType')?.value || '',
+      poStatus: this.filterForm.get('poStatus')?.value || '',
+      pageIndex,
+      pageSize
+    };
   }
 
   formatDate(date: any): string {
@@ -329,4 +321,75 @@ export class POTrackingReportComponent implements OnInit {
       link.setAttribute('download', 'po-tracking-report.csv');
       link.click();
     }
+
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.isLoading) return;
+    if (!this.totalRecords) {
+      window.alert('There are no rows to export for the selected filters.');
+      return;
+    }
+
+    this.exporting = true;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    try {
+      const pageSize = 1000;
+      const firstPage = await firstValueFrom(this.reportService.getPOTrackingReport(this.buildFilter(1, pageSize)));
+      const rows = [...firstPage.data];
+      for (let pageIndex = 2; rows.length < firstPage.totalRecords; pageIndex++) {
+        const response = await firstValueFrom(this.reportService.getPOTrackingReport(this.buildFilter(pageIndex, pageSize)));
+        if (!response.data.length) {
+          throw new Error(`PO tracking export ended before all ${firstPage.totalRecords} rows were retrieved.`);
+        }
+        rows.push(...response.data);
+      }
+      if (rows.length !== firstPage.totalRecords) {
+        throw new Error(`Expected ${firstPage.totalRecords} PO tracking rows but received ${rows.length}.`);
+      }
+
+      const headers = [
+        'SR NO', 'DEALER NAME', 'DEALER CODE', 'LOCATION NAME', 'ORDER NUMBER',
+        'ORDER DATE', 'SUBMIT TO ERP DATE', 'PO TYPE', 'PO QTY', 'BILLED QTY',
+        'PENDING QTY', 'ARCHIVED', 'PO PRICE', 'BILLED PRICE', 'PENDING PO PRICE',
+        'ARCHIVED PRICE EXCL GST', 'PO STATUS', 'UNIQUE ID', 'DEALER PO NO',
+        'WALLET DEBIT', 'PG DEBIT', 'PG STATUS', 'PAYMENT LINK', 'PAYMENT TYPE',
+        'TEMP PO NO', 'MERCHANT ORDER NO', 'MERCHANT ORDER STATUS'
+      ];
+      const exportRows = rows.map(row => [
+        row.srNo,
+        row.dealerName ?? '',
+        row.dealerCode ?? '',
+        row.locationName ?? '',
+        row.orderNumber ?? '',
+        this.formatDate(row.orderDate),
+        this.formatDate(row.submitToERPDate),
+        row.poType ?? '',
+        row.poQty,
+        row.billedQty,
+        row.pendingQty,
+        row.archived,
+        row.poPrice,
+        row.billedPrice,
+        row.pendingPOPrice,
+        row.archivedPriceExclGST,
+        row.poStatus ?? '',
+        row.uniqueId ?? '',
+        row.dealerPONo ?? '',
+        row.walletDebit,
+        row.pgDebit,
+        row.pgStatus ?? '',
+        row.paymentLink ?? '',
+        row.paymentType ?? '',
+        row.tempPONo ?? '',
+        row.merchantOrderNo ?? '',
+        row.merchantOrderStatus ?? ''
+      ]);
+      const { fromDate, toDate } = this.filterForm.getRawValue();
+      exportExcelFile(headers, exportRows, `POTracking_${fromDate || 'all'}_to_${toDate || 'all'}.xlsx`, 'PO Tracking');
+    } catch (error) {
+      console.error('Failed to export PO tracking report.', error);
+      window.alert('Unable to export all PO tracking rows. Please try again.');
+    } finally {
+      this.exporting = false;
+    }
+  }
 }

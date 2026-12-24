@@ -11,17 +11,7 @@
       <div class="row g-3 align-items-end">
         <div class="col-12 col-md-6 col-lg-2">
           <label class="form-label" for="dealerCode">Dealer</label>
-          <select
-            id="dealerCode"
-            class="form-select form-select-sm"
-            name="dealerCode"
-            [(ngModel)]="filters.dealerCode"
-            (ngModelChange)="onDealerChange()">
-            <option value="">-- Select --</option>
-            <option *ngFor="let dealer of dealerList" [value]="dealer.dealerCode">
-              {{ dealer.dealerName }}{{ dealer.dealerCode && dealer.dealerCode !== 'ALL' ? ' (' + dealer.dealerCode + ')' : '' }}
-            </option>
-          </select>
+          <app-search-select [options]="dealerList" allLabel="-- Select --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="filters.dealerCode" name="dealerCode" id="dealerCode" (valueChange)="onDealerChange()"></app-search-select>
         </div>
 
         <div class="col-12 col-md-6 col-lg-2">

@@ -10,6 +10,9 @@ import { LedgerMasterService } from '../../../core/services/ledger-master';
 import { StorageService } from '../../../core/services/storage';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { LocalPartsLocation, LocalPartsService } from '../../../core/services/local-parts.service';
+import { firstValueFrom } from 'rxjs';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-warranty-order-list',
   standalone: true,
@@ -27,6 +30,7 @@ export class WarrantyOrderList implements OnInit {
 
   totalCount: number = 0;
   totalPages: number = 0;
+  exporting = false;
 
   // Tracks which order row is currently expanded (only one at a time) and
   // its fetched claim details, keyed by order id. GetWarrantyOrderById is
@@ -82,18 +86,7 @@ export class WarrantyOrderList implements OnInit {
 
 
   setCurrentMonthDates(): void {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-
-    this.filter.dateFrom = this.formatDate(firstDay);
-    this.filter.dateTo = this.formatDate(today);
-  }
-
-  formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    Object.assign(this.filter, getDefaultDateRange());
   }
   
   loadSuppliers(): void {
@@ -228,7 +221,7 @@ export class WarrantyOrderList implements OnInit {
 
   resetFilter(): void {
     this.filter = {
-      dateFrom: '', dateTo: '', batchNo: '', orderNo: '',
+      ...getDefaultDateRange(), batchNo: '', orderNo: '',
       location: null, claimType: '', supplierId: null,
       isApproved: true, pageNumber: 1, pageSize: 25
     };
@@ -237,6 +230,60 @@ export class WarrantyOrderList implements OnInit {
     this.orderNoSuggestions = [];
     this.showOrderNoSuggestions = false;
     this.search();
+  }
+
+  async exportExcel(): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    const rows: any[] = [];
+    const pageSize = 100;
+    try {
+      let pageNumber = 1;
+      let totalCount = Number.POSITIVE_INFINITY;
+      while (rows.length < totalCount) {
+        const response = await firstValueFrom(this.warrantyOrderService.searchWarrantyOrders({
+          ...this.filter,
+          dateFrom: this.filter.dateFrom || null,
+          dateTo: this.filter.dateTo || null,
+          isApproved: true,
+          pageNumber,
+          pageSize
+        }));
+        const items = response?.items ?? [];
+        rows.push(...items);
+        totalCount = Number(response?.totalCount ?? items.length);
+        if (!items.length || rows.length >= totalCount) break;
+        pageNumber++;
+      }
+      if (!rows.length) {
+        this.toaster.show('There are no warranty orders to export for these filters.', {
+          classname: 'bg-warning text-white', delay: 4000
+        });
+        return;
+      }
+      exportExcelFile(
+        ['Batch No.', 'Batch Date', 'Order No.', 'Order Date', 'Location', 'Claim Type',
+          'Total Claims', 'Approved'],
+        rows.map(order => [
+          order.batchNo ?? '',
+          order.batchDate ? new Date(order.batchDate) : '',
+          order.orderNo ?? '',
+          order.orderDate ? new Date(order.orderDate) : '',
+          order.location ?? '',
+          order.claimType ?? '',
+          Number(order.totalClaims) || 0,
+          order.isApproved ? 'Yes' : 'No'
+        ]),
+        `Warranty_Orders_${this.filter.dateFrom || 'all'}_to_${this.filter.dateTo || 'all'}`,
+        'Warranty Orders'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export warranty orders.', {
+        classname: 'bg-danger text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   goToPage(page: number): void {

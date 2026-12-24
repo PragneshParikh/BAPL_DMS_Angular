@@ -10,6 +10,7 @@ import { ActivatedRoute, RouterModule } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { ReportService } from '../../../core/services/report.service';
 import { StorageService } from '../../../core/services/storage';
+import { getDefaultDateRange } from '../../../shared/date-range';
 import {
   HistoricalVehicleSaleRow, HistoricalVehicleSaleService
 } from '../../../core/services/historical-vehicle-sale';
@@ -83,9 +84,9 @@ export class HistoricalVehicleSale implements OnInit, OnDestroy {
 
   /** Current month through today. */
   private setDefaultDates(): void {
-    const now = new Date();
-    this.fromDate = this.ymd(new Date(now.getFullYear(), now.getMonth(), 1));
-    this.toDate = this.ymd(now);
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
   }
 
   /** 02.12.2026 dashboard drill-down: ?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd&dealerCode=A,B override the defaults */

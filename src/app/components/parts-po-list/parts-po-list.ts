@@ -10,6 +10,7 @@ import { ToastService } from '../../shared/toaster/toast-service';
 import { StorageService } from '../../core/services/storage';
 import { PurchaseService } from '../../core/services/purchase-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-parts-po-list',
   standalone: true,
@@ -71,10 +72,9 @@ export class PartsPoList implements OnInit {
   }
 
   initDefaultDates() {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.poFilterData.dateTo = to.toISOString().split('T')[0];
-    this.poFilterData.dateFrom = from.toISOString().split('T')[0];
+    const dateRange = getDefaultDateRange();
+    this.poFilterData.dateTo = dateRange.toDate;
+    this.poFilterData.dateFrom = dateRange.fromDate;
   }
 
   loadPOList() {
@@ -229,6 +229,7 @@ export class PartsPoList implements OnInit {
       isSubmitted: false
     }
     this.initDefaultDates();
-    // this.onSearch();
+    this.page = 1;
+    this.loadPOList();
   }
 }

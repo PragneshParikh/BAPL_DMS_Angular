@@ -65,10 +65,7 @@
       <div class="card-header db-card-head"><h4 class="card-title mb-0"><i class="ri-settings-3-line"></i>Options</h4></div>
       <div class="card-body">
         <label class="form-label">Default Dealer <small class="text-muted">(when no Dealer Code column)</small></label>
-        <select class="form-select mb-3" [(ngModel)]="defaultDealerCode" (change)="onDealerChange()" [disabled]="busy">
-          <option value="">— From file —</option>
-          @for (d of dealers; track d.dealerCode) { <option [value]="d.dealerCode">{{ d.dealerCode }} - {{ d.dealerName }}</option> }
-        </select>
+        <app-search-select [options]="dealers" allLabel="— From file —" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="defaultDealerCode" [disabled]="busy" class="mb-3" (valueChange)="onDealerChange()"></app-search-select>
 
         <label class="form-label">Default Location <small class="text-muted">(when location not matched)</small></label>
         <select class="form-select mb-3" [(ngModel)]="defaultLocation" [disabled]="busy || !defaultDealerCode">
