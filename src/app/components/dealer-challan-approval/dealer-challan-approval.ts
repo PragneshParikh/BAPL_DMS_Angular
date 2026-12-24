@@ -3,7 +3,15 @@ import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import Swal from 'sweetalert2';
-import { DcInfoChangeRequest, DcInfoHistory, DcInfoPartLine, DcInfoPartOption, DcInfoRequest, mergeDcInfoGlobalVehicle } from '../dc-info/dc-info.model';
+import {
+  DcInfoChangeRequest,
+  DcInfoHistory,
+  DcInfoPartLine,
+  DcInfoPartOption,
+  DcInfoRequest,
+  getDcInfoRejectionRemarks,
+  mergeDcInfoGlobalVehicle
+} from '../dc-info/dc-info.model';
 import { DcInfoService } from '../dc-info/dc-info.service';
 import { exportExcelFile } from '../../shared/excel-export';
 import { getDefaultDateRange } from '../../shared/date-range';
@@ -533,6 +541,10 @@ export class DealerChallanApproval implements OnInit {
     if (status === 'Skipped' || status === 'Cancelled') return 'bg-secondary';
     if (status === 'PendingSuperAdmin') return 'bg-info text-dark';
     return 'bg-warning text-dark';
+  }
+
+  rejectionRemarks(request: DcInfoRequest): string {
+    return getDcInfoRejectionRemarks(request);
   }
 
   private toPartLine(

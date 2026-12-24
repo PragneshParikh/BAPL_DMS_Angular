@@ -495,7 +495,7 @@
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
           <thead>
-            <tr><th>Sr. No.</th><th>Request ID</th><th>Submitted</th><th>Issue dealer</th><th>Chassis</th><th>Sold dealer / customer</th><th>Part codes</th><th>Status</th><th>Actions</th></tr>
+            <tr><th>Sr. No.</th><th>Request ID</th><th>Submitted</th><th>Issue dealer</th><th>Chassis</th><th>Sold dealer / customer</th><th>Part codes</th><th>Status</th><th>Rejection remarks</th><th>Actions</th></tr>
           </thead>
           <tbody>
             @for (request of pagedRequests; track request.id; let rowIndex = $index) {
@@ -522,6 +522,7 @@
                     <span class="badge bg-warning text-dark ms-1">{{ change.action }} Requested</span>
                   }
                 </td>
+                <td class="text-break">{{ rejectionRemarks(request) }}</td>
                 <td class="text-nowrap">
                   <button type="button" class="btn btn-sm btn-outline-primary"
                     (click)="openRequestDetails(request)" (dblclick)="$event.stopPropagation()"
@@ -531,7 +532,7 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="9" class="text-center text-muted py-4">
+              <tr><td colspan="10" class="text-center text-muted py-4">
                 {{ isLoading ? 'Loading requests...' : 'No DC Info requests found.' }}
               </td></tr>
             }

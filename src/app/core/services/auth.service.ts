@@ -474,38 +474,33 @@ export class AuthenticationService {
         });
     }
  
-    forgotPassword(email: string) {
+    forgotPassword(accountIdentifier: string, email: string) {
         return this.httpClient
             .post<{ success: boolean; message: string }>(
                 `${this.baseUrl}/auth/forgot-password`,
-                { email }
+                { accountIdentifier, email }
             )
             .pipe(
-                map((response) => {
-                    // If the API returns a valid object, just pass it along
-                    return response;
-                }),
-                catchError((error) => {
+                catchError((error: unknown) => {
                     console.error('Forgot password API error:', error);
- 
-                    // Wrap the error in the same object shape so component code works
-                    const fallback = { success: false, message: 'Password reset failed. Please try again.' };
-                    return throwError(fallback);
+                    return throwError(() => error);
                 })
             );
     }
  
     resetPassword(email: string, token: string, password: string, confirmPassword: string) {
-        return this.httpClient.post(this.baseUrl + '/auth/reset-password', { email, token, password, confirmPassword }, httpOptions).pipe(
-            map((response: any) => {
-                return response;
-            }),
-            catchError((error: any) => {
-                const errorMessage = 'Password reset failed'; // Customize the error message as needed
-                return throwError(errorMessage);
-            })
-        );
- 
+        return this.httpClient
+            .post<{ success: boolean; message: string }>(
+                this.baseUrl + '/auth/reset-password',
+                { email, token, password, confirmPassword },
+                httpOptions
+            )
+            .pipe(
+                catchError((error: unknown) => {
+                    console.error('Password reset API error:', error);
+                    return throwError(() => error);
+                })
+            );
     }
  
     getAccessPermission(subMenuId: number) {

@@ -216,6 +216,18 @@ export interface DcInfoRequest {
   changeRequests: DcInfoChangeRequest[];
 }
 
+export function getDcInfoRejectionRemarks(request: DcInfoRequest): string {
+  if (request.status !== 'Rejected') return '—';
+
+  const latestRejectedStep = [...(request.approvalSteps ?? [])]
+    .filter(step => step.status.toLowerCase() === 'rejected')
+    .sort((left, right) =>
+      right.approvalRound - left.approvalRound || right.stepOrder - left.stepOrder
+    )[0];
+
+  return latestRejectedStep?.remarks?.trim() || '—';
+}
+
 export interface DcInfoChangeRequest {
   id: number;
   requestId: number;
