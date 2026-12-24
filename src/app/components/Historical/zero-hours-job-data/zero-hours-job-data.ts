@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { ZeroHoursJobDataService,ZeroHoursJobDataRow} from '../../../core/services/zero-hours-job-data';
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { readDashboardDrill } from '../../../shared/dashboard-drill';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-zero-hours-job-data',
@@ -29,8 +30,9 @@ export class ZeroHoursJobDataComponent implements OnInit {
   dealerCode = '';
   // 19.12.2026 opened from a dashboard: use its dates
   private readonly drill = readDashboardDrill();
-  fromDate = this.drill.from ?? '2026-04-01';
-  toDate = this.drill.to ?? new Date().toISOString().split('T')[0];
+  private defaultDateRange = getDefaultDateRange();
+  fromDate = this.drill.from ?? this.defaultDateRange.fromDate;
+  toDate = this.drill.to ?? this.defaultDateRange.toDate;
   searchText = '';
   pageIndex = 1;
   pageSize = 25;
@@ -103,6 +105,18 @@ export class ZeroHoursJobDataComponent implements OnInit {
           alert(err?.error?.message || 'Failed to load Zero Hours Job Data.');
         }
       });
+  }
+
+  resetFilters(): void {
+    this.dealerCode = '';
+    this.dealerSearch = '';
+    this.showDealerDropdown = false;
+    this.defaultDateRange = getDefaultDateRange();
+    this.fromDate = this.defaultDateRange.fromDate;
+    this.toDate = this.defaultDateRange.toDate;
+    this.searchText = '';
+    this.pageIndex = 1;
+    this.search(true);
   }
 
   onFileSelected(event: Event): void {

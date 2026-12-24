@@ -30,6 +30,11 @@
                                     <button type="submit" class="btn btn-primary btn-sm me-1">
                                         <i class="align-bottom me-1"></i> Search
                                     </button>
+                                    <button type="button" class="btn btn-primary btn-sm me-1" (click)="resetFilters()">Reset</button>
+                                    <button type="button" class="btn btn-outline-success btn-sm me-1"
+                                        (click)="exportToExcel()" [disabled]="exporting">
+                                        {{ exporting ? 'Exporting...' : 'Download Excel' }}
+                                    </button>
                                     <button type="button" class="btn btn-primary btn-sm ms-2" *ngIf="canCreate" (click)="addNewOEMRate()">
                                         <i class="align-bottom me-1"></i> Add
                                     </button>

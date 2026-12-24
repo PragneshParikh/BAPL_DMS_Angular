@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\comparision-report\comparision-report.ts
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -10,10 +11,11 @@ import {
 import { DealerDropdownItem } from '../../../ViewModels/models/job-report.model';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { ActivatedRoute } from '@angular/router';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-comparison-report',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, SearchSelect],
   templateUrl: './comparision-report.html',
   styleUrls: ['./comparision-report.scss']
 })
@@ -140,22 +142,11 @@ export class ComparisonReportComponent implements OnInit {
   // =========================================
 
   private getDefaultFromDate(): string {
-    const now = new Date();
-    return this.toDateInputString(new Date(now.getFullYear(), now.getMonth(), 1));
+    return getDefaultDateRange().fromDate;
   }
 
   private getDefaultToDate(): string {
-    return this.toDateInputString(new Date());
-  }
-
-  // Formats a Date as 'YYYY-MM-DD' in LOCAL time (not UTC), so it binds
-  // correctly to <input type="date"> and matches what the user's
-  // clock/calendar says "today" is.
-  private toDateInputString(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    return getDefaultDateRange().toDate;
   }
 
   loadDealers(): void {

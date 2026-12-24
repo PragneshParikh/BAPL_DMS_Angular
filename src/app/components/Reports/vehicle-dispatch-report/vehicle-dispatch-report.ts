@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\vehicle-dispatch-report\vehicle-dispatch-report.ts
 // Vehicle Dispatch Report: OEM invoices to dealers (VehicleInward) - DMS / ERP dispatches and the
 // Cogxim history imported from the Vehicle Dispatch Import page. SuperAdmin only.
@@ -9,6 +10,8 @@ import { firstValueFrom } from 'rxjs';
 import { ReportService } from '../../../core/services/report.service';
 import { StorageService } from '../../../core/services/storage';
 import { DealerDropdownItem } from '../../../ViewModels/models/UnifiedSaleReportViewModel';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 import {
   DispatchReportFilter, DispatchReportResponse, DispatchReportRow, VehicleDispatchService
 } from '../../../core/services/vehicle-dispatch.service';
@@ -16,7 +19,7 @@ import {
 @Component({
   selector: 'app-vehicle-dispatch-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchSelect],
   templateUrl: './vehicle-dispatch-report.html',
   providers: [ReportService]
 })
@@ -90,9 +93,7 @@ export class VehicleDispatchReportComponent implements OnInit {
   }
 
   initDates(): void {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({ fromDate: this.toISO(firstDay), toDate: this.toISO(today) });
+    this.filterForm.patchValue(getDefaultDateRange());
   }
 
   // local date (toISOString would shift the day back in IST before 05:30)
@@ -194,13 +195,18 @@ export class VehicleDispatchReportComponent implements OnInit {
   }
   num(v: number | null | undefined): string { return v == null ? '0' : new Intl.NumberFormat('en-IN').format(v); }
 
-  /** All rows matching the filter (not only this page) as CSV. */
-  async exportToCSV(): Promise<void> {
-    if (!this.totals?.totalRecords || this.exporting) return;
+  /** Exports all rows matching the current filters, not only the visible page. */
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.isLoading) return;
     this.exporting = true;
     try {
-      const res = await firstValueFrom(this.api.getReport(this.buildFilter(1, 100000)));
+      const filter = this.buildFilter(1, 100000);
+      const res = await firstValueFrom(this.api.getReport(filter));
       const rows = res?.data ?? [];
+      if (!rows.length) {
+        window.alert('There are no rows to export for the selected filters.');
+        return;
+      }
       const headers = [
         'Sr No', 'Invoice Date', 'Invoice No', 'Dealer Code', 'Dealer Name', 'Dealer City', 'Dealer State',
         'Loc Code', 'Location', 'Location City', 'Item Code', 'Model', 'Colour Code', 'Colour', 'Mfg Month', 'Mfg Year',
@@ -217,16 +223,15 @@ export class VehicleDispatchReportComponent implements OnInit {
         x.voltage, x.regNumber, x.startDate, x.tyreNo1, x.tyreNo2, x.poNumber,
         x.isAccepted ? 'YES' : 'NO', x.isD2d ? 'YES' : 'NO', x.source, x.saleBillNo, this.formatDate(x.saleDate), x.customerName
       ]);
-      const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
-      const csv = [headers, ...data].map(r => r.map(esc).join(',')).join('\r\n');
-      const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `VehicleDispatchReport_${this.toISO(new Date())}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+     exportExcelFile(
+       headers,
+       data,
+       `VehicleDispatchReport_${filter.fromDate || 'all'}_to_${filter.toDate || 'all'}.xlsx`,
+       'Vehicle Dispatch'
+     );
     } catch (err) {
       console.error('Vehicle dispatch export error', err);
+      this.errorMessage = 'Unable to export the vehicle dispatch report.';
     } finally {
       this.exporting = false;
     }

@@ -66,4 +66,9 @@ export class ZoneMasterService {
       `${this.baseUrl}/GetDealersByZone/${zone}`
     );
   }
+
+  /** Get every dealer for employee mapping, including dealers without a mapped zone */
+  getAllDealersForMapping(): Observable<ZoneDealerViewModel[]> {
+    return this.http.get<ZoneDealerViewModel[]>(`${this.baseUrl}/GetAllDealersForMapping`);
+  }
 }

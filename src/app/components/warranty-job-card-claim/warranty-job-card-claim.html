@@ -18,12 +18,7 @@
         <div class="row g-2">
             <div class="col-md-3">
             <label class="form-label">Dealer</label>
-            <select *ngIf="!isDealerUser" class="form-select form-select-sm" [(ngModel)]="selectedDealerCode" (change)="onDealerChange()">
-                <option [ngValue]="null">-- All Dealers --</option>
-                <option *ngFor="let dealer of dealerList" [ngValue]="dealer.dealerCode">
-                    {{ dealer.dealerName }} ({{ dealer.dealerCode }})
-                </option>
-            </select>
+            <app-search-select [options]="dealerList" allLabel="-- All Dealers --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" (valueChange)="onDealerChange()"></app-search-select>
             <input *ngIf="isDealerUser" type="text" class="form-control form-control-sm bg-light text-muted"
                 [value]="loggedInDealerDisplay" readonly>
         </div>
@@ -397,6 +392,7 @@
                 <button class="btn btn-primary btn-sm w-100" (click)="loadJobCarDetails()">
                     <i class="ri-search-line me-1"></i>Search
                 </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm w-100 mt-1" (click)="resetJobSearch()">Reset</button>
             </div>
 
         </div>

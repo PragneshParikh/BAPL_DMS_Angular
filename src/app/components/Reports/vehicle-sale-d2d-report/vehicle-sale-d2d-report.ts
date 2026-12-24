@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\vehicle-sale-d2d-report\vehicle-sale-d2d-report.ts
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -6,9 +7,10 @@ import { FormsModule } from '@angular/forms';
 import { ReportService } from '../../../core/services/report.service';
 import { D2DReportFilter, D2DReportRow } from '../../../ViewModels/models/d2d-reportModel';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-vehicle-sale-d2d-report',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchSelect],
   templateUrl: './vehicle-sale-d2d-report.html',
   styleUrl: './vehicle-sale-d2d-report.scss',
 })
@@ -95,11 +97,9 @@ export class VehicleSaleD2dReport implements OnInit {
   // =========================================
 
   private setDefaultDateRange(): void {
-    const now = new Date();
-    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    this.filter.fromDate = this.toDateInputString(firstDayOfMonth);
-    this.filter.toDate = this.toDateInputString(now);
+    const dateRange = getDefaultDateRange();
+    this.filter.fromDate = dateRange.fromDate;
+    this.filter.toDate = dateRange.toDate;
   }
 
   // Formats a Date as 'YYYY-MM-DD' in LOCAL time (not UTC), so it binds

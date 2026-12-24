@@ -8,6 +8,7 @@ import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { LocationMasterService } from '../../../core/services/location-master-service';
 import { NewFreeServiceClaimReportService } from '../../../core/services/new-free-service-claim-report';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 @Component({
   selector: 'app-new-free-service-claim-report',
@@ -57,10 +58,7 @@ export class NewFreeServiceClaimReport implements OnInit {
   }
 
   private initDefaultDates(): void {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.filterFormData.toDate = to.toISOString().split('T')[0];
-    this.filterFormData.fromDate = from.toISOString().split('T')[0];
+    Object.assign(this.filterFormData, getDefaultDateRange());
   }
 
   loadWorkShopLocations(): void {
@@ -88,6 +86,21 @@ export class NewFreeServiceClaimReport implements OnInit {
   onSearch(): void {
     this.page = 1;
     this.loadReport();
+  }
+
+  resetFilters(): void {
+    this.initDefaultDates();
+    this.filterFormData = {
+      fromDate: this.filterFormData.fromDate,
+      toDate: this.filterFormData.toDate,
+      locationCode: '',
+      claimNo: '',
+      chassisNo: '',
+      status: ''
+    };
+    this.page = 1;
+    this.pageSize = 25;
+    this.onSearch();
   }
 
   onPageChange(page: number): void {

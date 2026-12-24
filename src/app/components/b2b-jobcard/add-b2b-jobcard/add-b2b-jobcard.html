@@ -37,7 +37,7 @@
         </span>
       </div>
       <div class="section-body p-0">
-        <div class="table-responsive service-history-table">
+        <div class="table-responsive service-history-table service-schedule-table">
           <table class="table table-bordered table-sm mb-0 text-nowrap">
             <thead class="table-light sticky-top">
               <tr>
@@ -100,11 +100,7 @@
 
               <div class="col-md-12" *ngIf="isAdmin && !ro">
                 <label>Dealer <span class="text-danger">*</span></label>
-                <select class="form-select form-select-sm" [(ngModel)]="dealerCode" (change)="onDealerChange()"
-                  [class.is-invalid]="submitted && !dealerCode">
-                  <option [ngValue]="null">All Dealers</option>
-                  <option *ngFor="let d of dealers" [ngValue]="d.dmsDealerCode">{{ d.name }} ({{ d.dmsDealerCode }})</option>
-                </select>
+                <app-search-select [options]="dealers" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="dealerCode" (valueChange)="onDealerChange()"></app-search-select>
                 <small class="text-muted" *ngIf="!dealerCode">All Dealers: search any chassis - the dealer is picked from the vehicle, or choose it here before saving.</small>
                 <small class="text-warning" *ngIf="dealerCode && dealerMessage">{{ dealerMessage }}</small>
               </div>

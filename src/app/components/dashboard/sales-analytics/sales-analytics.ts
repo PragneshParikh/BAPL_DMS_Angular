@@ -1,7 +1,7 @@
 // src\app\components\dashboard\sales-analytics\sales-analytics.ts
 // Sales Analytics. 03.12.2026 rework:
 //  * Top filter (Financial Year "Select" / From / To / Dealer multi-select) drives ONLY the 4 KPI cards.
-//    Default = yesterday to today. The cards read the same API as /vehicle-sale-report (POST Report/vehicle-sale-bill)
+//    Default = month to date. The cards read the same API as /vehicle-sale-report (POST Report/vehicle-sale-bill)
 //    with the same filters, so a card's count equals what the report shows when the card is clicked.
 //  * Charts have their own From / To (default this month): Sales Trend (one bar per day), Financed Sales Report
 //    (credit sales by financier, with Excel download), Sales by State, Top Sales.
@@ -19,15 +19,14 @@ import {
 } from '../../../ViewModels/models/UnifiedSaleReportViewModel';
 import {
   DashboardBase, DateRange, fmtRange, isoDate, toIsoDay, groupSum, pct, hBarChart, trendChart, COLORS, bucketParams } from '../dashboard-kit';
-import { DashboardFilter, monthStart } from '../dashboard-filter';
+import { DashboardFilter } from '../dashboard-filter';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 /** Sale Type values on /vehicle-sale-report */
 const CASH = 'Cash';
 const CREDIT = 'Credit';
 const NO_FINANCIER = 'Financier not entered';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function yesterday(): string { const d = new Date(); d.setDate(d.getDate() - 1); return isoDate(d); }
 
 interface FinancierRow { name: string; units: number; value: number; share: number; }
 
@@ -44,10 +43,10 @@ export class SalesAnalytics extends DashboardBase implements OnInit, AfterViewIn
   @ViewChild('finance') financeEl?: ElementRef<HTMLDivElement>;
 
   // ---------------------------------------------------------------- KPI filter (top bar)
-  readonly yesterday = yesterday();
-  readonly today = isoDate(new Date());
-  override from = this.yesterday;
-  override to = this.today;
+  private readonly defaultDateRange = getDefaultDateRange();
+  readonly today = this.defaultDateRange.toDate;
+  override from = this.defaultDateRange.fromDate;
+  override to = this.defaultDateRange.toDate;
 
   dealerOptions: { value: string; label: string }[] = [];
   /** none ticked = All (every dealer this login may see) */
@@ -64,7 +63,7 @@ export class SalesAnalytics extends DashboardBase implements OnInit, AfterViewIn
   financedValue: number | null = null;
 
   // ---------------------------------------------------------------- chart filter (second bar)
-  chartFrom = monthStart();
+  chartFrom = this.defaultDateRange.fromDate;
   chartTo = this.today;
   loading = false;
   failed = false;
@@ -184,8 +183,9 @@ export class SalesAnalytics extends DashboardBase implements OnInit, AfterViewIn
     this.loadCharts();
   }
   resetChartDates(): void {
-    this.chartFrom = monthStart();
-    this.chartTo = this.today;
+    const dateRange = getDefaultDateRange();
+    this.chartFrom = dateRange.fromDate;
+    this.chartTo = dateRange.toDate;
     this.loadCharts();
   }
   get chartPeriod(): string { return fmtRange(this.chartFrom, this.chartTo); }

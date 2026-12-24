@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\warranty-register\warranty-register.ts
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -5,6 +6,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ReportService } from '../../../core/services/report.service';
 import { StorageService } from '../../../core/services/storage';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 import {
   WarrantyRegisterFilterModel,
@@ -17,7 +19,7 @@ type SortDirection = 'asc' | 'desc';
 
 @Component({
   selector: 'app-warranty-register',
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, SearchSelect],
   templateUrl: './warranty-register.html',
   styleUrl: './warranty-register.scss',
 })
@@ -201,19 +203,7 @@ export class WarrantyRegister implements OnInit {
   }
 
   private setDefaultDates(): void {
-    const today = new Date();
-    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.toDateInputString(firstOfMonth),
-      toDate: this.toDateInputString(today)
-    }, { emitEvent: false });
-  }
-
-  private toDateInputString(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    this.filterForm.patchValue(getDefaultDateRange(), { emitEvent: false });
   }
 
   onPageSizeChange(size: number): void {

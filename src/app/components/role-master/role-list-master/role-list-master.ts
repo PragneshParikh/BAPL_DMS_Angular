@@ -9,6 +9,7 @@ import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { filterRows } from '../../../shared/search/table-search';
+import { exportExcelFile } from '../../../shared/excel-export';
 @Component({
   selector: 'app-role-master-list',
   imports: [CommonModule, FormsModule],
@@ -19,6 +20,7 @@ export class RoleMasterList {
   roleList: RoleMappingModel[] = [];
   filteredList: RoleMappingModel[] = [];
   searchText: string = '';
+  exporting = false;
   readonly SUBMENU_ID = 75;
   canCreate = false;
   canEdit = false;
@@ -58,6 +60,33 @@ export class RoleMasterList {
 
   applyFilter() {
     this.filteredList = filterRows(this.roleList, this.searchText, ['roleName', 'category']);
+  }
+
+  resetFilters(): void {
+    this.searchText = '';
+    this.applyFilter();
+  }
+
+  exportExcel(): void {
+    if (!this.filteredList.length) {
+      this.toaster.show('There are no roles to export.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Role Name', 'Category'],
+        this.filteredList.map(role => [role.roleName, role.category]),
+        'Dealer_Employee_Roles',
+        'Roles'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export roles.', {
+        classname: 'bg-warning text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   onAdd() {

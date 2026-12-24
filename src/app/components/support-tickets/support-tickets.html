@@ -1,18 +1,20 @@
 <div class="container-fluid">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-      <h4 class="mb-1">Support Tickets</h4>
-      <p class="text-muted mb-0">Submit a request and track its resolution.</p>
+      <h4 class="mb-1">{{ showCreateForm ? 'Create Support Ticket' : 'Support Tickets' }}</h4>
+      <p class="text-muted mb-0">
+        {{ showCreateForm ? 'Enter the issue details and submit a new ticket.' : 'Filter tickets and track their resolution.' }}
+      </p>
     </div>
     <div class="d-flex gap-2">
-      @if (detailTicketId) {
+      @if (detailTicketId && !showCreateForm) {
         <button type="button" class="btn btn-outline-secondary" (click)="closeTicketDetails()">
           <i class="ri-arrow-left-line me-1"></i>Back
         </button>
       }
       @if (canCreateTicket) {
         <button type="button" class="btn btn-primary" (click)="toggleCreateForm()">
-          {{ showCreateForm ? 'Close form' : 'Create ticket' }}
+          {{ showCreateForm ? 'Back to tickets' : 'Add ticket' }}
         </button>
       }
     </div>
@@ -41,7 +43,7 @@
     <div class="alert alert-success" role="status">{{ permissionSuccessMessage }}</div>
   }
 
-  @if ((isSupportAgent || isEmployee) && !isAdmin) {
+  @if (!showCreateForm && (isSupportAgent || isEmployee) && !isAdmin) {
     <div class="card mb-4">
       <div class="card-header">
         <h5 class="mb-0">Request application access</h5>
@@ -132,7 +134,7 @@
     </div>
   }
 
-  @if (!permissionLoading && permissionInbox.length && (isAdmin || isEmployee || isSupportAgent)) {
+  @if (!showCreateForm && !permissionLoading && permissionInbox.length && (isAdmin || isEmployee || isSupportAgent)) {
     <div class="card mb-4">
       <div class="card-header">
         <h5 class="mb-0">Page access approvals</h5>
@@ -289,7 +291,7 @@
     </div>
   }
 
-  @if (showContactPopup) {
+  @if (showCreateForm && showContactPopup) {
     <div class="modal-backdrop fade show"></div>
     <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true"
       aria-labelledby="ticket-contact-title">
@@ -335,6 +337,7 @@
     </div>
   }
 
+  @if (!showCreateForm) {
   @if (!detailTicketId && (isAdmin || isEmployee || isDealer)) {
     <div class="card mb-3">
       <div class="card-body">
@@ -359,17 +362,16 @@
           @if (isAdmin || isEmployee) {
             <div class="col-md-4">
               <label class="form-label" for="ticket-filter-dealer">Dealer</label>
-              <select id="ticket-filter-dealer" class="form-select"
-                [(ngModel)]="filterDealerCode" name="filterDealerCode">
-                <option value="">All mapped dealers</option>
-                @for (dealer of dealerOptions; track dealer.dealerCode) {
-                  <option [value]="dealer.dealerCode">{{ dealer.dealerName }} ({{ dealer.dealerCode }})</option>
-                }
-              </select>
+              <app-search-select [options]="dealerOptions" allLabel="All mapped dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="filterDealerCode" name="filterDealerCode" id="ticket-filter-dealer"></app-search-select>
             </div>
           }
           <div class="col-12 d-flex justify-content-end gap-2">
             <button type="button" class="btn btn-primary" [disabled]="isLoading" (click)="applyFilters()">Search</button>
+            <button type="button" class="btn btn-outline-secondary" [disabled]="isLoading" (click)="resetFilters()">Reset</button>
+            <button type="button" class="btn btn-outline-success" [disabled]="isLoading || exporting"
+              (click)="exportExcel()">
+              {{ exporting ? 'Exporting...' : 'Download Excel' }}
+            </button>
           </div>
         </div>
       </div>
@@ -521,6 +523,41 @@
                           } @else {
                             <small class="d-block text-muted">Contact number unavailable</small>
                           }
+                        </div>
+                      }
+                      @if (isDealerChallan(details) && details.dealerChallan; as challan) {
+                        <div class="col-12 border-top pt-3">
+                          <h6>Dealer Challan details</h6>
+                          <div class="row g-2">
+                            <div class="col-md-4"><strong>Dealer:</strong> {{ challan.dealerName }} ({{ challan.dealerCode }})</div>
+                            <div class="col-md-4"><strong>Chassis:</strong> {{ challan.chassisNo }}</div>
+                            <div class="col-md-4"><strong>Registration:</strong> {{ challan.registrationNo || '—' }}</div>
+                            <div class="col-md-4"><strong>Model:</strong> {{ challan.modelName || '—' }}</div>
+                            <div class="col-md-4"><strong>Engine:</strong> {{ challan.engineNo || '—' }}</div>
+                            <div class="col-md-4"><strong>Sale date:</strong> {{ challan.saleDate ? (challan.saleDate | date:'mediumDate') : '—' }}</div>
+                            <div class="col-12">
+                              <strong>Part:</strong> {{ challan.partCode }} — {{ challan.partDescription }}
+                              <span class="text-muted">({{ challan.partGroupName }})</span>
+                            </div>
+                            @for (battery of challan.batteries; track $index) {
+                              <div class="col-md-6">
+                                <strong>Battery {{ battery.position || $index + 1 }}:</strong>
+                                {{ battery.serialNumber || '—' }} · {{ battery.make || '—' }} ·
+                                {{ battery.capacity || '—' }} · {{ battery.chemicalType || '—' }}
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      }
+                      @if (isDealerChallan(details) && isEmployee) {
+                        <div class="col-12">
+                          <label class="form-label" [for]="'dc-employee-remark-' + ticket.id">Remark</label>
+                          <textarea class="form-control" [id]="'dc-employee-remark-' + ticket.id" rows="2"
+                            maxlength="2000" [(ngModel)]="employeeRemark"
+                            [name]="'dc-employee-remark-' + ticket.id"></textarea>
+                          <button type="button" class="btn btn-outline-primary mt-2"
+                            [disabled]="isSaving || !employeeRemark.trim()"
+                            (click)="saveEmployeeRemark(details)">Submit remark</button>
                         </div>
                       }
                       @if (canEditTicket(details)) {
@@ -745,15 +782,39 @@
                         </div>
                       }
                       @if (canDecideApproval(details)) {
+                        @if (isDealerChallan(details)) {
+                          <div class="col-md-8">
+                            <label class="form-label">Assign after approval</label>
+                            <select class="form-select" [(ngModel)]="assignedUserId"
+                              [name]="'dc-assignee-' + ticket.id"
+                              [disabled]="assignmentOptionsLoading">
+                              <option value="">Automatic: Senior Engineer</option>
+                              @for (agent of assignmentOptions?.users ?? []; track agent.userId) {
+                                <option [value]="agent.userId">
+                                  {{ agent.displayName }} · {{ agent.roleName }}
+                                </option>
+                              }
+                            </select>
+                            <small class="text-muted">
+                              Choose an eligible SuperAdmin or reporting-line employee, or leave automatic assignment to the Senior Engineer.
+                            </small>
+                          </div>
+                        }
                         <div class="col-md-8">
-                          <label class="form-label">Approval response note (optional)</label>
-                          <input class="form-control" [(ngModel)]="approvalNote"
+                          <label class="form-label">
+                            {{ isDealerChallan(details)
+                              ? 'Response note (required when rejecting)'
+                              : 'Approval response note (optional)' }}
+                          </label>
+                          <textarea class="form-control" rows="2" [(ngModel)]="approvalNote"
                             [name]="'approval-note-' + ticket.id" maxlength="2000">
+                          </textarea>
                         </div>
                         <div class="col-md-4 d-flex align-items-end gap-2">
                           <button type="button" class="btn btn-success" [disabled]="isSaving"
                             (click)="decideApproval(ticket, 'Approved')">Approve</button>
-                          <button type="button" class="btn btn-outline-danger" [disabled]="isSaving"
+                          <button type="button" class="btn btn-outline-danger"
+                            [disabled]="isSaving || (isDealerChallan(details) && !approvalNote.trim())"
                             (click)="decideApproval(ticket, 'Rejected')">Reject</button>
                         </div>
                       }
@@ -770,7 +831,7 @@
                           }
                         </div>
                       }
-                      @if (isAdmin) {
+                      @if (canManageAssignment(details)) {
                         <div class="col-12">
                           @if (assignmentOptionsLoading) {
                             <span class="text-muted">Loading configured SuperAdmin assignees…</span>
@@ -783,7 +844,7 @@
                             </div>
                             @if (!assignmentOptions.hasHierarchyMapping) {
                               <div class="alert alert-warning py-2 mb-2">
-                                No employee hierarchy is mapped to this dealer. The two configured SuperAdmins can still view and assign the ticket.
+                                No employee hierarchy is mapped to this dealer. The configured SuperAdmins can still view and assign the ticket.
                               </div>
                             }
                           }
@@ -921,5 +982,6 @@
         {{ isLoading ? 'Loading…' : 'Load more tickets' }}
       </button>
     </div>
+  }
   }
 </div>

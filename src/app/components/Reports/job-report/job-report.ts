@@ -20,6 +20,7 @@ import {
 import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-job-report',
   standalone: true,
@@ -135,17 +136,7 @@ export class JobReportComponent implements OnInit, OnDestroy {
   }
 
   private initializeFormWithDefaultDates(): void {
-    const today = new Date();
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.formatDateForInput(firstDayOfMonth),
-      toDate: this.formatDateForInput(today)
-    }, { emitEvent: false }); // initial setup — not a user-driven change
-  }
-
-  // 04.12.2026 local date - toISOString() is UTC, so in IST the 1st of the month became the last day of the previous month
-  private formatDateForInput(date: Date): string {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    this.filterForm.patchValue(getDefaultDateRange(), { emitEvent: false });
   }
 
   // 04.12.2026 dashboard drill-down: ?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd override the defaults

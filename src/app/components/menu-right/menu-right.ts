@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +17,7 @@ const PERMISSION_BITS = [
 @Component({
   selector: 'app-menu-right',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchSelect],
   templateUrl: './menu-right.html',
   styleUrl: './menu-right.scss'
 })

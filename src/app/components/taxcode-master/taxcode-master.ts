@@ -139,6 +139,12 @@ export class TaxCodeMasterComponent implements OnInit {
     this.loadPage();
   }
 
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.searchTaxCode();
+  }
+
   sort(column: string) {
     if (this.sortColumn === column) {
       this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';

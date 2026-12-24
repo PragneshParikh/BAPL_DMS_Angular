@@ -89,6 +89,12 @@ export class OemmodelMasterComponent implements OnInit {
     this.page = 1;
     this.loadPage();
   }
+
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.searchModel();
+  }
   // ================= PAGINATION =================
   loadPage() {
 

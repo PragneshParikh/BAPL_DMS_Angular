@@ -56,6 +56,9 @@
           <button type="submit" class="btn btn-primary btn-sm ">
             <i class="ri-search-line me-1"></i> Search
           </button>
+          <button type="button" class="btn btn-primary btn-sm" (click)="resetFilters()">
+            Reset
+          </button>
           <!-- <button type="button" class="btn btn-success btn-sm"
             (click)="exportExcel()" [disabled]="exporting || collectionSize === 0">
             <i class="ri-file-excel-2-line me-1"></i> {{ exporting ? 'Exporting...' : 'Excel' }}

@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\warranty-packaging\warranty-packaging-list\warranty-packaging-list.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
@@ -9,10 +10,13 @@ import { StorageService } from '../../../core/services/storage';
 import { WarrantyPackingSlipService } from '../../../core/services/warranty-packaging-service';
 import { DealerService } from '../../../core/services/dealer-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { firstValueFrom } from 'rxjs';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-warranty-packaging-list',
   standalone: true,
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, SearchSelect],
   templateUrl: './warranty-packaging-list.html',
   styleUrl: './warranty-packaging-list.scss',
 })
@@ -44,6 +48,7 @@ export class WarrantyPackagingList implements OnInit {
   showSlipNoSuggestions: boolean = false;
   private slipNoDebounceHandle: any = null;
   printingId: number | null = null;
+  exporting = false;
 
   filter: any = {
     dealerCode: null,
@@ -91,9 +96,7 @@ export class WarrantyPackagingList implements OnInit {
     });
 
     this.selectedFinancialYear = this.financialYears[0].label;
-    const fy = this.financialYears[0];
-    this.filter.dateFrom = fy.startDate;
-    this.filter.dateTo = fy.endDate;
+    Object.assign(this.filter, getDefaultDateRange());
   }
 
   onFinancialYearChange(): void {
@@ -161,14 +164,13 @@ export class WarrantyPackagingList implements OnInit {
 
   resetFilter(): void {
     const currentDealerCode = this.storageService.getDealerCode();
-    const fy = this.financialYears[0];
-    this.selectedFinancialYear = fy.label;
+    this.selectedFinancialYear = '';
     this.topSearchText = '';
+    const dateRange = getDefaultDateRange();
 
     this.filter = {
       dealerCode: this.dealerList.some((d: any) => d.dealerCode === currentDealerCode) ? currentDealerCode : null,
-      dateFrom: fy.startDate,
-      dateTo: fy.endDate,
+      ...dateRange,
       invoiceNo: '',
       invoiceDateFrom: '',
       invoiceDateTo: '',
@@ -178,6 +180,65 @@ export class WarrantyPackagingList implements OnInit {
       pageSize: 25
     };
     this.search();
+  }
+
+  async exportExcel(): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    const rows: any[] = [];
+    const pageSize = 100;
+    try {
+      let pageNumber = 1;
+      let totalCount = Number.POSITIVE_INFINITY;
+      while (rows.length < totalCount) {
+        const response = await firstValueFrom(this.warrantyPackingService.searchWarrantyPackingSlipLines({
+          ...this.filter,
+          dateFrom: this.filter.dateFrom || null,
+          dateTo: this.filter.dateTo || null,
+          invoiceDateFrom: this.filter.invoiceDateFrom || null,
+          invoiceDateTo: this.filter.invoiceDateTo || null,
+          pageNumber,
+          pageSize
+        }));
+        const items = response?.items ?? [];
+        rows.push(...items);
+        totalCount = Number(response?.totalCount ?? items.length);
+        if (!items.length || rows.length >= totalCount) break;
+        pageNumber++;
+      }
+      if (!rows.length) {
+        this.toaster.show('There are no packing-slip lines to export for these filters.', {
+          classname: 'bg-warning text-white', delay: 4000
+        });
+        return;
+      }
+      exportExcelFile(
+        ['Claim No.', 'Slip No.', 'Slip Date', 'Invoice No.', 'Invoice Date', 'Box Number',
+          'Box Type', 'Type', 'Part Number', 'Description', 'Quantity', 'Dimension'],
+        rows.map(line => [
+          line.claimNo ?? '',
+          `${line.slipPrefix ?? ''}${line.slipNo ?? ''}`,
+          line.slipDate ? new Date(line.slipDate) : '',
+          `${line.invoicePrefix ?? ''}${line.invoiceNo ?? ''}`,
+          line.invoiceDate ? new Date(line.invoiceDate) : '',
+          line.boxNumber ?? '',
+          line.boxType ?? '',
+          line.itemType ?? '',
+          line.partsNumber ?? '',
+          line.partsDescription ?? '',
+          Number(line.qty) || 0,
+          line.dimension ?? ''
+        ]),
+        `Warranty_Packing_Slips_${this.filter.dateFrom || 'all'}_to_${this.filter.dateTo || 'all'}`,
+        'Packing Slips'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export packing-slip lines.', {
+        classname: 'bg-danger text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   goToPage(page: number): void {

@@ -9,6 +9,7 @@ import { B2BJobcardService } from '../b2b-jobcard/services/b2b-jobcard.service';
 import { B2BDealer } from '../b2b-jobcard/models/b2b-jobcard.model';
 import { readDashboardDrill, drillDay } from '../../shared/dashboard-drill';
 import { B2BDocFilter, B2BDocKind, B2BDocsService } from './b2b-docs.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 export interface ExcelColumn { key: string; header: string; num?: boolean; date?: boolean; }
 
@@ -46,9 +47,9 @@ export abstract class B2BDocListBase implements OnInit {
   ngOnInit(): void {
     const role = (this.storage.getRole() || '').toLowerCase();
     this.isAdmin = role === 'superadmin' || role === 'admin';
-    const today = new Date();
-    this.filter.fromDate = this.drill.from ?? this.fmt(new Date(today.getFullYear(), today.getMonth(), 1));
-    this.filter.toDate = this.drill.to ?? this.fmt(today);
+    const dateRange = getDefaultDateRange();
+    this.filter.fromDate = this.drill.from ?? dateRange.fromDate;
+    this.filter.toDate = this.drill.to ?? dateRange.toDate;
     this.api.statuses(this.kind).subscribe({ next: s => (this.statuses = s ?? []), error: () => (this.statuses = []) });
     if (this.isAdmin) {
       this.b2b.getDealers().subscribe({ next: d => (this.dealers = d || []), error: () => (this.dealers = []) });
@@ -92,10 +93,10 @@ export abstract class B2BDocListBase implements OnInit {
   pageChange(page: number): void { this.filter.pageIndex = page; this.load(); }
 
   reset(): void {
-    const today = new Date();
+    const dateRange = getDefaultDateRange();
     this.filter = {
       pageIndex: 1, pageSize: this.filter.pageSize, dealerCode: this.filter.dealerCode, search: '', status: '',
-      fromDate: this.fmt(new Date(today.getFullYear(), today.getMonth(), 1)), toDate: this.fmt(today)
+      fromDate: dateRange.fromDate, toDate: dateRange.toDate
     };
     this.load();
   }

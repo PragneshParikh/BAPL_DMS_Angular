@@ -85,6 +85,13 @@ export class PrefixMaster implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchTerm = '';
+    this.page = 1;
+    this.loadSequences();
+  }
+
   onSort(column: string) {
 
     if (this.sortColumn === column) {

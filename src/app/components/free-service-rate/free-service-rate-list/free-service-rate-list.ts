@@ -11,6 +11,8 @@ import { FreeServiceRate } from '../free-service-rate';
 import { Route, Router } from '@angular/router';
 import { FreeServiceRateService } from '../../../core/services/free-service-rate';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-free-service-rate-list',
   imports: [CommonModule, FormsModule, ReactiveFormsModule, SharedModule, NgbPagination],
@@ -19,6 +21,7 @@ import { MenuAccessService } from '../../../core/services/menu-access.service';
 })
 export class FreeServiceRateList implements OnInit {
   public searchTerm: string = '';
+  exporting = false;
   dataSource: any[] = [];
   originalList: any[] = [];
   readonly SUBMENU_ID = 67;
@@ -59,6 +62,38 @@ export class FreeServiceRateList implements OnInit {
 
   onSearch() {
 
+  }
+
+  resetFilters(): void {
+    this.oemModel = '';
+    this.page = 1;
+    this.getFreeServiceModelList();
+  }
+
+  exportToExcel(): void {
+    if (!this.dataSource.length) {
+      this.toast.show('There are no free-service rates to export.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Model Name', 'Effective Date', 'Created Date'],
+        this.dataSource.map(rate => [
+          rate?.oemModelName ?? '',
+          rate?.effectiveDate ? new Date(rate.effectiveDate) : '',
+          rate?.createdDate ? new Date(rate.createdDate) : ''
+        ]),
+        `Free_Service_Rates_${getDefaultDateRange().toDate}`,
+        'Service Rates'
+      );
+    } catch (error) {
+      this.toast.show(error instanceof Error ? error.message : 'Could not export free-service rates.', {
+        classname: 'bg-warning text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   onPageChange(event: any) {

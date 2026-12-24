@@ -101,6 +101,12 @@ this.loader.hide();
     this.page = 1;
   }
 
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.onSearchChange();
+  }
+
   /* ================= MODAL ================= */
 
   openAddModal(content: TemplateRef<unknown>): void {

@@ -9,6 +9,8 @@ import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { filterRows } from '../../../shared/search/table-search';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-department-master-list',
   imports: [CommonModule, FormsModule],
@@ -19,6 +21,7 @@ export class DepartmentMasterList {
   departmentList: DepartmentModel[] = [];
   filteredList: DepartmentModel[] = [];
   searchText: string = '';
+  exporting = false;
   readonly SUBMENU_ID = 63;
   canCreate = false;
   canEdit = false;
@@ -57,6 +60,37 @@ export class DepartmentMasterList {
 
   applyFilter() {
     this.filteredList = filterRows(this.departmentList, this.searchText, ['departmentName', 'abbreviation']);
+  }
+
+  resetFilters(): void {
+    this.searchText = '';
+    this.applyFilter();
+  }
+
+  exportToExcel(): void {
+    if (!this.filteredList.length) {
+      this.toaster.show('There are no departments to export.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Department Name', 'Abbreviation', 'Status'],
+        this.filteredList.map(department => [
+          department.departmentName,
+          department.abbreviation,
+          department.isActive ? 'Active' : 'Inactive'
+        ]),
+        `Departments_${getDefaultDateRange().toDate}`,
+        'Departments'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export departments.', {
+        classname: 'bg-warning text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   onAdd() {

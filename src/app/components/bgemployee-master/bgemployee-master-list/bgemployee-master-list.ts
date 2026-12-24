@@ -270,6 +270,13 @@ export class BgemployeeMasterList implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchQuery = '';
+    this.selectedDept = '';
+    this.selectedStatus = '';
+    this.applyFilters();
+  }
+
   openEditPage(employee: any): void {
     if (!this.canEdit || !employee?.id) return;
     this.router.navigate(['/bgemployee-master/edit', employee.id]);

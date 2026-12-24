@@ -63,6 +63,9 @@
                 <i class="ri-refresh-line me-1"></i>
                 Reset
             </button>
+            <button class="btn btn-outline-success btn-sm ms-2" (click)="exportToExcel()" [disabled]="exporting">
+                {{ exporting ? 'Exporting...' : 'Download Excel' }}
+            </button>
         </div>
 
         <div class="text-muted small mb-2">Total Record(s): {{ totalCount }}</div>

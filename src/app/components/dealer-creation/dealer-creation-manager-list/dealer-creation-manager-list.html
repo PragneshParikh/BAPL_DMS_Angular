@@ -61,7 +61,13 @@
                 placeholder="Search by code, name, or email...">
             </div>
             <div class="col-md-2 d-flex align-items-end">
-              <button type="button" class="btn btn-light btn-sm border" (click)="onReset()">Reset</button>
+              <div class="d-flex gap-1">
+                <button type="button" class="btn btn-light btn-sm border" (click)="onReset()">Reset</button>
+                <button type="button" class="btn btn-outline-success btn-sm"
+                  (click)="exportToExcel()" [disabled]="exporting || isLoading">
+                  {{ exporting ? 'Exporting...' : 'Excel' }}
+                </button>
+              </div>
             </div>
           </div>
         </form>

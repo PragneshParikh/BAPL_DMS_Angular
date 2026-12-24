@@ -127,6 +127,13 @@ export class Form22master implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.searchTerm = '';
+    this.page = 1;
+    this.loadForm22Items();
+  }
+
   //add oem details
   addForm22Master(form: any, modal: any) {
 

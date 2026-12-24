@@ -89,10 +89,19 @@ export class LabourRateMaster implements OnInit {
   }
   onSearch(): void {
     this.searchDebounce.run(() => {
-      this.page = 1;
+      this.currentPage = 1;
       this.loadModelWiseLabourRateList(this.searchText);
       this.loadPartWiseLabourRateList(this.searchText);
     });
+  }
+
+  resetFilters(): void {
+    this.searchDebounce.cancel();
+    this.rateType = '';
+    this.searchText = '';
+    this.currentPage = 1;
+    this.loadModelWiseLabourRateList('');
+    this.loadPartWiseLabourRateList('');
   }
   loadModelWiseLabourRateList(searchText: string): void {
     this.loader.show();

@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import Swal from 'sweetalert2';
 import { StorageService } from '../../core/services/storage';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-lotinspection',
   standalone: true,
@@ -64,13 +65,9 @@ export class Lotinspection implements OnInit {
 
   ngOnInit() {
 
-    const today = new Date();
-
-    // First day of current month
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-
-    this.fromDate = firstDay.toISOString().split('T')[0];
-    this.toDate = today.toISOString().split('T')[0];
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
 
     this.searchItems(this.fromDate, this.toDate, '');
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
@@ -120,6 +117,15 @@ export class Lotinspection implements OnInit {
 
     this.searchTerm = searchText;
     this.loadLotInspectionList();
+  }
+
+  resetFilters(invoiceNo: HTMLInputElement): void {
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
+    invoiceNo.value = '';
+    this.page = 1;
+    this.searchItems(this.fromDate, this.toDate, '');
   }
 
   //  PAGINATION

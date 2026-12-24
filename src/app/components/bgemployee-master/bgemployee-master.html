@@ -363,6 +363,11 @@
                   available for existing workflows but do not determine ticket ownership.
                 </div>
                 <div class="d-flex flex-wrap gap-3">
+                  <div class="form-check form-check-inline mb-0">
+                    <input class="form-check-input" type="checkbox" id="hierarchy-zone-all"
+                      [checked]="allHierarchyZonesSelected" (change)="toggleAllHierarchyZones($event)">
+                    <label class="form-check-label fw-semibold" for="hierarchy-zone-all">All Zones</label>
+                  </div>
                   <div *ngFor="let zone of hierarchyZones" class="form-check form-check-inline mb-0">
                     <input class="form-check-input" type="checkbox"
                       [id]="'hierarchy-zone-' + zone.zone"
@@ -380,11 +385,12 @@
                   <label class="form-label">Zone <span class="text-danger">*</span></label>
                   <select class="form-select form-select-sm" [(ngModel)]="selectedZone" (ngModelChange)="onZoneChange()" name="selectedZone">
                     <option value="">— Select Zone —</option>
+                    <option [value]="allZonesValue">All zones ({{ zoneCounts?.totalDealers ?? 'all' }} dealers)</option>
                     <option *ngFor="let z of zones" [value]="z.zone">{{ z.zone }}{{ zoneCount(z.zone) !== null ? ' (' + zoneCount(z.zone) + ' dealers)' : '' }}</option>
                   </select>
                 </div>
                 <div class="zm-field zm-grow" *ngIf="selectedZone">
-                  <label class="form-label">Search dealers in {{ selectedZone }}</label>
+                  <label class="form-label">Search dealers in {{ isAllZonesSelected ? 'all zones' : selectedZone }}</label>
                   <div class="zm-search">
                     <i class="ri-search-line"></i>
                     <input type="text" class="form-control form-control-sm" [(ngModel)]="dealerSearchTerm" name="dealerSearchTerm"
@@ -397,7 +403,7 @@
                     Clear
                   </button>
                   <button type="button" class="btn btn-success btn-sm" [disabled]="!currentZoneDirty" (click)="onAddZoneDealers()">
-                    <i class="ri-check-double-line me-1"></i>{{ currentZoneAddedCount ? 'Update' : 'Add' }} {{ selectedZone }}
+                    <i class="ri-check-double-line me-1"></i>{{ currentZoneAddedCount ? 'Update' : 'Add' }} {{ isAllZonesSelected ? 'All Zones' : selectedZone }}
                   </button>
                 </div>
               </div>
@@ -463,7 +469,7 @@
 
               <!-- NO DEALERS FOR THIS ZONE -->
               <div *ngIf="selectedZone && !loadingDealers && zoneDealers.length === 0" class="alert alert-warning py-2 px-3 mb-2 small">
-                No dealers mapped to the {{ selectedZone }} zone (Zone Master).
+                No dealers found for {{ isAllZonesSelected ? 'all zones' : 'the ' + selectedZone + ' zone' }}.
               </div>
 
               <!-- ALL DEALERS OF THE ZONE -->
@@ -476,7 +482,7 @@
                       Select all ({{ filteredZoneDealers.length }})
                     </label>
                   </div>
-                  <span class="small text-muted">{{ zoneDealers.length }} dealer(s) in {{ selectedZone }}</span>
+                  <span class="small text-muted">{{ zoneDealers.length }} dealer(s) in {{ isAllZonesSelected ? 'all zones' : selectedZone }}</span>
                 </div>
 
                 <div class="dealer-grid">

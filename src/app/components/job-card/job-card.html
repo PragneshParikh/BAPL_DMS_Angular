@@ -90,6 +90,7 @@
                 <button class="btn btn-sm btn-primary" (click)="search()">
                     Search
                 </button>
+                <button type="button" class="btn btn-sm btn-primary" (click)="resetFilters()">Reset</button>
 
                 <button class="btn btn-success btn-sm" *ngIf="canDownload" [ngbTooltip]="'Export to Excel'">
                     <i class="ri-file-excel-2-line"></i>

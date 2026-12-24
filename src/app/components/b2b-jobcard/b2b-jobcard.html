@@ -19,10 +19,7 @@
 
       <div class="col-md-3" *ngIf="isAdmin">
         <label class="form-label">Dealer</label>
-        <select class="form-select form-select-sm text-truncate" [(ngModel)]="filter.dealerCode" (change)="onDealerChange()">
-          <option [ngValue]="null">All Dealers</option>
-          <option *ngFor="let d of dealers" [ngValue]="d.dmsDealerCode">{{ d.name }} ({{ d.dmsDealerCode }})</option>
-        </select>
+        <app-search-select [options]="dealers" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="filter.dealerCode" class="text-truncate" (valueChange)="onDealerChange()"></app-search-select>
       </div>
 
       <div class="col-md-3">

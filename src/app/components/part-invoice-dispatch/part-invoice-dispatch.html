@@ -19,7 +19,9 @@
           </div>
           <div class="col-md-3">
             <label class="form-label mb-0 small">Dealer Code</label>
-            <input type="text" class="form-control form-control-sm" placeholder="Enter Dealer Code" [(ngModel)]="dealerCode">
+            <app-search-select [options]="dealers" [(ngModel)]="dealerCode"
+              allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..."></app-search-select>
+            <small *ngIf="dealerOptionsError" class="text-danger">{{ dealerOptionsError }}</small>
           </div>
           <div class="col-md-3 d-flex gap-2">
             <button class="btn btn-primary btn-sm" (click)="onSearch()">

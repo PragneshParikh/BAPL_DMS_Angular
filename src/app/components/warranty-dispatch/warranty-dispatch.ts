@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -11,7 +12,7 @@ import { ToastService } from '../../shared/toaster/toast-service'; // import pat
 @Component({
   selector: 'app-warranty-dispatch',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchSelect],
   templateUrl: './warranty-dispatch.html',
   styleUrls: ['./warranty-dispatch.scss']
 })

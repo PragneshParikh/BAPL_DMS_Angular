@@ -68,11 +68,7 @@
                 <!-- Dealer -->
                 <!-- <div class="col-md-3">
                 <label class="form-label">Dealer</label>
-                <select class="form-select form-select-sm" [(ngModel)]="sequence.dealerCode">
-                    <option *ngFor="let dealer of lstDealers" [value]="dealer.dealercode">
-                        {{ dealer.compname }}
-                    </option>
-                </select>
+                <app-search-select [options]="lstDealers" allLabel="Select Dealer" [allowAll]="false" placeholder="Dealer code or name..." [(ngModel)]="sequence.dealerCode"></app-search-select>
             </div> -->
 
                 <!-- Financial Year -->

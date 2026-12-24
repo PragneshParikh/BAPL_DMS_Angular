@@ -10,6 +10,7 @@ import { Router } from '@angular/router';
 import { NgbPaginationModule, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import Swal from 'sweetalert2';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-ffirlisting',
   standalone: true,
@@ -68,27 +69,9 @@ export class Ffirlisting {
            console.log(this.isSuperAdmin);
         }
 
-    const today = new Date();
-
-    // Current month first date
-    const firstDayOfMonth = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      1
-    );
-
-    this.searchModel.fromDate = this.formatDate(firstDayOfMonth);
-    this.searchModel.toDate = this.formatDate(today);
+    Object.assign(this.searchModel, getDefaultDateRange());
     this.loadFFIRList();
 
-  }
-
-  formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
   }
   loadFFIRList() {
 
@@ -202,6 +185,19 @@ export class Ffirlisting {
         }
 
       });
+  }
+
+  resetFilters(): void {
+    clearTimeout(this.searchTimeout);
+    this.searchModel = {
+      dealerCode: '',
+      ...getDefaultDateRange(),
+      cirNo: null,
+      jobNo: null,
+      customerName: ''
+    };
+    this.page = 1;
+    this.search();
   }
 
    deleteFFIR(id: number) {

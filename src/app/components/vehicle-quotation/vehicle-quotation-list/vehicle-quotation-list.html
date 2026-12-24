@@ -8,13 +8,7 @@
             </div>
 
             <div class="col-md-3" *ngIf="isSuperAdmin">
-                <select class="form-select form-select-sm" [(ngModel)]="selectedDealerCode"
-                    (change)="onDealerFilterChange()">
-                    <option value="">-- All Dealers --</option>
-                    <option *ngFor="let d of dealers" [value]="d.dealerCode">
-                        {{ d.dealerName }}
-                    </option>
-                </select>
+                <app-search-select [options]="dealers" allLabel="-- All Dealers --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" (valueChange)="onDealerFilterChange()"></app-search-select>
             </div>
             <div class="col-md-3" *ngIf="!isSuperAdmin"></div>
 
@@ -24,6 +18,16 @@
                     placeholder="Search..."
                     [(ngModel)]="searchText"
                     (input)="search()">
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm w-100" (click)="resetFilters()" [disabled]="loading">Reset</button>
+            </div>
+
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-success btn-sm w-100"
+                    (click)="exportToExcel()" [disabled]="exporting || loading">
+                    {{ exporting ? 'Exporting...' : 'Download Excel' }}
+                </button>
             </div>
 
             <div class="col-md-2 text-end">

@@ -10,7 +10,7 @@
         [placeholder]="placeholder" (keydown)="onKey($event)" autocomplete="off">
     </div>
     <div class="ss-list">
-      <button type="button" class="dropdown-item ss-item" [class.ss-selected]="!value" (click)="pick(null)">{{ allLabel }}</button>
+      <button *ngIf="allowAll" type="button" class="dropdown-item ss-item" [class.ss-selected]="!value" (click)="pick(null)">{{ allLabel }}</button>
       <button type="button" class="dropdown-item ss-item" *ngFor="let o of filtered; let i = index"
         [class.ss-selected]="o.value === value" [class.ss-active]="i === active" (click)="pick(o.value)">
         {{ o.label }} <small class="text-muted ms-1" *ngIf="o.sub">{{ o.sub }}</small>

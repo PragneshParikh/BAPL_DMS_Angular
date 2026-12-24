@@ -16,12 +16,7 @@
       <div class="row g-3">
         <div class="col-md-3" *ngIf="isAdminUser">
           <label class="form-label">Dealer</label>
-          <select class="form-select form-select-sm" [(ngModel)]="selectedDealerCode" [ngModelOptions]="{standalone: true}" [disabled]="isViewMode" (change)="onDealerChange()">
-            <option [ngValue]="null">-- All Dealers --</option>
-            <option *ngFor="let d of dealerList" [ngValue]="d.dealerCode">
-              {{ d.dealerName }} ({{ d.dealerCode }})
-            </option>
-          </select>
+          <app-search-select [options]="dealerList" allLabel="-- All Dealers --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" [disabled]="isViewMode" (valueChange)="onDealerChange()"></app-search-select>
         </div>
 
         <div class="col-md-2">

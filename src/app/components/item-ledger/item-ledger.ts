@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,11 +19,12 @@ import {
   ItemLedgerLocationOption
 } from '../../ViewModels/models/item-ledger.model';
 import * as XLSX from 'xlsx';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-item-ledger',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule],
+  imports: [CommonModule, FormsModule, NgSelectModule, SearchSelect],
   templateUrl: './item-ledger.html',
   styleUrl: './item-ledger.scss'
 })
@@ -180,7 +182,7 @@ export class ItemLedger implements OnInit, OnDestroy {
           }));
           const workbook = XLSX.utils.book_new();
           XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(exportRows), 'Item Ledger');
-          XLSX.writeFile(workbook, `Item_Ledger_${this.formatDate(new Date())}.xlsx`);
+          XLSX.writeFile(workbook, `Item_Ledger_${getDefaultDateRange().toDate}.xlsx`);
         },
         error: error => {
           console.error('Unable to export item ledger.', error);
@@ -258,16 +260,8 @@ export class ItemLedger implements OnInit, OnDestroy {
   }
 
   private setDefaultDates(): void {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.toDate = this.formatDate(to);
-    this.fromDate = this.formatDate(from);
-  }
-
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
   }
 }

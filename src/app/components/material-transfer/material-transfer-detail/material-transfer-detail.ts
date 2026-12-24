@@ -157,6 +157,12 @@ export class MaterialTransferDetail implements OnInit {
     this.router.params.subscribe(params => {
 
       const encClaim = params['id'];
+      if (encClaim === 'add') {
+        this.jobId = 0;
+        this.isEdit = false;
+        return;
+      }
+
       const decoded = atob(encClaim);
 
       this.jobId = Number(decoded.split('|')[1]);

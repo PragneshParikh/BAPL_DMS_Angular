@@ -102,6 +102,7 @@
     <h4 class="card-title mb-0"><i class="ri-table-line"></i>Recent Receipts</h4>
     <div class="db-search"><i class="ri-search-line"></i>
       <input type="text" class="form-control" placeholder="Search receipt no, party, financier…" [(ngModel)]="search">
+      <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" (click)="search = ''">Reset</button>
     </div>
   </div>
   <div class="card-body p-0">

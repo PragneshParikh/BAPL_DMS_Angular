@@ -10,7 +10,7 @@
 </div>
 
 <!-- 03.12.2026 KPI filter: Financial Year (Select = yesterday to today) / From / To / Dealer. Applies to the 4 cards only. -->
-<app-db-filter [from]="from" [to]="to" [loading]="kpiLoading" [showSelect]="true" [selectFrom]="yesterday" (rangeChange)="onRange($event)">
+<app-db-filter [from]="from" [to]="to" [loading]="kpiLoading" [showSelect]="true" (rangeChange)="onRange($event)">
   <div dbfExtra class="sa-dealer">
     <label>Dealer</label>
     <div ngbDropdown autoClose="outside" class="sa-dd">
@@ -177,6 +177,7 @@
     <h4 class="card-title mb-0"><i class="ri-table-line"></i>Top Sales</h4>
     <div class="db-search"><i class="ri-search-line"></i>
       <input type="text" class="form-control" placeholder="Search invoice, dealer, model…" [(ngModel)]="search">
+      <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" (click)="search = ''">Reset</button>
     </div>
   </div>
   <div class="card-body p-0">

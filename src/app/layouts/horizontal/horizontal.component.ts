@@ -4,12 +4,13 @@ import { FooterComponent } from '../footer/footer.component';
 import { RouterOutlet } from '@angular/router';
 import { TopbarComponent } from '../topbar/topbar.component';
 import { HorizontalTopbarComponent } from '../horizontal-topbar/horizontal-topbar.component';
+import { ProcessShortcutsComponent } from '../process-shortcuts/process-shortcuts.component';
 
 @Component({
     selector: 'app-horizontal',
     templateUrl: './horizontal.component.html',
     styleUrls: ['./horizontal.component.scss'],
-    imports: [CommonModule, FooterComponent, RouterOutlet, TopbarComponent, HorizontalTopbarComponent],
+    imports: [CommonModule, FooterComponent, RouterOutlet, TopbarComponent, HorizontalTopbarComponent, ProcessShortcutsComponent],
     standalone: true
 })
 

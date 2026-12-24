@@ -219,6 +219,12 @@ export class TermConditionMaster implements OnInit {
     this.refreshGrid();
   }
 
+  resetFilters(): void {
+    this.searchTerm = '';
+    this.page = 1;
+    this.refreshGrid();
+  }
+
   sort(column: string): void {
 
     if (this.sortColumn === column) {

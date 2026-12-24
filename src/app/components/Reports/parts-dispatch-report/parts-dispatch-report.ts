@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\parts-dispatch-report\parts-dispatch-report.ts
 import { Component, OnInit } from '@angular/core';
 
@@ -7,16 +8,16 @@ import { FormsModule } from '@angular/forms';
 
 import { ReportService }
 from '../../../core/services/report.service';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 
 @Component({
   selector: 'app-parts-dispatch-report',
 
   standalone: true,
 
-  imports: [
-    CommonModule,
-    FormsModule
-  ],
+  imports: [CommonModule,
+    FormsModule, SearchSelect],
 
   templateUrl:
     './parts-dispatch-report.html',
@@ -30,6 +31,7 @@ implements OnInit {
   loading = false;
 
   dropdownLoading = false;
+  exporting = false;
 
   reportData: any[] = [];
 
@@ -71,18 +73,9 @@ implements OnInit {
   // =========================================
 
   private setDefaultDateRange(): void {
-    const now = new Date();
-    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    this.fromDate = this.toDateInputString(firstDayOfMonth);
-    this.toDate = this.toDateInputString(now);
-  }
-
-  private toDateInputString(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
   }
 
   // =========================================
@@ -184,21 +177,26 @@ implements OnInit {
     return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-GB');
   }
 
-  exportToCSV(): void {
-    if (!this.reportData || this.reportData.length === 0) {
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.loading) return;
+    if (!this.reportData.length) {
+      window.alert('There are no rows to export.');
       return;
     }
 
-    const headers = [
-      'SR NO', 'Dealer Name', 'Dealer Code', 'Customer Name', 'Mobile No',
-      'City', 'State', 'Vehicle Model', 'Vehicle VIN', 'Battery Master Name',
-      'Date Of Sale', 'Part Name', 'Device Group', 'Device Type', 'Item Description',
-      'Std Warranty (Months)', 'Std Warranty (ODO)', 'Ext Warranty (Months)', 'Ext Warranty (ODO)',
-      'Std Warranty Expiry', 'Ext Warranty Expiry', 'Last ODO Reading Date', 'ODO Reading',
-      'Warranty Status (Date)', 'Warranty Status (ODO)', 'Final Warranty Status'
-    ];
+    this.exporting = true;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    try {
+      const headers = [
+        'SR NO', 'Dealer Name', 'Dealer Code', 'Customer Name', 'Mobile No',
+        'City', 'State', 'Vehicle Model', 'Vehicle VIN', 'Battery Master Name',
+        'Date Of Sale', 'Part Name', 'Device Group', 'Device Type', 'Item Description',
+        'Std Warranty (Months)', 'Std Warranty (ODO)', 'Ext Warranty (Months)', 'Ext Warranty (ODO)',
+        'Std Warranty Expiry', 'Ext Warranty Expiry', 'Last ODO Reading Date', 'ODO Reading',
+        'Warranty Status (Date)', 'Warranty Status (ODO)', 'Final Warranty Status'
+      ];
 
-    const rows = this.reportData.map(item => [
+      const rows = this.reportData.map(item => [
       item.srNo,
       item.dealerName,
       item.dealerCode,
@@ -225,18 +223,18 @@ implements OnInit {
       item.currentWarrantyStatusDate,
       item.currentWarrantyStatusODO,
       item.finalWarrantyStatus
-    ]);
-
-    const csvContent = [headers, ...rows]
-      .map(row => row.map(cell => `"${(cell ?? '').toString().replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `parts-dispatch-report-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+      ]);
+      exportExcelFile(
+        headers,
+        rows,
+        `PartsDispatch_${this.fromDate || 'all'}_to_${this.toDate || 'all'}.xlsx`,
+        'Parts Dispatch'
+      );
+    } catch (error) {
+      console.error('Failed to export parts dispatch report.', error);
+      window.alert('Unable to export Excel file.');
+    } finally {
+      this.exporting = false;
+    }
   }
 }

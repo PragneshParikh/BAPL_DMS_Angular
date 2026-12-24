@@ -14,16 +14,11 @@
         <label class="form-label">To Date</label>
         <input type="date" class="form-control form-control-sm" [(ngModel)]="filters.toDate">
       </div>
-      <div class="col-sm-6 col-lg-4" *ngIf="!isDealerUser">
+      <div class="col-sm-6 col-lg-3" *ngIf="!isDealerUser">
         <label class="form-label">Dealer</label>
-        <select class="form-select form-select-sm" [(ngModel)]="filters.dealerCode">
-          <option value="">All Dealers</option>
-          <option *ngFor="let dealer of dealers" [value]="dealer.dealerCode">
-            {{ dealer.dealerName }} ({{ dealer.dealerCode }})
-          </option>
-        </select>
+        <app-search-select [options]="dealers" allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="filters.dealerCode"></app-search-select>
       </div>
-      <div class="col-sm-6 col-lg-4" *ngIf="isDealerUser">
+      <div class="col-sm-6 col-lg-3" *ngIf="isDealerUser">
         <label class="form-label">Dealer</label>
         <input class="form-control form-control-sm bg-light" [value]="filters.dealerCode" readonly>
       </div>
@@ -31,6 +26,14 @@
         <button class="btn btn-primary btn-sm" (click)="search()" [disabled]="loading">
           <span *ngIf="loading" class="spinner-border spinner-border-sm me-1"></span>
           Search
+        </button>
+      </div>
+      <div class="col-sm-6 col-lg-1 d-grid">
+        <button class="btn btn-outline-secondary btn-sm" (click)="resetFilters()" [disabled]="loading">Reset</button>
+      </div>
+      <div class="col-sm-6 col-lg-2 d-grid">
+        <button class="btn btn-success btn-sm" (click)="exportToExcel()" [disabled]="loading || exporting">
+          {{ exporting ? 'Exporting...' : 'Download Excel' }}
         </button>
       </div>
     </div>

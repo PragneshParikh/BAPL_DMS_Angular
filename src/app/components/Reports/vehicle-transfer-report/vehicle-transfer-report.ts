@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +9,7 @@ import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { StorageService } from '../../../core/services/storage';
 import { VehicleStockTransferService } from '../../../core/services/vehicle-stock-transfer-service';
 import { ToastService } from '../../../shared/toaster/toast-service';
+import { getDefaultDateRange } from '../../../shared/date-range';
 import {
   VehicleStockTransferDetail,
   VehicleStockTransferFilter,
@@ -29,7 +31,7 @@ type VehicleTransferReportRow = VehicleStockTransferListItem & VehicleStockTrans
 @Component({
   selector: 'app-vehicle-transfer-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbPaginationModule],
+  imports: [CommonModule, FormsModule, NgbPaginationModule, SearchSelect],
   templateUrl: './vehicle-transfer-report.html'
 })
 export class VehicleTransferReportComponent implements OnInit {
@@ -69,10 +71,10 @@ export class VehicleTransferReportComponent implements OnInit {
     this.isAdmin = role === 'admin' || role === 'superadmin';
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
 
-    const today = new Date();
+    const dateRange = getDefaultDateRange();
     this.filter = {
-      fromDate: this.toDateInput(new Date(today.getFullYear(), today.getMonth(), 1)),
-      toDate: this.toDateInput(today),
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
       dealerCode: this.isAdmin ? '' : this.storage.getDealerCode(),
       issuingLocation: '',
       receivingLocation: '',
@@ -103,10 +105,10 @@ export class VehicleTransferReportComponent implements OnInit {
   }
 
   onReset(): void {
-    const today = new Date();
+    const dateRange = getDefaultDateRange();
     this.filter = {
-      fromDate: this.toDateInput(new Date(today.getFullYear(), today.getMonth(), 1)),
-      toDate: this.toDateInput(today),
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
       dealerCode: this.isAdmin ? '' : this.storage.getDealerCode(),
       issuingLocation: '',
       receivingLocation: '',

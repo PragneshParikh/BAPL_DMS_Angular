@@ -17,12 +17,7 @@
 
             <div class="col-md-3">
                 <label class="form-label">Dealer</label>
-                <select class="form-select form-select-sm" [(ngModel)]="selectedDealerCode" (change)="onDealerChange()" [disabled]="packingSlipId > 0">
-                    <option [ngValue]="null">--Select--</option>
-                    <option *ngFor="let dealer of dealerList" [ngValue]="dealer.dealerCode">
-                        {{ dealer.dealerName }} ({{ dealer.dealerCode }})
-                    </option>
-                </select>
+                <app-search-select [options]="dealerList" allLabel="--Select--" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" [disabled]="true" (valueChange)="onDealerChange()"></app-search-select>
             </div>
 
             <div class="col-md-3">

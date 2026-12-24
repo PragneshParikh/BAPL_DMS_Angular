@@ -26,6 +26,7 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
 import { B2BJobcardService } from '../b2b-jobcard/services/b2b-jobcard.service';
 import { DealerService } from '../../core/services/dealer-service';
 import { forkJoin } from 'rxjs';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-repair-bill',
   imports: [FormsModule, CommonModule, NgbDropdownModule],
@@ -213,17 +214,9 @@ export class RepairBill implements OnInit {
 
   }
   ngOnInit(): void {
-    const today = new Date();
-
-    // Current month first date
-    const firstDayOfMonth = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      1
-    );
-
-    this.searchModel.fromDate = this.formatDate(firstDayOfMonth);
-    this.searchModel.toDate = this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.searchModel.fromDate = dateRange.fromDate;
+    this.searchModel.toDate = dateRange.toDate;
     this.loadPrefix();
     this.fetchLocations();
     this.loadPartNo();

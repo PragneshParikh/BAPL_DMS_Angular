@@ -8,6 +8,10 @@
       [disabled]="!entries.length" (click)="downloadPdf()">
       <i class="ri-file-pdf-line me-1"></i>Download PDF
     </button>
+    <button type="button" class="btn btn-outline-success"
+      [disabled]="!entries.length || exporting" (click)="exportExcel()">
+      {{ exporting ? 'Exporting...' : 'Download Excel' }}
+    </button>
   </div>
 
   @if (errorMessage) {
@@ -30,19 +34,10 @@
         @if (isAdmin) {
           <div class="col-md-4">
             <label class="form-label" for="dealer-ledger-dealer">Dealer</label>
-            <ng-select id="dealer-ledger-dealer" class="ng-select-sm"
-              [items]="dealers" bindLabel="dealerName" bindValue="dealerCode"
+            <app-search-select id="dealer-ledger-dealer" [options]="dealers"
               [(ngModel)]="selectedDealerCode" name="dealerCode"
-              [disabled]="isLoadingDealers" [searchable]="true" [clearable]="false"
-              [virtualScroll]="true" [searchFn]="dealerSearchFn"
-              placeholder="Please select a dealer">
-              <ng-template ng-label-tmp let-item="item">
-                {{ formatDealerOption(item) }}
-              </ng-template>
-              <ng-template ng-option-tmp let-item="item">
-                {{ formatDealerOption(item) }}
-              </ng-template>
-            </ng-select>
+              [disabled]="isLoadingDealers" [allowAll]="false"
+              allLabel="Select Dealer" placeholder="Dealer code or name..."></app-search-select>
           </div>
         }
         <div class="col-md-2 d-flex gap-2">

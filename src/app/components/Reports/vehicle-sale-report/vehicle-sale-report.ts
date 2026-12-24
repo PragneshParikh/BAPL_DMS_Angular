@@ -14,6 +14,8 @@ import { LedgerMasterService } from '../../../core/services/ledger-master';
 import { LedgerMaster } from '../../../ViewModels/LedgerMasterViewModel';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { ActivatedRoute } from '@angular/router';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 import {
   DealerDropdownItem,
   UnifiedSaleReportViewModel,
@@ -59,6 +61,7 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
   reportData: UnifiedSaleReportViewModel[] = [];
   totals:     UnifiedSaleReportTotals | null = null;
   isLoading = false;
+  exporting = false;
 
   // Vehicle Sale Bill is now the single source of truth — it already
   // returns every field the table/CSV need, so we just pull everything
@@ -165,17 +168,7 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
   }
 
   initDates(): void {
-    const today    = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.toISO(firstDay),
-      toDate:   this.toISO(today)
-    }, { emitEvent: false });
-  }
-
-  // 26.11.2026 - local date (toISOString() is UTC, so in IST the 1st of the month became the last day of the previous month)
-  toISO(d: Date): string {
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    this.filterForm.patchValue(getDefaultDateRange(), { emitEvent: false });
   }
 
   loadDealers(): void {
@@ -305,6 +298,45 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
   exportToCSV(): void {
     if (!this.reportData.length) return;
 
+    const { headers, rows } = this.getExportRows();
+    const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
+    const csv = [headers, ...rows].map(r => r.map(esc).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `VehicleSaleReport_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.isLoading) return;
+    if (!this.reportData.length) {
+      window.alert('There are no rows to export for the selected filters.');
+      return;
+    }
+
+    this.exporting = true;
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    try {
+      const { headers, rows } = this.getExportRows();
+      const { fromDate, toDate } = this.filterForm.getRawValue();
+      exportExcelFile(
+        headers,
+        rows,
+        `VehicleSaleReport_${fromDate || 'all'}_to_${toDate || 'all'}.xlsx`,
+        'Vehicle Sales'
+      );
+    } catch (error) {
+      console.error('Failed to export vehicle sale report.', error);
+      window.alert('Unable to export Excel file.');
+    } finally {
+      this.exporting = false;
+    }
+  }
+
+  private getExportRows(): { headers: string[]; rows: (string | number | boolean | null | undefined)[][] } {
     const headers = [
       'Sr No','Sale Bill No','Invoice No','Sale Date','Status','Booking ID',
       'Dealer Code','Dealer Name','Dealer City','Dealer State','Location','Loc Code','Location City',
@@ -345,14 +377,6 @@ export class VehicleSaleReportComponent implements OnInit, OnDestroy {
       x.fameIIRequired != null ? (x.fameIIRequired ? 'YES' : 'NO') : ''
     ]);
 
-    const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
-    const csv = [headers, ...rows].map(r => r.map(esc).join(',')).join('\r\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `VehicleSaleReport_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    return { headers, rows };
   }
 }

@@ -15,6 +15,7 @@ import { LoaderService } from '../../../core/services/loader';
 import Swal from 'sweetalert2';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { readDashboardDrill } from '../../../shared/dashboard-drill';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-repair-bill-list',
   imports: [FormsModule, CommonModule, NgbTooltip, NgbPagination, NgbDropdownModule],
@@ -88,17 +89,9 @@ export class RepairBillList implements OnInit {
         
       }
 
-    const today = new Date();
-
-    // Current month first date
-    const firstDayOfMonth = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      1
-    );
-
-    this.repairbillsearchModel.fromDate = this.drill.from ?? this.formatDate(firstDayOfMonth);
-    this.repairbillsearchModel.toDate = this.drill.to ?? this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.repairbillsearchModel.fromDate = this.drill.from ?? dateRange.fromDate;
+    this.repairbillsearchModel.toDate = this.drill.to ?? dateRange.toDate;
     this.fetchLocations();
     this.search();
   }
@@ -111,14 +104,6 @@ export class RepairBillList implements OnInit {
       next: (data: LocationName[]) => { this.locations = data; },
       error: (err) => { console.error('Error fetching locations', err); }
     });
-  }
-
-  formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
   }
 
   // Search Delay
@@ -159,10 +144,13 @@ export class RepairBillList implements OnInit {
   }
 
   clearSearch(): void {
+    clearTimeout(this.searchTimeout);
+    const dateRange = getDefaultDateRange();
     this.repairbillsearchModel = {
-      dealerCode: '', fromDate: '', toDate: '',
+      dealerCode: '', ...dateRange,
       serviceLocation: '', jobNo: null, billNo: null, chassisNo: ''
     };
+    this.page = 1;
     this.search();
   }
 

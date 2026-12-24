@@ -3,7 +3,7 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { Router, NavigationEnd } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { firstValueFrom, Subject, takeUntil } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import {
   EstimateService,
@@ -20,6 +20,8 @@ import { PageTabsService } from '../../../core/services/page-tabs.service';
 // selector is 'app-estimate'.
 import { Estimate } from '../estimate';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-estimate-list',
   standalone: true,
@@ -45,6 +47,7 @@ export class EstimateList implements OnInit, OnDestroy {
   totalRecords = 0;
 
   isLoading = false;
+  exporting = false;
   errorMessage = '';
 
   // ── Chassis No autosuggest ──
@@ -182,19 +185,61 @@ export class EstimateList implements OnInit, OnDestroy {
   }
 
   private setDefaultDates(): void {
-    const today = new Date();
-    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({
-      fromDate: this.formatDateForInput(firstOfMonth),
-      toDate: this.formatDateForInput(today)
-    }, { emitEvent: false });
+    this.filterForm.patchValue(getDefaultDateRange(), { emitEvent: false });
   }
 
-  private formatDateForInput(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  async exportToExcel(): Promise<void> {
+    if (this.exporting) return;
+    this.exporting = true;
+    this.errorMessage = '';
+    const raw = this.filterForm.value;
+    const pageSize = 1000;
+    const rows: EstimateListRow[] = [];
+    try {
+      let pageIndex = 1;
+      let totalRecords = Number.POSITIVE_INFINITY;
+      while (rows.length < totalRecords) {
+        const response = await firstValueFrom(this.estimateService.getAll({
+          dealerCode: this.isDealer ? this.loggedInDealerCode : undefined,
+          chassisNo: raw.chassisNo || undefined,
+          estimationNo: raw.estimationNo || undefined,
+          fromDate: raw.fromDate || undefined,
+          toDate: raw.toDate || undefined,
+          pageIndex,
+          pageSize
+        }));
+        rows.push(...response.data);
+        totalRecords = response.totalRecords;
+        if (!response.data.length || rows.length >= totalRecords) break;
+        pageIndex++;
+      }
+      if (!rows.length) {
+        this.errorMessage = 'There are no estimates to export for these filters.';
+        return;
+      }
+      exportExcelFile(
+        ['Estimate No.', 'Estimate Date', 'Chassis No.', 'Customer Name', 'Mobile', 'City',
+          'State', 'Job Type', 'Job Card No.', 'Job Card Created Date'],
+        rows.map(item => [
+          item.estimationNo,
+          this.formatDate(item.estimateDate),
+          item.chassisNo,
+          item.customerName,
+          item.customerMobile,
+          item.customerCity,
+          item.customerState,
+          item.jobTypeName || '',
+          item.jobCardNo || '',
+          this.formatDate(item.jobCardCreatedDate)
+        ]),
+        `Estimates_${raw.fromDate || 'all'}_to_${raw.toDate || 'all'}`,
+        'Estimates'
+      );
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not export estimates.';
+    } finally {
+      this.exporting = false;
+    }
   }
 
   onAddNew(): void {

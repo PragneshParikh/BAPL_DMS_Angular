@@ -9,6 +9,8 @@ import { LoaderService } from '../../../core/services/loader';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { filterRows } from '../../../shared/search/table-search';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-designation-master-list',
   imports: [CommonModule, FormsModule],
@@ -19,6 +21,7 @@ export class DesignationMasterList {
   designationList: DesignationModel[] = [];
   filteredList: DesignationModel[] = [];
   searchText: string = '';
+  exporting = false;
   readonly SUBMENU_ID = 64;
   canCreate = false;
   canEdit = false;
@@ -57,6 +60,37 @@ export class DesignationMasterList {
 
   applyFilter() {
     this.filteredList = filterRows(this.designationList, this.searchText, ['designationName', 'abbreviation']);
+  }
+
+  resetFilters(): void {
+    this.searchText = '';
+    this.applyFilter();
+  }
+
+  exportToExcel(): void {
+    if (!this.filteredList.length) {
+      this.toaster.show('There are no designations to export.', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Designation Name', 'Abbreviation', 'Status'],
+        this.filteredList.map(designation => [
+          designation.designationName,
+          designation.abbreviation,
+          designation.isActive ? 'Active' : 'Inactive'
+        ]),
+        `Designations_${getDefaultDateRange().toDate}`,
+        'Designations'
+      );
+    } catch (error) {
+      this.toaster.show(error instanceof Error ? error.message : 'Could not export designations.', {
+        classname: 'bg-warning text-white', delay: 5000
+      });
+    } finally {
+      this.exporting = false;
+    }
   }
 
   onAdd() {

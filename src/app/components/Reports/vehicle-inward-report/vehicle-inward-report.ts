@@ -13,6 +13,7 @@ import {
 } from '../../../ViewModels/models/vehicle-inward-report.model';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { SearchSelect, SearchSelectOption } from '../../../shared/search-select/search-select';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-vehicle-inward-report',
   standalone: true,
@@ -134,12 +135,11 @@ export class VehicleInwardReport implements OnInit, OnDestroy {
   // =========================================
 
   private getDefaultFromDate(): string {
-    const now = new Date();
-    return this.toDateInputString(new Date(now.getFullYear(), now.getMonth(), 1));
+    return getDefaultDateRange().fromDate;
   }
 
   private getDefaultToDate(): string {
-    return this.toDateInputString(new Date());
+    return getDefaultDateRange().toDate;
   }
 
   // Formats a Date as 'YYYY-MM-DD' in LOCAL time (not UTC), so it binds

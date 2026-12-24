@@ -10,6 +10,7 @@ import {
   LocalPartsService,
   LocalPartsTransaction
 } from '../../core/services/local-parts.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-local-parts-transactions',
@@ -37,10 +38,9 @@ export class LocalPartsTransactions implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    const today = new Date();
-    this.toDate = this.formatDate(today);
-    const from = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.fromDate = this.formatDate(from);
+    const dateRange = getDefaultDateRange();
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
     const role = this.storageService.getRole().trim().toLowerCase().replace(/[\s_-]/g, '');
     this.isDealer = role === 'dealer';
 
@@ -109,6 +109,20 @@ export class LocalPartsTransactions implements OnInit {
     });
   }
 
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    const requestedLocationId = Number(this.route.snapshot.queryParamMap.get('locationId'));
+    this.fromDate = dateRange.fromDate;
+    this.toDate = dateRange.toDate;
+    this.locationId = requestedLocationId && this.locations.some(location => location.locationId === requestedLocationId)
+      ? requestedLocationId
+      : null;
+    this.currentPage = 1;
+    this.errorMessage = '';
+    if (this.locationId !== null) this.search();
+    else this.transactions = [];
+  }
+
   exportExcel(): void {
     if (this.transactions.length === 0) {
       return;
@@ -164,13 +178,6 @@ export class LocalPartsTransactions implements OnInit {
 
   goToLastPage(): void {
     this.currentPage = this.totalPages;
-  }
-
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
   }
 
   private getErrorMessage(error: unknown, fallback: string): string {

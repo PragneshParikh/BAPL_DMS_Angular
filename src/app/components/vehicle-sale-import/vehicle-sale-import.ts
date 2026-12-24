@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 // src\app\components\vehicle-sale-import\vehicle-sale-import.ts
 // Import Cogxim sale register (tblSaleRegister2021-Cogxim ... 2027) Excel files into
 // VehicleSaleBillHeader / VehicleSaleBillDetails.  Flow: Upload -> Map columns -> Validate (dry run) -> Import.
@@ -33,7 +34,7 @@ interface QueueItem {
 @Component({
   selector: 'app-vehicle-sale-import',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ImportProgressPanel],
+  imports: [CommonModule, FormsModule, RouterModule, ImportProgressPanel, SearchSelect],
   templateUrl: './vehicle-sale-import.html',
   styleUrl: './vehicle-sale-import.scss'
 })

@@ -10,6 +10,7 @@ import { Route, Router } from '@angular/router';
 import { ToastService } from '../../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { filterRows } from '../../../shared/search/table-search';
+import { getDefaultDateRange } from '../../../shared/date-range';
 @Component({
   selector: 'app-hsrp-inward',
   imports: [CommonModule, NgbModule, FormsModule, FlatpickrModule],
@@ -55,12 +56,10 @@ export class HsrpInward implements OnInit {
     this.isSuperAdmin =
       this.storageService.getRole()?.toLowerCase() === 'superadmin';
 
-    const today = new Date();
-    const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-
+    const dateRange = getDefaultDateRange();
     this.filter = {
-      fromDate: firstOfMonth,
-      toDate: today
+      fromDate: new Date(`${dateRange.fromDate}T00:00:00`),
+      toDate: new Date(`${dateRange.toDate}T00:00:00`)
     };
 
     this.getInwardList();
@@ -92,8 +91,7 @@ export class HsrpInward implements OnInit {
   formatDate(date: Date | null): string | undefined {
     if (!date) return undefined;
 
-    const d = new Date(date);
-    return d.toISOString().split('T')[0];
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
   updatePagination(): void {
@@ -108,6 +106,17 @@ export class HsrpInward implements OnInit {
   }
 
   onFilterChange(): void {
+    this.getInwardList();
+  }
+
+  resetFilters(): void {
+    const dateRange = getDefaultDateRange();
+    this.filter = {
+      fromDate: new Date(`${dateRange.fromDate}T00:00:00`),
+      toDate: new Date(`${dateRange.toDate}T00:00:00`)
+    };
+    this.searchTerm = '';
+    this.page = 1;
     this.getInwardList();
   }
 

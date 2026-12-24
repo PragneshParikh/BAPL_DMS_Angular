@@ -16,10 +16,7 @@
 
             <div class="col-xl-2 col-md-4">
               <label class="form-label">Dealer</label>
-              <select formControlName="dealerCode" class="form-select form-select-sm">
-                <option *ngIf="isAdminOrSuperAdmin" value="">-- All Dealers --</option>
-                <option *ngFor="let d of dealerList" [value]="d.dealerCode">{{ d.dealerCode }} - {{ d.dealerName }}</option>
-              </select>
+              <app-search-select [options]="dealerList" allLabel="-- All Dealers --" [allowAll]="true" placeholder="Dealer code or name..." formControlName="dealerCode"></app-search-select>
             </div>
 
             <div class="col-xl-2 col-md-4">
@@ -79,15 +76,10 @@
                 <i class="ri-search-line me-1"></i>Search
               </button>
               <button type="button" class="btn btn-primary btn-sm" (click)="onReset()">Reset</button>
-              <!-- <button type="button" class="btn btn-success btn-sm" (click)="exportToCSV()"
-                      [disabled]="!totals?.totalRecords || exporting" title="Export all matching rows to CSV">
-                <i class="ri-file-excel-2-line" [class.ri-loader-4-line]="exporting"></i>
-              </button> -->
-                <button type="button" class="btn btn-success btn-sm" (click)="exportToCSV()"
-                        [disabled]="!totals?.totalRecords || exporting"
-                        [ngbTooltip]="exporting ? 'Exporting...' : 'Export to Excel'">
+                <button type="button" class="btn btn-success btn-sm" (click)="exportToExcel()"
+                        [disabled]="isLoading || exporting">
                         <span *ngIf="exporting" class="spinner-border spinner-border-sm"></span>
-                        <i *ngIf="!exporting" class="ri-file-excel-2-line"></i>
+                        <span>{{ exporting ? 'Exporting...' : 'Download Excel' }}</span>
                 </button>
             </div>
 

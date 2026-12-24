@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../shared/search-select/search-select';
 //BAPL_DMS_Angular\src\app\components\ebw-reports\ebw-reports.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, ViewChild } from '@angular/core';
@@ -10,11 +11,12 @@ import { StorageService } from '../../core/services/storage';
 import { DealerService } from '../../core/services/dealer-service';
 import { EbwInvoiceService } from '../../core/services/ebw-invoice-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-ebw-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbPagination, NgbTooltip],
+  imports: [CommonModule, FormsModule, NgbPagination, NgbTooltip, SearchSelect],
   templateUrl: './ebw-reports.html',
   styleUrl: './ebw-reports.scss',
 })
@@ -88,10 +90,7 @@ export class EBWReports implements OnInit {
   }
 
   initDefaultDates() {
-    const to = new Date();
-    const from = new Date(to.getFullYear(), to.getMonth(), 1);
-    this.filterFormData.toDate = to.toISOString().split('T')[0];
-    this.filterFormData.fromDate = from.toISOString().split('T')[0];
+    Object.assign(this.filterFormData, getDefaultDateRange());
   }
 
   getDealerList() {

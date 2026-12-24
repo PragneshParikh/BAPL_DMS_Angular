@@ -16,6 +16,7 @@ import { LoaderService } from '../../core/services/loader';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
 import { DashboardJobCardService } from '../../core/services/dashboard-jobcard.service';
+import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-job-card',
   standalone: true,
@@ -114,17 +115,9 @@ export class JobCard {
     } else {
       dealerCode = null;
     }
-    const today = new Date();
-
-    // Current month first date
-    const firstDayOfMonth = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      1
-    );
-
-    this.searchModel.fromDate = this.drill.from ?? this.formatDate(firstDayOfMonth);
-    this.searchModel.toDate = this.drill.to ?? this.formatDate(today);
+    const dateRange = getDefaultDateRange();
+    this.searchModel.fromDate = this.drill.from ?? dateRange.fromDate;
+    this.searchModel.toDate = this.drill.to ?? dateRange.toDate;
     if (this.drill.status) {
       // the dashboard's own list of job cards for that count, then the normal list filtered to them
       this.dashboardJobCards.b2cIds(this.searchModel.fromDate, this.searchModel.toDate, this.drill.status).subscribe({
@@ -137,14 +130,6 @@ export class JobCard {
     this.fetchLocations();
     this.loadChassisList();
 
-  }
-
-  formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
   }
 
   //Fetech Dealer Location
@@ -356,6 +341,7 @@ export class JobCard {
     } else {
       this.searchModel.dealerCode = null;
     }
+
     const payload = {
 
       dealerCode: this.searchModel.dealerCode || null,
@@ -386,6 +372,24 @@ export class JobCard {
         console.error('Error fetching job cards', err);
       }
     });
+  }
+
+  resetFilters(): void {
+    clearTimeout(this.searchTimeout);
+    const dateRange = getDefaultDateRange();
+    this.searchModel = {
+      dealerCode: '',
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
+      serviceLocation: '',
+      jobNo: null,
+      customerName: '',
+      chassisNo: '',
+      registerNo: ''
+    };
+    this.filteredChassisList = [];
+    this.page = 1;
+    this.search();
   }
 
   //  PAGINATION

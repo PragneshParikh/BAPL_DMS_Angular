@@ -126,6 +126,52 @@ export interface SupportTicketApproval {
   updatedAt: string;
 }
 
+export interface DealerChallanBattery {
+  position?: number | null;
+  serialNumber?: string | null;
+  make?: string | null;
+  capacity?: string | null;
+  chemicalType?: string | null;
+}
+
+export interface DealerChallanComponent {
+  position?: number | null;
+  componentNumber?: string | null;
+}
+
+export interface DealerChallanVehicle {
+  chassisNo: string;
+  registrationNo?: string | null;
+  engineNo?: string | null;
+  saleDate?: string | null;
+  modelName?: string | null;
+  colorName?: string | null;
+  batteries: DealerChallanBattery[];
+  motors: DealerChallanComponent[];
+  chargers: DealerChallanComponent[];
+  controllers: DealerChallanComponent[];
+  converters: DealerChallanComponent[];
+  insuranceDate?: string | null;
+  policyNo?: string | null;
+  policyExpiryDate?: string | null;
+  insuranceCompany?: string | null;
+}
+
+export interface DealerChallanPartOption {
+  partGroupId: number;
+  partCode: string;
+  description?: string | null;
+}
+
+export interface DealerChallanSnapshot extends DealerChallanVehicle {
+  dealerCode: string;
+  dealerName: string;
+  partGroupId: number;
+  partGroupName: string;
+  partCode: string;
+  partDescription: string;
+}
+
 export interface SupportTicket {
   id: string;
   ticketNumber: string;
@@ -148,6 +194,7 @@ export interface SupportTicket {
   attachments: SupportTicketAttachment[];
   history: SupportTicketHistory[];
   approval?: SupportTicketApproval | null;
+  dealerChallan?: DealerChallanSnapshot | null;
   hasUnreadUpdates: boolean;
   unreadActivityCount: number;
   createdAt: string;
@@ -215,4 +262,12 @@ export interface ApplicationPermissionRequest {
   responseNote?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CreateDealerChallanRequest {
+  dealerCode: string;
+  chassisNo: string;
+  partGroupId: number;
+  partCode: string;
+  remarks: string;
 }

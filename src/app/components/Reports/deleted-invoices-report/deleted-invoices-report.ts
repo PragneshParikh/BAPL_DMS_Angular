@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -5,6 +6,8 @@ import { firstValueFrom } from 'rxjs';
 
 import { ReportService } from '../../../core/services/report.service';
 import { StorageService } from '../../../core/services/storage';
+import { getDefaultDateRange } from '../../../shared/date-range';
+import { exportExcelFile } from '../../../shared/excel-export';
 import { DealerDropdownItem } from '../../../ViewModels/models/UnifiedSaleReportViewModel';
 import {
   DeletedInvoices,
@@ -16,7 +19,7 @@ import {
 @Component({
   selector: 'app-deleted-invoices-report',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SearchSelect],
   templateUrl: './deleted-invoices-report.html',
   styleUrl: './deleted-invoices-report.scss',
   providers: [ReportService]
@@ -103,9 +106,7 @@ export class DeletedInvoicesReportComponent implements OnInit {
   }
 
   initDates(): void {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    this.filterForm.patchValue({ fromDate: this.toISO(firstDay), toDate: this.toISO(today) });
+    this.filterForm.patchValue(getDefaultDateRange());
   }
 
   toISO(d: Date): string {
@@ -155,13 +156,14 @@ export class DeletedInvoicesReportComponent implements OnInit {
 
   onReset(): void {
     const dealerCode = !this.isAdminOrSuperAdmin ? this.getLoggedInDealerCode() : '';
+    const dateRange = getDefaultDateRange();
     this.filterForm.reset({
       moduleType: '',
      // deletedFrom: '',
       dealerCode,
       invoiceNo: '',
-      fromDate: '',
-      toDate: '',
+      fromDate: dateRange.fromDate,
+      toDate: dateRange.toDate,
       search: ''
     });
     if (!this.isAdminOrSuperAdmin && dealerCode) {
@@ -219,21 +221,25 @@ export class DeletedInvoicesReportComponent implements OnInit {
     return v == null ? '0' : new Intl.NumberFormat('en-IN').format(v);
   }
 
-  async exportToCSV(): Promise<void> {
-    if (!this.totals?.totalRecords || this.exporting) return;
+  async exportToExcel(): Promise<void> {
+    if (this.exporting || this.isLoading) return;
     this.exporting = true;
     try {
-      const res = await firstValueFrom(this.api.getReport(this.buildFilter(1, 100000)));
+      const filter = this.buildFilter(1, 100000);
+      const res = await firstValueFrom(this.api.getReport(filter));
       const rows = res?.data ?? [];
+      if (!rows.length) {
+        window.alert('There are no rows to export for the selected filters.');
+        return;
+      }
       const headers = [
-        'Sr No', 'Deleted Date', 'Invoice Type', 'Deleted From', 'Invoice No', 'Invoice Date',
+        'Sr No', 'Deleted Date', 'Invoice Type', 'Invoice No', 'Invoice Date',
         'Dealer Code', 'Dealer Name', 'Location Code', 'Items', 'Amount', 'Deleted By'
       ];
       const data = rows.map(x => [
         x.srNo,
         this.formatDateTime(x.deletedDate),
         x.moduleType,
-       // x.deletedFrom,
         x.invoiceNo,
         this.formatDate(x.invoiceDate),
         x.dealerCode,
@@ -243,16 +249,15 @@ export class DeletedInvoicesReportComponent implements OnInit {
         x.totalAmount ?? 0,
         x.deletedBy
       ]);
-      const esc = (v: any) => `"${(v == null ? '' : String(v)).replace(/"/g, '""')}"`;
-      const csv = [headers, ...data].map(r => r.map(esc).join(',')).join('\r\n');
-      const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `InvoicesDeletedReport_${this.toISO(new Date())}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+     exportExcelFile(
+       headers,
+       data,
+       `InvoicesDeletedReport_${filter.fromDate || 'all'}_to_${filter.toDate || 'all'}.xlsx`,
+       'Deleted Invoices'
+     );
     } catch (err) {
       console.error('Deleted invoices export error', err);
+      this.errorMessage = 'Unable to export the deleted invoices report.';
     } finally {
       this.exporting = false;
     }

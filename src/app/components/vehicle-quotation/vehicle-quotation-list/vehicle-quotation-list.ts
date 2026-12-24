@@ -1,3 +1,4 @@
+import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\vehicle-quotation\vehicle-quotation-list\vehicle-quotation-list.ts
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -10,6 +11,8 @@ import { DealerDropdownItem } from '../../../ViewModels/models/job-report.model'
 import { VehicleQuotation } from '../../vehicle-quotation/vehicle-quotation';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { filterRows } from '../../../shared/search/table-search';
+import { exportExcelFile } from '../../../shared/excel-export';
+import { getDefaultDateRange } from '../../../shared/date-range';
 
 // =====================================
 // PRINT STYLES
@@ -179,7 +182,7 @@ table.pricing tr.total td {
 @Component({
   selector: 'app-vehicle-quotation-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, VehicleQuotation],
+  imports: [CommonModule, FormsModule, VehicleQuotation, SearchSelect],
   templateUrl: './vehicle-quotation-list.html',
   styleUrls: ['./vehicle-quotation-list.scss']
 })
@@ -195,6 +198,7 @@ export class VehicleQuotationListComponent implements OnInit {
 
   searchText = '';
   loading = false;
+  exporting = false;
 
   showEditModal = false;
   selectedQuotationId?: number;
@@ -273,6 +277,41 @@ export class VehicleQuotationListComponent implements OnInit {
     this.filteredData = filterRows(this.quotations, this.searchText, [
       'quotationNo', 'quotationDate', 'customerName', 'mobileNo', 'dealerName', 'modelName', 'status', 'totalAmount'
     ]);
+  }
+
+  resetFilters(): void {
+    this.searchText = '';
+    if (this.isSuperAdmin) this.selectedDealerCode = '';
+    this.loadData();
+  }
+
+  exportToExcel(): void {
+    if (!this.filteredData.length) {
+      alert('There are no vehicle quotations to export.');
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Quotation No.', 'Date', 'Customer', 'Mobile', 'Dealer', 'Model', 'Total', 'Status'],
+        this.filteredData.map(row => [
+          row.quotationNo ?? '',
+          row.quotationDate ? new Date(row.quotationDate) : '',
+          row.customerName ?? '',
+          row.mobileNo ?? '',
+          row.dealerName ?? '',
+          row.modelName ?? '',
+          Number(row.totalAmount) || 0,
+          row.status || 'Draft'
+        ]),
+        `Vehicle_Quotations_${getDefaultDateRange().toDate}`,
+        'Vehicle Quotations'
+      );
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Could not export vehicle quotations.');
+    } finally {
+      this.exporting = false;
+    }
   }
 
   addNew(): void {

@@ -3,7 +3,6 @@ import { Component, OnInit } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
-import { NgSelectModule } from '@ng-select/ng-select';
 import autoTable from 'jspdf-autotable';
 import { jsPDF } from 'jspdf';
 import { from } from 'rxjs';
@@ -12,15 +11,19 @@ import { ReportService } from '../../core/services/report.service';
 import { StorageService } from '../../core/services/storage';
 import { DealerLedgerService } from './dealer-ledger.service';
 import { buildDealerLedgerStatement, DealerLedgerDealer, DealerLedgerEntry } from './dealer-ledger.model';
+import { SearchSelect } from '../../shared/search-select/search-select';
+import { exportExcelFile } from '../../shared/excel-export';
+import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
   selector: 'app-dealer-ledger',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbPaginationModule, NgSelectModule],
+  imports: [CommonModule, FormsModule, NgbPaginationModule, SearchSelect],
   templateUrl: './dealer-ledger.html',
   styleUrl: './dealer-ledger.scss'
 })
 export class DealerLedger implements OnInit {
+  private defaultDateRange = getDefaultDateRange();
   readonly isAdmin: boolean;
   entries: DealerLedgerEntry[] = [];
 
@@ -29,25 +32,13 @@ export class DealerLedger implements OnInit {
   page = 1;
   pageSize = 25;
   selectedDealerCode = '';
-  fromDate = this.getDefaultFromDate();
-  toDate = this.getDefaultToDate();
+  fromDate = this.defaultDateRange.fromDate;
+  toDate = this.defaultDateRange.toDate;
   isLoadingDealers = false;
   isSearching = false;
+  exporting = false;
   errorMessage = '';
   private readonly loggedInDealerCode: string;
-  readonly dealerSearchFn = (term: string, item: DealerLedgerDealer): boolean => {
-    const searchTerm = term.toLowerCase().trim();
-    return `${item.dealerCode} ${item.dealerName}`.toLowerCase().includes(searchTerm);
-  };
-
-  formatDealerOption(item: DealerLedgerDealer | null | undefined): string {
-    if (!item) return 'Please select';
-    const dealerName = item.dealerName?.trim();
-    if (!dealerName || dealerName.toLowerCase() === 'null') return 'Please select';
-    const dealerCode = item.dealerCode?.trim();
-    return dealerCode ? `${dealerCode} - ${dealerName}` : dealerName;
-  }
-
   get paginatedEntries(): DealerLedgerEntry[] {
     const start = (this.page - 1) * this.pageSize;
     return this.entries.slice(start, start + this.pageSize);
@@ -141,12 +132,44 @@ export class DealerLedger implements OnInit {
   }
 
   resetFilters(): void {
-    this.fromDate = this.getDefaultFromDate();
-    this.toDate = this.getDefaultToDate();
+    this.defaultDateRange = getDefaultDateRange();
+    this.fromDate = this.defaultDateRange.fromDate;
+    this.toDate = this.defaultDateRange.toDate;
     this.selectedDealerCode = this.isAdmin ? '' : this.loggedInDealerCode;
     this.entries = [];
     this.page = 1;
     this.errorMessage = '';
+  }
+
+  exportExcel(): void {
+    if (!this.entries.length) {
+      this.errorMessage = 'There are no ledger transactions to export.';
+      return;
+    }
+    this.exporting = true;
+    try {
+      exportExcelFile(
+        ['Voucher No.', 'Voucher Date', 'Particulars', 'DR Amount', 'CR Amount',
+          'Closing Amount', 'Branch', 'Product Group'],
+        this.entries.map(entry => [
+          entry.voucherNo ?? '',
+          this.formatDisplayDate(entry.voucherDate),
+          entry.particulars ?? '',
+          Number(entry.drAmt) || 0,
+          Number(entry.crAmt) || 0,
+          Number(entry.closingAmt) || 0,
+          entry.branchName ?? '',
+          entry.productGroupName ?? ''
+        ]),
+        `Dealer_Ledger_${this.selectedDealerCode}_${this.fromDate}_to_${this.toDate}`,
+        'Dealer Ledger'
+      );
+      this.errorMessage = '';
+    } catch (error) {
+      this.errorMessage = error instanceof Error ? error.message : 'Could not export the dealer ledger.';
+    } finally {
+      this.exporting = false;
+    }
   }
 
   onPageSizeChange(): void {
@@ -276,19 +299,4 @@ export class DealerLedger implements OnInit {
     });
   }
 
-  private getDefaultFromDate(): string {
-    const now = new Date();
-    return this.formatDate(new Date(now.getFullYear(), now.getMonth(), 1));
-  }
-
-  private getDefaultToDate(): string {
-    return this.formatDate(new Date());
-  }
-
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
 }

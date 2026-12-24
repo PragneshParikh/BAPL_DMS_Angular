@@ -35,6 +35,7 @@
           <button type="button" class="btn btn-primary" [disabled]="isLoading || locationId === null" (click)="search()">
             {{ isLoading ? 'Loading…' : 'Search' }}
           </button>
+          <button type="button" class="btn btn-primary" [disabled]="isLoading" (click)="resetFilters()">Reset</button>
           <button type="button" class="btn btn-success" [disabled]="locationId === null || transactions.length === 0" title="Export to Excel" aria-label="Export to Excel" (click)="exportExcel()">
             <i class="ri-file-excel-2-line"></i>
           </button>
