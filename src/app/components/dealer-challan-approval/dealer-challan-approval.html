@@ -450,6 +450,7 @@
               <th>Sold Dealer / Customer</th>
               <th>Part Codes</th>
               <th>Status</th>
+              <th>Rejection remarks</th>
               <th>Details</th>
             </tr>
           </thead>
@@ -477,6 +478,7 @@
                 <td>{{ request.vehicle.soldDealerName || '—' }}<small class="d-block text-muted">{{ request.vehicle.soldCustomerName || '—' }}</small></td>
                 <td>@for (part of request.parts; track part.id) { <div>{{ part.partCode }}</div> }</td>
                 <td><span class="badge" [ngClass]="statusClass(request.status)">{{ request.status }}</span></td>
+                <td class="text-break">{{ rejectionRemarks(request) }}</td>
                 <td>
                   <button class="btn btn-outline-primary btn-sm" type="button" (click)="openDetails(request)"
                     (dblclick)="$event.stopPropagation()">Details</button>
@@ -484,7 +486,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="10" class="text-center text-muted py-4">
+                <td colspan="11" class="text-center text-muted py-4">
                   {{ loading ? 'Loading DC Info approvals...' : 'No DC Info approval requests found.' }}
                 </td>
               </tr>

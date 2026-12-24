@@ -24,7 +24,7 @@
         <img src="assets/images/BGauss_Logo.png" alt="BGauss" class="login-logo-img">
       </div>
 
-      <h1 class="login-brand-headline layer-2">Dealer Management System</h1>
+      <h1 class="login-brand-headline">Dealer Management System</h1>
 
       <div class="login-scooty-wrap layer-4">
         <a href="https://www.bgauss.com/" target="_blank" rel="noopener noreferrer">
@@ -72,7 +72,9 @@
           <div class="login-dealer-field depth-2">
             <div class="login-field-label-row">
               <label for="password-input">Password</label>
-              <a routerLink="/forgot-password" class="login-forgot-link">Forgot password?</a>
+              <a routerLink="/forgot-password"
+                [queryParams]="{ accountIdentifier: loginForm.get('username')?.value }"
+                class="login-forgot-link">Forgot password?</a>
             </div>
 
             <div class="login-input-wrap login-password-wrap">

@@ -18,6 +18,7 @@ import {
   DcInfoSuperAdminOption,
   DcInfoVehicle,
   CreateDcInfoChangeRequest,
+  getDcInfoRejectionRemarks,
   mergeDcInfoGlobalVehicle
 } from './dc-info.model';
 
@@ -743,6 +744,10 @@ export class DcInfo implements OnInit, OnDestroy {
     if (status === 'Cancelled') return 'bg-secondary';
     if (status === 'PendingSuperAdmin') return 'bg-info text-dark';
     return 'bg-warning text-dark';
+  }
+
+  rejectionRemarks(request: DcInfoRequest): string {
+    return getDcInfoRejectionRemarks(request);
   }
 
   dismissError(): void {

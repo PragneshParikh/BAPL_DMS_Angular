@@ -1,12 +1,22 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
-import { FormsModule, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormsModule,
+  ReactiveFormsModule,
+  UntypedFormBuilder,
+  UntypedFormGroup,
+  ValidatorFn,
+  Validators
+} from '@angular/forms';
 import { AuthenticationService } from '../../../core/services/auth.service';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ToastService } from '../../../shared/toaster/toast-service';
 
 @Component({
   selector: 'app-reset-password',
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterLink],
   templateUrl: './reset-password.html',
   styleUrl: './reset-password.scss',
 })
@@ -16,10 +26,20 @@ export class ResetPassword {
   confirmField!: boolean;
   error = '';
   submitted = false;
+  isSubmitting = false;
+  passwordReuseError = '';
+  confirmPasswordError = '';
+  formError = '';
   year: number = new Date().getFullYear();
 
   // convenience getter for easy access to form fields
   get f() { return this.passresetForm.controls; }
+  get confirmPasswordMismatch(): boolean {
+    return Boolean(
+      this.passresetForm?.hasError('passwordMismatch') &&
+      (this.passresetForm.get('cpassword')?.dirty || this.submitted)
+    );
+  }
 
   email: string = '';
   token: string = '';
@@ -30,8 +50,18 @@ export class ResetPassword {
   constructor(
     private formBuilder: UntypedFormBuilder,
     private authservice: AuthenticationService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private toastService: ToastService
   ) { }
+
+  private passwordMatchValidator: ValidatorFn = (control: AbstractControl) => {
+    const password = control.get('password')?.value;
+    const confirmPassword = control.get('cpassword')?.value;
+
+    return !password || !confirmPassword || password === confirmPassword
+      ? null
+      : { passwordMismatch: true };
+  };
 
   ngOnInit(): void {
 
@@ -44,9 +74,12 @@ export class ResetPassword {
      * Form Validatyion
      */
     this.passresetForm = this.formBuilder.group({
-      password: ['', [Validators.required]],
+      password: ['', [
+        Validators.required,
+        Validators.pattern('(?=.*\\d)(?=.*[a-z])(?=.*[A-Z]).{8,}')
+      ]],
       cpassword: ['', [Validators.required]]
-    });
+    }, { validators: this.passwordMatchValidator });
 
     // Password Validation set
     var myInput = document.getElementById("password-input") as HTMLInputElement;
@@ -116,20 +149,73 @@ export class ResetPassword {
 
     // stop here if form is invalid
     if (this.passresetForm.invalid) {
+      this.passresetForm.markAllAsTouched();
       return;
     }
 
-    this.authservice.resetPassword(this.email, this.token, this.passresetForm.value.password, this.passresetForm.value.cpassword).subscribe(
-      (response) => {
-        this.authservice.logout();
-        // You can show a success message to the user here
-      },
-      (error) => {
-        console.error('Error sending password reset email:', error);
-        // You can show an error message to the user here
-      }
-    );
+    this.isSubmitting = true;
+    this.passwordReuseError = '';
+    this.confirmPasswordError = '';
+    this.formError = '';
 
+    this.authservice.resetPassword(
+      this.email,
+      this.token,
+      this.passresetForm.value.password,
+      this.passresetForm.value.cpassword
+    ).subscribe({
+      next: (response) => {
+        this.isSubmitting = false;
+        this.toastService.show(response.message, {
+          classname: 'bg-success text-white',
+          delay: 5000
+        });
+        this.authservice.logout();
+      },
+      error: (error: unknown) => {
+        this.handleResetError(error);
+      }
+    });
+
+  }
+
+  onPasswordChanged(): void {
+    this.passwordReuseError = '';
+    this.formError = '';
+  }
+
+  onConfirmPasswordChanged(): void {
+    this.confirmPasswordError = '';
+    this.formError = '';
+  }
+
+  private handleResetError(error: unknown): void {
+    this.isSubmitting = false;
+
+    if (error instanceof HttpErrorResponse) {
+      const body: unknown = error.error;
+
+      if (typeof body === 'object' && body !== null) {
+        const code = 'code' in body && typeof body.code === 'string' ? body.code : '';
+        const message = 'message' in body && typeof body.message === 'string' ? body.message : '';
+
+        if (code === 'PasswordAlreadyUsed') {
+          this.passwordReuseError = message || 'Choose a password you have not used before.';
+          return;
+        }
+
+        if (code === 'PasswordMismatch') {
+          this.confirmPasswordError = message || 'Passwords do not match.';
+          this.passresetForm.get('cpassword')?.markAsTouched();
+          return;
+        }
+
+        this.formError = message || 'Password reset failed. Please try again.';
+        return;
+      }
+    }
+
+    this.formError = 'Password reset failed. Please try again.';
   }
 
   /**
