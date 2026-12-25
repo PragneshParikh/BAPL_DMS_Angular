@@ -1,8 +1,11 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { DesignationModel } from '../../ViewModels/models/DesignationModel';
+import {
+  DesignationApplicability,
+  DesignationModel
+} from '../../ViewModels/models/DesignationModel';
 
 @Injectable({ providedIn: 'root' })
 export class DesignationService {
@@ -11,8 +14,11 @@ private baseUrl = `${environment.apiUrl}/designation`;
 
   constructor(private http: HttpClient) {}
 
-  get(): Observable<DesignationModel[]> {
-    return this.http.get<DesignationModel[]>(this.baseUrl);
+  get(applicableTo?: DesignationApplicability): Observable<DesignationModel[]> {
+    const params = applicableTo
+      ? new HttpParams().set('applicableTo', applicableTo)
+      : undefined;
+    return this.http.get<DesignationModel[]>(this.baseUrl, { params });
   }
 
   create(designation: DesignationModel): Observable<any> {

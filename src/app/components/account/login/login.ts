@@ -215,6 +215,7 @@ export class Login implements AfterViewInit, OnDestroy {
         this.menuService.loadMyAccess().subscribe({
           next: () => {
             this.isLoading = false;
+            sessionStorage.removeItem('prefixSetupPromptDismissed');
             this.redirectAfterLogin();
           }
           // no error branch needed — loadMyAccess() catches internally and always emits

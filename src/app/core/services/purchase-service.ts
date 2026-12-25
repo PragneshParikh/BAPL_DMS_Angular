@@ -3,6 +3,32 @@ import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { Observable } from 'rxjs';
 
+export interface PartsPoApprovalItem {
+  itemCode: string;
+  qty?: number | null;
+  rate?: number | null;
+  lineAmount?: number | null;
+  itemDescription?: string | null;
+}
+
+export interface PartsPoApprovalOrder {
+  poNumber: string;
+  poDate?: string | null;
+  customerCode?: string | null;
+  totalAmount?: number | null;
+  transactionType?: string | null;
+  locationName?: string | null;
+  ledgerName?: string | null;
+  approvalStatus?: string | null;
+  approvalReason?: string | null;
+  items: PartsPoApprovalItem[];
+}
+
+export interface PartsPoApprovalPage {
+  data: PartsPoApprovalOrder[];
+  totalRecords: number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -47,6 +73,33 @@ export class PurchaseService {
     params = params.set('orderType', orderType);
 
     return this.httpClient.get<any[]>(`${this.baseUrl}/PurchaseOrder/Polist`, { params });
+  }
+
+  getPartsPoApprovals(
+    pageIndex: number,
+    pageSize: number,
+    status: string,
+    filters: { fromDate?: string; toDate?: string; search?: string } = {}
+  ): Observable<PartsPoApprovalPage> {
+    let params = new HttpParams()
+      .set('pageIndex', pageIndex)
+      .set('pageSize', pageSize)
+      .set('status', status);
+    if (filters.fromDate) params = params.set('fromDate', filters.fromDate);
+    if (filters.toDate) params = params.set('toDate', filters.toDate);
+    if (filters.search) params = params.set('search', filters.search);
+    return this.httpClient.get<PartsPoApprovalPage>(`${this.baseUrl}/PurchaseOrder/approvals`, { params });
+  }
+
+  decidePartsPoApproval(
+    poNumber: string,
+    status: 'Approved' | 'Rejected',
+    reason?: string
+  ): Observable<void> {
+    return this.httpClient.put<void>(
+      `${this.baseUrl}/PurchaseOrder/approvals/decision`,
+      { poNumber, status, reason }
+    );
   }
 
   downloadPurchaseOrderExcel(filters: any): Observable<Blob> {

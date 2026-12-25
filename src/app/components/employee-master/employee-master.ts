@@ -15,6 +15,7 @@ import { DepartmentService } from '../../core/services/department';
 import { DesignationService } from '../../core/services/designation';
 import { RoleService } from '../../core/services/Deptrole';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { StorageService } from '../../core/services/storage';
 
 interface MenuAccessItem {
   subMenuId: number;
@@ -63,6 +64,7 @@ export class EmployeeMasterComponent implements OnInit {
   expandedAddForDept: { [dept: string]: boolean } = {};
   resolvingRoles: boolean = false;
   showPassword = false;
+  passwordEntryEnabled = false;
   showLocationPassword = false;
   hasSavedLocationPassword = false;
   locationDropdownOpen = false;
@@ -117,12 +119,40 @@ export class EmployeeMasterComponent implements OnInit {
     private departmentService: DepartmentService,
     private designationService: DesignationService,
     private roleService: RoleService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private storageService: StorageService
   ) { }
+
+  get isMagnemiteDealer(): boolean {
+    const companyName = this.dealerInfo?.compname ??
+      this.dealerInfo?.compName ??
+      this.dealerInfo?.Compname ??
+      this.storageService.getUser()?.compName ??
+      '';
+    return String(companyName).toLowerCase().includes('magnemite moto llp');
+  }
+
+  get availableDesignations(): any[] {
+    if (!this.isMagnemiteDealer) return this.designations;
+    const dealerDesignationNames = new Set([
+      'captain',
+      'vicecaptain',
+      'supervisor',
+      'salesexecutive',
+      'salesexecutives',
+      'serviceengineer'
+    ]);
+    return this.designations.filter(designation =>
+      dealerDesignationNames.has(
+        String(designation.designationName ?? '').toLowerCase().replace(/[^a-z]/g, '')
+      )
+    );
+  }
 
   ngOnInit(): void {
 
   this.locationCode = localStorage.getItem('locationCode');
+  this.passwordEntryEnabled = false;
 
   this.loadStates();
   this.loadCities();
@@ -310,7 +340,10 @@ export class EmployeeMasterComponent implements OnInit {
 
   loadDealerInfo(dealerCode: string): void {
     this.dealerMasterService.getByDealerCode(dealerCode).subscribe({
-      next: (response) => { this.dealerInfo = response; },
+      next: (response) => {
+        this.dealerInfo = response;
+        this.syncMagnemiteLocationLoginId();
+      },
       error: () => { this.dealerInfo = null; }
     });
   }
@@ -327,9 +360,36 @@ export class EmployeeMasterComponent implements OnInit {
         this.dealerInfo = response;
         this.employeeData.dealerCode = response.dealerCode ?? dealerCode;
         this.loadDealerLocations(response.dealerCode ?? dealerCode);
+        this.syncMagnemiteLocationLoginId();
       },
       error: () => this.loadDealerLocations(dealerCode)
     });
+  }
+
+  onEmployeeEmailChange(value: string): void {
+    this.employeeData.emailId = value;
+    this.syncMagnemiteLocationLoginId();
+  }
+
+  onCreateLoginChange(value: boolean): void {
+    this.employeeData.createLogin = value;
+    if (!value) {
+      this.employeeData.password = '';
+      this.errors.password = undefined;
+    }
+    this.passwordEntryEnabled = false;
+    this.syncMagnemiteLocationLoginId();
+  }
+
+  enablePasswordEntry(): void {
+    this.passwordEntryEnabled = true;
+  }
+
+  private syncMagnemiteLocationLoginId(): void {
+    if (!this.isMagnemiteDealer || this.selectedLocations.length === 0) return;
+    this.employeeData.createLogin = true;
+    this.employeeData.locationLoginId =
+      String(this.employeeData.emailId ?? '').trim().toLowerCase();
   }
 
   loadDealerLocations(
@@ -749,6 +809,17 @@ export class EmployeeMasterComponent implements OnInit {
           'Password must be at least 6 characters and include uppercase, lowercase, a digit, and a special character.';
         valid = false;
       }
+
+      if (this.isMagnemiteDealer) {
+        const email = String(d.emailId ?? '').trim().toLowerCase();
+        if (!d.createLogin || !email) {
+          this.errors.emailId = 'Employee Email ID is required for Magnemite dealer employees.';
+          valid = false;
+        } else if (locLoginId.toLowerCase() !== email) {
+          this.errors.locationLoginId = 'Location Login ID must match the Employee Email ID.';
+          valid = false;
+        }
+      }
     }
 
     if (!d.state) {
@@ -772,7 +843,10 @@ export class EmployeeMasterComponent implements OnInit {
 
     if (d.createLogin) {
       const email = String(d.emailId ?? '').trim();
-      if (email && !this.emailPattern.test(email)) {
+      if (!email) {
+        this.errors.emailId = 'Email ID is required to create a login account.';
+        valid = false;
+      } else if (!this.emailPattern.test(email)) {
         this.errors.emailId = 'Enter a valid email address.';
         valid = false;
       }
@@ -791,6 +865,7 @@ export class EmployeeMasterComponent implements OnInit {
           valid = false;
         }
       }
+
     }
 
     return valid;
@@ -825,6 +900,10 @@ export class EmployeeMasterComponent implements OnInit {
       const locPwdOk = !!locPwd && this.strongPasswordPattern.test(locPwd);
 
       if (!locLoginIdOk || !locPwdOk) return false;
+      if (this.isMagnemiteDealer &&
+          (!d.createLogin || locLoginId.toLowerCase() !== String(d.emailId ?? '').trim().toLowerCase())) {
+        return false;
+      }
     }
 
     if (d.createLogin) {
@@ -892,7 +971,9 @@ export class EmployeeMasterComponent implements OnInit {
       gender: this.employeeData.gender,
       mobile: this.employeeData.mobile,
 
-      emailId: this.employeeData.createLogin ? this.employeeData.emailId : null,
+      emailId: this.employeeData.createLogin
+        ? String(this.employeeData.emailId ?? '').trim().toLowerCase()
+        : null,
       password: this.employeeData.createLogin
         ? (this.employeeData.password || null)
         : null,
@@ -917,7 +998,11 @@ export class EmployeeMasterComponent implements OnInit {
       // location is selected. NOTE: for the "show existing password"
       // behavior to work, the backend must store this reversibly and
       // return it as plaintext on read — see the comment in ngOnInit.
-      locationLoginId: this.selectedLocations.length > 0 ? (this.employeeData.locationLoginId ?? null) : null,
+      locationLoginId: this.selectedLocations.length > 0
+        ? (this.isMagnemiteDealer
+          ? String(this.employeeData.emailId ?? '').trim().toLowerCase()
+          : (this.employeeData.locationLoginId ?? null))
+        : null,
       locationPasswordHash: this.selectedLocations.length > 0 ? (this.employeeData.locationPassword || null) : null,
 
       createdBy: 'admin',
@@ -941,7 +1026,7 @@ export class EmployeeMasterComponent implements OnInit {
         },
         error: (err) => {
           console.error('Update error', err);
-          alert('Failed to update employee');
+          alert(this.saveErrorMessage(err, 'Failed to update employee.'));
         }
       });
     } else {
@@ -952,10 +1037,16 @@ export class EmployeeMasterComponent implements OnInit {
         },
         error: (err) => {
           console.error('Save error', err);
-          alert('Failed to save employee');
+          alert(this.saveErrorMessage(err, 'Failed to save employee.'));
         }
       });
     }
+  }
+
+  private saveErrorMessage(error: any, fallback: string): string {
+    if (typeof error?.error?.message === 'string') return error.error.message;
+    if (typeof error?.error === 'string') return error.error;
+    return fallback;
   }
 
   private afterSave(): void {
@@ -994,7 +1085,7 @@ export class EmployeeMasterComponent implements OnInit {
   }
 
   loadDesignations(): void {
-    this.designationService.get().subscribe({
+    this.designationService.get('DealerEmployee').subscribe({
       next: (response: any[]) => {
         this.designations = response ?? [];
         this.syncDesignationSelection();
@@ -1067,6 +1158,7 @@ export class EmployeeMasterComponent implements OnInit {
     } else {
       this.selectedLocations = this.selectedLocations.filter(c => c !== code);
     }
+    this.syncMagnemiteLocationLoginId();
   }
 
   get allLocationsSelected(): boolean {
@@ -1100,5 +1192,6 @@ export class EmployeeMasterComponent implements OnInit {
       this.selectedLocations.length > 0
         ? this.selectedLocations[0]
         : '';
+    this.syncMagnemiteLocationLoginId();
   }
 }

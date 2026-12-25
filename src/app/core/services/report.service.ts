@@ -768,11 +768,13 @@ export class ReportService {
   // COMPARISON REPORT (Performa vs Sale Bill)
   // =====================================================
   getComparisonReport(
-    filter: ComparisonReportFilterModel
+    filter: ComparisonReportFilterModel,
+    menuId?: number
   ): Observable<ComparisonReportPagedResponse> {
     return this.http.post<ComparisonReportPagedResponse>(
       `${this.apiUrl}/comparison-report`,
-      filter
+      filter,
+      menuId === undefined ? {} : { headers: { 'X-Menu-Id': String(menuId) } }
     );
   }
 

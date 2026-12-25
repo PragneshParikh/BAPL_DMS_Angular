@@ -414,7 +414,8 @@
           }
           @for (ticket of tickets; track ticket.id) {
             @if (!detailTicketId) {
-            <tr [class.table-warning]="ticket.hasUnreadUpdates" (dblclick)="openTicketDetails(ticket)">
+            <tr [class.table-warning]="ticket.hasUnreadUpdates" (dblclick)="openTicketDetails(ticket)"
+              [style.cursor]="'pointer'" title="Double-click to view ticket details">
               <td class="fw-semibold">
                 <div class="support-ticket-number-cell">
                   <span>{{ ticket.ticketNumber }}</span>
@@ -903,7 +904,7 @@
                           <button type="button" class="btn btn-outline-warning" [disabled]="isSaving" (click)="reopen(ticket)">Reopen ticket</button>
                         </div>
                       }
-                      @if (canDealerClose(details)) {
+                      @if (canCloseTicket(details)) {
                         <div class="col-12">
                           <button type="button" class="btn btn-outline-danger" [disabled]="isSaving"
                             (click)="closeTicket(details)">Close ticket</button>

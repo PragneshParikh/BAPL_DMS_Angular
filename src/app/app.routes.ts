@@ -1,5 +1,6 @@
 //BAPL_DMS_Angular\src\app\app.routes.ts
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { LayoutComponent } from './layouts/layout.component';
 import { DealerMaster } from './components/dealer-master/dealer-master';
 import { DealerAccountMaster } from './components/dealer-account-master/dealer-account-master';
@@ -11,6 +12,7 @@ import { ItemMaster } from './components/Workshop/item-master/item-master';
 import { ItemmasterFG } from './components/Showroom/itemmaster-fg/itemmaster-fg';
 import { OemmodelMasterComponent } from './components/oemmodel-master/oemmodel-master';
 import { AuthGuard } from './core/guards/auth.guard';
+import { StorageService } from './core/services/storage';
 import { TaxCodeMasterComponent } from './components/taxcode-master/taxcode-master';
 import { HsnCodeMaster } from './components/hsn-code-master/hsn-code-master';
 import { Hsnwisetaxcode } from './components/hsnwisetaxcode/hsnwisetaxcode';
@@ -26,6 +28,7 @@ import { JobCardAddForm } from './components/job-card/job-card-addForm/job-card-
 import { AddVehicleSaleBill } from './components/vehicle-sale-bill/add-vehicle-sale-bill/add-vehicle-sale-bill';
 import { PartsPoList } from './components/parts-po-list/parts-po-list';
 import { PartsPo } from './components/parts-po/parts-po';
+import { PartsPoApproval } from './components/parts-po-approval/parts-po-approval';
 import { VehicleSaleBill } from './components/vehicle-sale-bill/vehicle-sale-bill';
 import { OemmodelWarranty } from './components/oemmodel-warranty/oemmodel-warranty';
 import { AddOemmodelWarranty } from './components/oemmodel-warranty/add-oemmodel-warranty/add-oemmodel-warranty';
@@ -112,6 +115,11 @@ import { B2BJobcard } from './components/b2b-jobcard/b2b-jobcard';
 import { AddB2BJobcard } from './components/b2b-jobcard/add-b2b-jobcard/add-b2b-jobcard';
 import {PartsD2D} from './components/parts-d2d/parts-d2d';
 import { PartsD2DTransactions } from './components/parts-d2d/parts-d2d-transactions';
+const partsPoApprovalGuard: CanActivateFn = () => {
+  const storage = inject(StorageService);
+  return storage.canViewPartsPoApproval() || inject(Router).createUrlTree(['/']);
+};
+
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./components/account/login/login').then(m => m.Login) },
   { path: 'forgot-password', loadComponent: () => import('./components/account/forgot-password/forgot-password').then(m => m.ForgotPassword) },
@@ -192,6 +200,13 @@ export const routes: Routes = [
       { path: 'parts-po-list', component: PartsPoList, data: [33] },
       { path: 'parts-po', component: PartsPo, data: [33] },
       { path: 'parts-po/:ponumber', component: PartsPo, data: [33] },
+      {
+        path: 'parts-po-approval/:ponumber',
+        component: PartsPo,
+        data: { 0: 0, approvalMode: true },
+        canActivate: [partsPoApprovalGuard]
+      },
+      { path: 'parts-po-approval', component: PartsPoApproval, data: [0], canActivate: [partsPoApprovalGuard] },
       { path: 'prefix', data: [26], loadComponent: () => import('./components/prefix-master/prefix-master').then(m => m.PrefixMaster) },
       { path: 'prefix/:id', data: [26], loadComponent: () => import('./components/prefix-master/prefix-master-details/prefix-master-details').then(m => m.PrefixMasterDetails) },
       { path: 'material-transfer', data: [29], loadComponent: () => import('./components/material-transfer/material-transfer').then(m => m.MaterialTransfer) },
