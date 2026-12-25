@@ -476,6 +476,19 @@ export class TopbarComponent implements OnInit, OnDestroy {
   }
 
   onSelectionChange(option: string) {
+    // 25.12.2026 employee logins: Support too opens only when he has a page there
+    if (option === 'Support' && this.menuService.isEmployeeLogin && !this.menuService.hasFullAccess) {
+      if (!this.menuService.canOpenModule(option)) {
+        Swal.fire({ icon: 'info', title: option, confirmButtonText: 'OK',
+          text: `You don't have any page rights in ${option}. Please contact your dealer / administrator.` });
+        return;
+      }
+      this.selectedOption = option;
+      this.menuService.filterMenu(option);
+      this.router.navigateByUrl(this.menuService.landingOf(option));
+      return;
+    }
+
     if (option === 'Support') {
       if (this.selectedOption !== option) {
         this.selectedOption = option;

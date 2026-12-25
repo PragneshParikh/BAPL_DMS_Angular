@@ -47,12 +47,22 @@ export class MenuService {
 
   private moduleKey(v: any): string { return (v ?? '').toString().toLowerCase().replace(/[^a-z]/g, ''); }
 
-  /** SuperAdmin / Admin see every tab and page - nothing below applies to them */
-  get hasFullAccess(): boolean { return this.storageService.hasFullAccessRole(); }
+  /** SuperAdmin / Admin see every tab and page - nothing below applies to them.
+   *  (Not hasFullAccessRole(): that also returns true for some employee logins.) */
+  get hasFullAccess(): boolean {
+    const r = this.moduleKey(this.storageService.getRole());
+    return r === 'superadmin' || r === 'admin';
+  }
 
-  /** employee logins (dealer employees, BG employees): only the pages they were given, no default dashboard */
-  private get isEmployeeLogin(): boolean {
-    return this.moduleKey(this.storageService.getRole()) === 'employee';
+  /** employee logins: only the pages they were given, no default dashboard.
+   *  The stored role of an employee is his category role (Service, Sales ...) or "Employee",
+   *  so the login data decides: an employee code without a BG employee code = dealer employee. */
+  get isEmployeeLogin(): boolean {
+    const r = this.moduleKey(this.storageService.getRole());
+    if (r === 'employee' || r === 'bgemployee') return true;
+    if (r === 'dealer' || this.hasFullAccess) return false;
+    const u: any = this.storageService.getUser?.() ?? {};
+    return !!u?.employeeCode && !u?.bgEmployeeCode;
   }
 
   /** links of the pages this login has in a module (sidebar menu from the API, already filtered by rights) */
@@ -72,9 +82,11 @@ export class MenuService {
     return out;
   }
 
-  /** can this login open the tab? (Support tickets stay open to everyone) */
+  /** can this login open the tab? Support tickets stay open to dealers / BG users; an employee needs a page in every tab */
   canOpenModule(module: string): boolean {
-    return this.hasFullAccess || this.moduleKey(module) === 'support' || this.pagesOf(module).length > 0;
+    if (this.hasFullAccess) return true;
+    if (this.moduleKey(module) === 'support' && !this.isEmployeeLogin) return true;
+    return this.pagesOf(module).length > 0;
   }
 
   /** where to go when the tab is opened: its dashboard if the login has it, else its first page */
@@ -91,7 +103,8 @@ export class MenuService {
   applyLanding(): void {
     if (this.hasFullAccess) return;
     let module = this.activeMenuModule;
-    const usable = (m: string) => this.moduleKey(m) !== 'support' && this.pagesOf(m).length > 0;
+    // employees: first tab with a page (ShowRoom, WorkShop, Account, Support); others never land on Support
+    const usable = (m: string) => (this.isEmployeeLogin || this.moduleKey(m) !== 'support') && this.pagesOf(m).length > 0;
     if (!usable(module)) {
       const first = MenuService.MODULES.find(usable);
       if (!first) return;   // no page at all - nothing to switch to

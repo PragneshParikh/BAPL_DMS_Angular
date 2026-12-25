@@ -771,7 +771,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
     // once the MenuMaster rows above are in place.
     const hasDashboard = this.hasRouteRecursive(filteredMenu, '/');
     // 25.12.2026 employee logins get no default Dashboard link - only the pages given to them
-    const isEmployeeLogin = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '') === 'employee';
+    const isEmployeeLogin = this.menuService.isEmployeeLogin;
     if (!hasDashboard && !isEmployeeLogin) {
       filteredMenu.splice(titleIndex + 1, 0, { id: -1, label: 'Dashboard', icon: 'ri-dashboard-3-line', link: '/' } as MenuItem);
     }
