@@ -12,6 +12,7 @@ import { VerticalComponent } from './vertical/vertical.component';
 import { TwoColumnComponent } from './two-column/two-column.component';
 import { EmployeeLayoutComponent } from './employee/employee-layout.component';
 import { StorageService } from '../core/services/storage';
+import { RightsDomGuard } from '../core/services/rights-dom-guard.service';
 
 @Component({
     selector: 'app-layout',
@@ -30,7 +31,8 @@ export class LayoutComponent implements OnInit {
 
   constructor(
     private store: Store<RootReducerState>,
-    private storage: StorageService
+    private storage: StorageService,
+    private rightsDom: RightsDomGuard
   ) { }
 
   isEmployeeLogin(): boolean {
@@ -38,6 +40,8 @@ export class LayoutComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // 25.12.2026 hide the action buttons the role has no right for, on every page
+    this.rightsDom.start();
     this.store.select('layout').subscribe((data) => {
       this.layoutType = data.LAYOUT;
       document.documentElement.setAttribute('data-layout', data.LAYOUT);

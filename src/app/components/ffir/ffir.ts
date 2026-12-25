@@ -35,7 +35,7 @@ interface PendingFFIRAttachment {
   styleUrl: './ffir.scss',
 })
 export class FFIR implements OnInit, OnDestroy {
-  readonly SUBMENU_ID = 23;
+  readonly SUBMENU_ID = 40;   // 25.12.2026 this page's own MenuMaster id (was 23)
   readonly B2B_SUBMENU_ID = 160;
   canCreate = false;
   canEdit = false;

@@ -211,7 +211,7 @@
                     required
                   >
                     <option value="">Select Designation</option>
-                    <option *ngFor="let designation of designations" [value]="designation.designationId">
+                    <option *ngFor="let designation of availableDesignations" [value]="designation.designationId">
                       {{ designation.designationName }}
                     </option>
                   </select>
@@ -422,8 +422,12 @@
                       [(ngModel)]="employeeData.locationLoginId"
                       name="locationLoginId"
                       autocomplete="off"
+                      [readonly]="isMagnemiteDealer"
                     />
                     <small *ngIf="errors.locationLoginId" class="text-danger">{{ errors.locationLoginId }}</small>
+                    <small *ngIf="isMagnemiteDealer" class="text-muted d-block mt-1">
+                      Use the same email ID as the employee login.
+                    </small>
                   </div>
 
                   <div class="col-md-4">
@@ -495,7 +499,9 @@
                   type="checkbox"
                   id="createLogin"
                   [(ngModel)]="employeeData.createLogin"
+                  (ngModelChange)="onCreateLoginChange($event)"
                   name="createLogin"
+                  [disabled]="isMagnemiteDealer && selectedLocations.length > 0"
                 />
                 <label class="form-check-label fw-semibold" for="createLogin">
                   Create Login Account
@@ -514,7 +520,8 @@
                     type="email"
                     class="form-control form-control-sm"
                     [class.is-invalid]="errors.emailId"
-                    [(ngModel)]="employeeData.emailId"
+                    [ngModel]="employeeData.emailId"
+                    (ngModelChange)="onEmployeeEmailChange($event)"
                     name="emailId"
                     autocomplete="off"
                   />
@@ -529,8 +536,10 @@
                       class="form-control form-control-sm"
                       [class.is-invalid]="errors.password"
                       [(ngModel)]="employeeData.password"
-                      name="password"
+                      name="employeeAccountPassword"
                       autocomplete="new-password"
+                      [readonly]="!passwordEntryEnabled"
+                      (focus)="enablePasswordEntry()"
                       [placeholder]="isEditMode ? 'Enter new password to change' : 'Enter password'"
                     />
 
@@ -547,6 +556,9 @@
                   <small *ngIf="errors.password" class="text-danger">{{ errors.password }}</small>
                   <small *ngIf="isEditMode" class="text-muted d-block mt-1">
                     Leave blank to keep the existing password.
+                  </small>
+                  <small *ngIf="!isEditMode" class="text-muted d-block mt-1">
+                    Enter a password for a new login. Leave blank only when reusing an existing account.
                   </small>
                 </div>
 
@@ -801,7 +813,11 @@
           <!-- BUTTONS -->
           <!-- ================================================= -->
 
-          <div class="text-end mt-2">
+          <div class="alert alert-danger py-2 px-3 small mb-2" *ngIf="submitTried && formErrorList.length">
+              <b>Please fix before saving:</b>
+              <ul class="mb-0 ps-3"><li *ngFor="let e of formErrorList">{{ e }}</li></ul>
+            </div>
+            <div class="text-end mt-2">
 
             <button type="button" class="btn btn-secondary btn-sm px-3 py-1 me-2" (click)="backToList()">
               <i class="ri-close-line me-1"></i>
@@ -812,7 +828,7 @@
               type="submit"
               class="btn btn-primary btn-sm px-3 py-1"
               *ngIf="(!isEditMode && canCreate) || (isEditMode && canEdit)"
-              [disabled]="!isFormValid || resolvingRoles"
+              [disabled]="resolvingRoles"
             >
               <i *ngIf="!resolvingRoles" class="ri-save-line me-1"></i>
               {{ resolvingRoles ? 'Saving...' : (isEditMode ? 'Update' : 'Save') }}

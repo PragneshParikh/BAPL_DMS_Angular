@@ -1,0 +1,169 @@
+<!-- src\app\components\employee-rights\employee-rights.html  (25.12.2026) -->
+<div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent">
+  <div>
+    <h4 class="mb-sm-0">Dealer Employee Rights</h4>
+    <span class="text-muted small">Pages and buttons each employee may use after login - only what {{ isSuperAdmin ? 'the dealer has' : 'you have' }} can be given</span>
+  </div>
+</div>
+
+@if (error) { <div class="alert alert-warning py-2"><i class="ri-error-warning-line me-1"></i>{{ error }}</div> }
+
+<div class="row g-3">
+  <!-- left: dealer, location, employees -->
+  <div class="col-xl-3 col-lg-4">
+    <div class="card er-card mb-0">
+      <div class="card-body">
+        @if (isSuperAdmin) {
+          <label class="form-label er-label">Dealer</label>
+          <ng-select class="ng-select-sm er-select mb-3" [items]="dealers" bindLabel="label" bindValue="dealerCode"
+                     [(ngModel)]="dealerCode" (ngModelChange)="onDealer()" [searchable]="true" [clearable]="true"
+                     [virtualScroll]="true" placeholder="Search dealer code or name…" notFoundText="No dealer found"></ng-select>
+        }
+        <label class="form-label er-label">Location</label>
+        <ng-select class="ng-select-sm er-select mb-3" [items]="locationItems" bindLabel="label" bindValue="code"
+                   [(ngModel)]="locationCode" (ngModelChange)="onLocation()" [searchable]="true" [clearable]="true"
+                   [disabled]="isSuperAdmin && !dealerCode" placeholder="All locations - search code or name…" notFoundText="No location found"></ng-select>
+
+        <label class="form-label er-label d-flex justify-content-between">
+          <span>Employees</span>
+          @if (selectedIds.length) { <span class="text-primary">{{ selectedIds.length }} selected</span> }
+        </label>
+        <div class="er-search mb-2"><i class="ri-search-line"></i>
+          <input class="form-control form-control-sm" placeholder="Search code, name…" [(ngModel)]="empSearch">
+        </div>
+        <div class="er-emps">
+          @for (e of filteredEmployees; track e.employeeId) {
+            <label class="er-emp" [class.on]="isSelected(e)" [class.inactive]="!e.isActive">
+              <input type="checkbox" class="form-check-input" [checked]="isSelected(e)" (change)="toggleEmployee(e)">
+              <span class="er-emp-text">
+                <b>{{ e.name || e.employeeCode }}</b>
+                <small>{{ e.employeeCode }} · {{ e.locationCode || '—' }}{{ e.designation ? ' · ' + e.designation : '' }}</small>
+              </span>
+              @if (e.hasOwnRights) { <span class="badge bg-primary-subtle text-primary" title="Has own rights">Own</span> }
+              @if (!e.canLogin) { <span class="badge bg-warning-subtle text-warning" title="No location login yet">No login</span> }
+            </label>
+          } @empty {
+            <div class="text-muted small text-center py-4">{{ isSuperAdmin && !dealerCode ? 'Select a dealer.' : 'No employees here.' }}</div>
+          }
+        </div>
+        @if (selectedIds.length > 1) {
+          <div class="small text-muted mt-2">Showing rights of <b>{{ employeeName(selectedIds[0]) }}</b>; Save gives the same rights to all {{ selectedIds.length }}.</div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- right: rights grid -->
+  <div class="col-xl-9 col-lg-8">
+    <div class="card er-card mb-0">
+      <div class="card-header er-head">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h5 class="mb-0">{{ selectedIds.length ? employeeName(selectedIds[0]) : 'Select an employee' }}</h5>
+          @if (selectedIds.length) {
+            <span class="badge" [class]="hasOwnRights ? 'bg-primary-subtle text-primary' : 'bg-light text-muted'">
+              {{ hasOwnRights ? 'Own rights' : 'Uses location role' }}</span>
+            <span class="small text-muted">{{ assignedTotal }} page(s) · {{ changedCount }} change(s)</span>
+          }
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          @if (groups.length) {
+            @if (modules.length > 1) {
+              <select class="form-select form-select-sm er-mod-select" [(ngModel)]="moduleFilter" title="Module">
+                <option value="">All modules{{ assignedOnly ? ' (' + assignedTotal + ')' : '' }}</option>
+                @for (m of modules; track m) { <option [value]="m">{{ modLabel(m) }} ({{ moduleCount(m) }})</option> }
+              </select>
+            }
+            <div class="form-check form-switch mb-0 er-switch">
+              <input class="form-check-input" type="checkbox" id="erAssignedOnly" [(ngModel)]="assignedOnly" (ngModelChange)="onAssignedOnly()">
+              <label class="form-check-label" for="erAssignedOnly">Assigned only</label>
+            </div>
+          }
+          <div class="er-search"><i class="ri-search-line"></i>
+            <input class="form-control form-control-sm" placeholder="Search page…" [(ngModel)]="pageSearch">
+          </div>
+          @if (groups.length) {
+            <button class="btn btn-light btn-sm er-icon-btn" type="button" (click)="expandAll(true)" title="Expand all" data-rights-skip><i class="ri-expand-up-down-line"></i></button>
+            <button class="btn btn-light btn-sm er-icon-btn" type="button" (click)="expandAll(false)" title="Collapse all" data-rights-skip><i class="ri-contract-up-down-line"></i></button>
+          }
+          <button class="btn btn-light btn-sm border" (click)="undo()" [disabled]="!changedCount" data-rights-skip><i class="ri-arrow-go-back-line me-1"></i>Undo</button>
+          @if (hasOwnRights) {
+            <button class="btn btn-outline-danger btn-sm" (click)="resetToRole()" data-rights-skip><i class="ri-user-unfollow-line me-1"></i>Use location role</button>
+          }
+          <button class="btn btn-primary btn-sm" (click)="save()" [disabled]="!selectedIds.length || saving" data-rights-skip>
+            <i class="ri-save-3-line me-1"></i>{{ saving ? 'Saving…' : 'Save' }}</button>
+        </div>
+      </div>
+      <div class="card-body p-0" data-rights-skip>
+        @if (loading) { <div class="text-center text-muted py-5">Loading…</div> }
+        @else if (!selectedIds.length) { <div class="text-center text-muted py-5">Pick a location and an employee on the left.</div> }
+        @else if (!groups.length) { <div class="text-center text-muted py-5">{{ isSuperAdmin ? 'This dealer has' : 'You have' }} no pages to give. SuperAdmin assigns them in Role Menu Rights.</div> }
+        @else {
+          <div class="table-responsive er-table-wrap">
+            <table class="table align-middle mb-0 er-table">
+              <thead>
+                <tr>
+                  <th>Page</th>
+                  @for (c of columns; track c.bit) {
+                    <th class="text-center er-bit">
+                      <label class="er-col"><input type="checkbox" class="form-check-input" [checked]="isColumnFull(c.bit)" (change)="toggleColumn(c.bit)"><span>{{ c.label }}</span></label>
+                    </th>
+                  }
+                  @if (anyExtras) { <th class="er-extras-head">Page buttons</th> }
+                  <th class="text-center er-bit">All</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (!visibleGroups.length) {
+                  <tr><td [attr.colspan]="columns.length + (anyExtras ? 3 : 2)" class="text-center text-muted py-4">
+                    {{ assignedOnly ? 'No pages assigned to this employee yet' : 'No page matches' }}{{ moduleFilter ? ' in ' + modLabel(moduleFilter) : '' }}.</td></tr>
+                }
+                @for (g of visibleGroups; track g.menuId + g.menuName) {
+                  <tr class="er-group" (click)="g.expanded = !g.expanded">
+                    <td><i [class]="g.expanded ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'"></i> <b>{{ g.menuName }}</b>
+                      <span class="er-count">{{ assigned(g) }}/{{ g.subMenus.length }}</span></td>
+                    <td [attr.colspan]="columns.length + (anyExtras ? 1 : 0)"></td>
+                    <td class="text-center" (click)="$event.stopPropagation()">
+                      <input type="checkbox" class="form-check-input" [checked]="isGroupFull(g)" (change)="toggleGroup(g)">
+                    </td>
+                  </tr>
+                  @if (g.expanded) {
+                    @for (p of visiblePages(g); track p.subMenuId) {
+                      <tr [class.er-changed]="isChanged(p)">
+                        <td class="er-page">
+                          <span class="er-page-name">{{ p.menuName }}
+                            @if (p.moduleName) { <span class="er-mod" [ngClass]="'er-mod-' + modKey(p.moduleName)">{{ modLabel(p.moduleName) }}</span> }
+                          </span>
+                          <span class="er-page-sub">{{ p.pathName }}</span>
+                        </td>
+                        @for (c of columns; track c.bit) {
+                          <td class="text-center">
+                            @if (allows(p, c.bit)) {
+                              <input type="checkbox" class="form-check-input" [checked]="has(p, c.bit)" (change)="toggle(p, c.bit)">
+                            } @else { <span class="text-muted">–</span> }
+                          </td>
+                        }
+                        @if (anyExtras) {
+                          <td class="er-extras">
+                            <div class="er-chips">
+                              @for (x of p.extras; track x.bit) {
+                                <label class="er-chip" [class.on]="has(p, x.bit)">
+                                  <input type="checkbox" [checked]="has(p, x.bit)" (change)="toggle(p, x.bit)">
+                                  <i [class]="has(p, x.bit) ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'"></i><span>{{ x.label }}</span>
+                                </label>
+                              } @empty { <span class="text-muted">–</span> }
+                            </div>
+                          </td>
+                        }
+                        <td class="text-center"><input type="checkbox" class="form-check-input" [checked]="isRowFull(p)" (change)="toggleRow(p)"></td>
+                      </tr>
+                    }
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>

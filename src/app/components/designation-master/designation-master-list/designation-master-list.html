@@ -34,7 +34,7 @@
                 <th style="width: 60px;">#</th>
                 <th>Designation Name</th>
                 <th>Abbreviation</th>
-             
+                <th>Applicable To</th>
                 <th style="width: 120px;">Status</th>
                 <th style="width: 140px;" class="text-center">Action</th>
               </tr>
@@ -44,7 +44,7 @@
                 <td>{{ i + 1 }}</td>
                 <td>{{ desig.designationName }}</td>
                 <td>{{ desig.abbreviation }}</td>
-                
+                <td>{{ applicabilityLabel(desig.applicableTo) }}</td>
                 <td>
                   <span class="badge" [ngClass]="desig.isActive ? 'bg-success' : 'bg-secondary'">
                     {{ desig.isActive ? 'Active' : 'Inactive' }}
@@ -57,7 +57,7 @@
               </tr>
 
               <tr *ngIf="filteredList.length === 0">
-                <td colspan="5" class="text-center text-muted py-3">No designations found.</td>
+                <td colspan="6" class="text-center text-muted py-3">No designations found.</td>
               </tr>
             </tbody>
           </table>

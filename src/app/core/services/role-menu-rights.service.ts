@@ -11,7 +11,8 @@
 //        Server re-derives MenuId from MenuMaster and removes duplicate rows.
 // Roles list: GET {apiUrl}/role (RoleService.getRoles)
 //
-// Permission bitmask: View=1, Create=2, Edit=4, Delete=8, Print/Download=16 (31 = all)
+// Permission bitmask: View=1, Create=2, Edit=4, Delete=8, Print=16, 25.12.2026: Export=32, Import=64, Approve=128,
+// Reject=256, Job Search=512, Dispatch=1024, Verify=2048. Each page offers only its own actions (GET action-catalog).
 // ---------------------------------------------------------------------------
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -58,6 +59,14 @@ export interface EmployeeMatrix {
   groups: RoleMenuGroup[];
 }
 
+/** 25.12.2026 action-level rights */
+export interface ActionCatalog {
+  actions: { bit: number; key: string; label: string }[];
+  /** actions of a page that is not in the catalog */
+  defaultMask: number;
+  pages: { subMenuId: number; path: string; mask: number; extras?: { bit: number; label: string }[] }[];
+}
+
 export interface ApiResult {
   success: boolean;
   message: string;
@@ -68,6 +77,11 @@ export class RoleMenuRightsService {
   private baseUrl = `${environment.apiUrl}/menu-rights/role`;
 
   constructor(private http: HttpClient) {}
+
+  /** 25.12.2026 every action, and per page the actions it really has (API: GET menu-rights/action-catalog) */
+  getActionCatalog(): Observable<ActionCatalog> {
+    return this.http.get<ActionCatalog>(`${environment.apiUrl}/menu-rights/action-catalog`);
+  }
 
   getMatrix(roleId: string): Observable<RoleMenuGroup[]> {
     return this.http.get<RoleMenuGroup[]>(`${this.baseUrl}/${encodeURIComponent(roleId)}`);

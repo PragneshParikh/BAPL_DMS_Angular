@@ -129,3 +129,26 @@ $brand: #6366f1;
 .rmr-subpage .rmr-page { padding-left: 3.6rem !important; }
 .rmr-sub-icon { color: #94a3b8; margin-right: .25rem; }
 .rmr-sub-note { font-size: .75rem; color: #94a3b8; font-style: italic; }
+
+/* 25.12.2026 "Page buttons" column: this page's own buttons as tick chips */
+.rmr-extras-head { min-width: 240px; text-align: left; }
+.rmr-extras { min-width: 240px; padding-top: .45rem !important; padding-bottom: .45rem !important; }
+.rmr-chips { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.rmr-chip {
+  display: inline-flex; align-items: center; gap: .3rem; margin: 0;
+  padding: .2rem .6rem; border: 1px solid #dfe3ec; border-radius: 999px;
+  background: #fff; color: #495057; font-size: .75rem; font-weight: 500; line-height: 1.3;
+  cursor: pointer; user-select: none; white-space: nowrap; transition: all .15s ease;
+  input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+  i { font-size: .9rem; color: #adb5bd; }
+  &:hover { border-color: var(--vz-primary, #405189); color: var(--vz-primary, #405189); }
+  &.on {
+    border-color: var(--vz-primary, #405189); background: rgba(64, 81, 137, .1); color: var(--vz-primary, #405189);
+    i { color: var(--vz-primary, #405189); }
+  }
+  &:focus-within { box-shadow: 0 0 0 .15rem rgba(64, 81, 137, .25); }
+}
+:host-context([data-bs-theme="dark"]) .rmr-chip {
+  background: #212529; border-color: #32383e; color: #ced4da;
+  &.on { background: rgba(99, 102, 241, .18); color: #a5b4fc; border-color: #6366f1; i { color: #a5b4fc; } }
+}

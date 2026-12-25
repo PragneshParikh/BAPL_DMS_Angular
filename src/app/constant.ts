@@ -151,6 +151,8 @@ export const ModuleTypes = [
     { name: 'counter_bill', moduleName: 'Counter Bill', isAdmin: false },
     { name: 'free_service_claim_invoice', moduleName: 'Free Service Claim Invoice', isAdmin: true },
     { name: 'warranty_claim_invoice', moduleName: 'Warranty Claim Invoice', isAdmin: true },
+    { name: 'wclaim_prefix', moduleName: 'Warranty Job Card Claim', isAdmin: true },
+    { name: 'wpack_prefix', moduleName: 'Warranty Packaging', isAdmin: true },
     { name: 'free_service_claim', moduleName: 'Free Service Claim', isAdmin: true },
     { name: 'ffir_prefix', moduleName: 'FFIR', isAdmin: true },
     { name: 'purchase_order', moduleName: 'Purchase Order', isAdmin: false },

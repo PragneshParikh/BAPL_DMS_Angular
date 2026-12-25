@@ -432,7 +432,7 @@
             </div>
           </div>
           <div class="col-auto">
-            <button type="button" class="btn btn-primary btn-sm"
+            <button type="button" class="btn btn-primary btn-sm" data-right="Email Estimate"
               (click)="onEmailEstimate()"
               [disabled]="isSendingEstimate || form.get('estimateEmail')?.invalid">
               <span *ngIf="isSendingEstimate" class="spinner-border spinner-border-sm me-1"></span>

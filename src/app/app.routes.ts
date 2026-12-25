@@ -1,5 +1,6 @@
 //BAPL_DMS_Angular\src\app\app.routes.ts
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
 import { LayoutComponent } from './layouts/layout.component';
 import { DealerMaster } from './components/dealer-master/dealer-master';
 import { DealerAccountMaster } from './components/dealer-account-master/dealer-account-master';
@@ -11,6 +12,7 @@ import { ItemMaster } from './components/Workshop/item-master/item-master';
 import { ItemmasterFG } from './components/Showroom/itemmaster-fg/itemmaster-fg';
 import { OemmodelMasterComponent } from './components/oemmodel-master/oemmodel-master';
 import { AuthGuard } from './core/guards/auth.guard';
+import { StorageService } from './core/services/storage';
 import { TaxCodeMasterComponent } from './components/taxcode-master/taxcode-master';
 import { HsnCodeMaster } from './components/hsn-code-master/hsn-code-master';
 import { Hsnwisetaxcode } from './components/hsnwisetaxcode/hsnwisetaxcode';
@@ -26,6 +28,7 @@ import { JobCardAddForm } from './components/job-card/job-card-addForm/job-card-
 import { AddVehicleSaleBill } from './components/vehicle-sale-bill/add-vehicle-sale-bill/add-vehicle-sale-bill';
 import { PartsPoList } from './components/parts-po-list/parts-po-list';
 import { PartsPo } from './components/parts-po/parts-po';
+import { PartsPoApproval } from './components/parts-po-approval/parts-po-approval';
 import { VehicleSaleBill } from './components/vehicle-sale-bill/vehicle-sale-bill';
 import { OemmodelWarranty } from './components/oemmodel-warranty/oemmodel-warranty';
 import { AddOemmodelWarranty } from './components/oemmodel-warranty/add-oemmodel-warranty/add-oemmodel-warranty';
@@ -112,6 +115,11 @@ import { B2BJobcard } from './components/b2b-jobcard/b2b-jobcard';
 import { AddB2BJobcard } from './components/b2b-jobcard/add-b2b-jobcard/add-b2b-jobcard';
 import {PartsD2D} from './components/parts-d2d/parts-d2d';
 import { PartsD2DTransactions } from './components/parts-d2d/parts-d2d-transactions';
+const partsPoApprovalGuard: CanActivateFn = () => {
+  const storage = inject(StorageService);
+  return storage.canViewPartsPoApproval() || inject(Router).createUrlTree(['/']);
+};
+
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./components/account/login/login').then(m => m.Login) },
   { path: 'forgot-password', loadComponent: () => import('./components/account/forgot-password/forgot-password').then(m => m.ForgotPassword) },
@@ -180,9 +188,9 @@ export const routes: Routes = [
       { path: 'dealer-ledger', data: [0], loadComponent: () => import('./components/dealer-ledger/dealer-ledger').then(m => m.DealerLedger) },
       { path: 'delivery-certificate', data: [22], loadComponent: () => import('./components/Reports/delivery-certificate/delivery-certificate').then(m => m.DeliveryCertificate) },
       { path: 'stock-report', data: [41], loadComponent: () => import('./components/stock-reports/stock-report').then(m => m.StockReportComponent) },
-      { path: 'add-local-parts', data: [0], loadComponent: () => import('./components/local-parts/add-local-parts').then(m => m.AddLocalParts) },
-      { path: 'workshop/add-local-parts', data: [0], loadComponent: () => import('./components/local-parts/add-local-parts').then(m => m.AddLocalParts) },
-      { path: 'add-local-parts-transactions', data: [0], loadComponent: () => import('./components/local-parts/local-parts-transactions').then(m => m.LocalPartsTransactions) },
+      { path: 'add-local-parts', data: [153], loadComponent: () => import('./components/local-parts/add-local-parts').then(m => m.AddLocalParts) },
+      { path: 'workshop/add-local-parts', data: [153], loadComponent: () => import('./components/local-parts/add-local-parts').then(m => m.AddLocalParts) },
+      { path: 'add-local-parts-transactions', data: [153], loadComponent: () => import('./components/local-parts/local-parts-transactions').then(m => m.LocalPartsTransactions) },
       { path: 'job-card-report', data: [42], loadComponent: () => import('./components/Reports/job-report/job-report').then(m => m.JobReportComponent) },
       { path: 'job-card', component: JobCard, data: [23] },
       { path: 'job-card-addForm/:test', component: JobCardAddForm, data: [23] },
@@ -192,6 +200,13 @@ export const routes: Routes = [
       { path: 'parts-po-list', component: PartsPoList, data: [33] },
       { path: 'parts-po', component: PartsPo, data: [33] },
       { path: 'parts-po/:ponumber', component: PartsPo, data: [33] },
+      {
+        path: 'parts-po-approval/:ponumber',
+        component: PartsPo,
+        data: { 0: 0, approvalMode: true },
+        canActivate: [partsPoApprovalGuard]
+      },
+      { path: 'parts-po-approval', component: PartsPoApproval, data: [0], canActivate: [partsPoApprovalGuard] },
       { path: 'prefix', data: [26], loadComponent: () => import('./components/prefix-master/prefix-master').then(m => m.PrefixMaster) },
       { path: 'prefix/:id', data: [26], loadComponent: () => import('./components/prefix-master/prefix-master-details/prefix-master-details').then(m => m.PrefixMasterDetails) },
       { path: 'material-transfer', data: [29], loadComponent: () => import('./components/material-transfer/material-transfer').then(m => m.MaterialTransfer) },
@@ -334,6 +349,8 @@ export const routes: Routes = [
       { path: 'menu-right', component: MenuRight, data:[124]},
       // Role-wise Menu Rights (RoleWiseMenuRights) - data:[15] = MenuMaster 'Role Menu Rights'
       { path: 'role-menu-rights', component: RoleMenuRights, data: [15] },
+      // 25.12.2026 Employee Rights: SuperAdmin / dealer give each dealer employee his pages and buttons (API checks who may)
+      { path: 'employee-rights', data: [189], loadComponent: () => import('./components/employee-rights/employee-rights').then(m => m.EmployeeRights) },
       //{ path: 'role-menu-rights', data: [15], loadComponent: () => import('./components/role-menu-rights/role-menu-rights').then(m => m.RoleMenuRights) }
       { path: 'dealer-analytics', data: [133], loadComponent: () => import('./components/dashboard/dealer-analytics/dealer-analytics').then(m => m.DealerAnalytics) },
       { path: 'sales-analytics', data: [134], loadComponent: () => import('./components/dashboard/sales-analytics/sales-analytics').then(m => m.SalesAnalytics) },
@@ -376,7 +393,7 @@ export const routes: Routes = [
       {path: 'new-zero-hours',data: [159],loadComponent: () =>import('./components/Reports/new-zero-hours/new-zero-hours').then(m => m.NewZeroHoursComponent)},
       { path: 'job-data', data: [148], loadComponent: () => import('./components/Reports/job-data/job-data').then(m => m.JobData) },
       { path: 'jobcard-servicehistory-import', data: [146], loadComponent: () => import('./components/jobcard-servicehistory-import/jobcard-servicehistory-import').then(m => m.JobcardServicehistoryImport) },
-      { path: 'stock-adjustment', component: StockAdjustment, data: [136] },
+      { path: 'stock-adjustment', component: StockAdjustment, data: [85] },   // 25.12.2026 MenuMaster id 85 (136 is Stock Adjustment Report)
       { path: 'stock-bill-list', component: StockBillListComponent, data: [136] },
       { path: 'stock-adjustment-report', component: StockAdjustmentReport, data: [136] },
       { path: 'parts-d2d', data: [156], loadComponent: () => import('./components/parts-d2d/parts-d2d').then(m => m.PartsD2D) },

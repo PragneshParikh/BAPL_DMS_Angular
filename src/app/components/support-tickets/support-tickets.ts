@@ -169,9 +169,7 @@ export class SupportTickets implements OnInit, OnDestroy {
     this.isAdmin = role === 'admin' || role === 'superadmin';
     this.isEmployee = role === 'employee';
     this.isDealer = role === 'dealer';
-    const today = this.getTodayDate();
-    this.filterFromDate = today;
-    this.filterToDate = today;
+    this.setDefaultDateRange();
     this.loadPage();
   }
 
@@ -342,17 +340,18 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   resetFilters(): void {
-    const today = this.getTodayDate();
     this.filterDealerCode = '';
-    this.filterFromDate = today;
-    this.filterToDate = today;
+    this.setDefaultDateRange();
     this.filterSearchTerm = '';
     this.applyFilters();
   }
 
-  private getTodayDate(): string {
+  private setDefaultDateRange(): void {
     const today = new Date();
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    this.filterFromDate = `${year}-${month}-01`;
+    this.filterToDate = `${year}-${month}-${String(today.getDate()).padStart(2, '0')}`;
   }
 
   async exportExcel(): Promise<void> {
@@ -944,8 +943,8 @@ export class SupportTickets implements OnInit, OnDestroy {
     return status === 'Completed' ? 'Resolved' : status;
   }
 
-  canDealerClose(ticket: SupportTicket): boolean {
-    return !this.isDealerChallan(ticket) && !this.isAdmin && !this.isSupportAgent &&
+  canCloseTicket(ticket: SupportTicket): boolean {
+    return !this.isDealer && !this.isDealerChallan(ticket) && !this.isAdmin && !this.isSupportAgent &&
       (ticket.status === 'Open' || ticket.status === 'Assigned');
   }
 

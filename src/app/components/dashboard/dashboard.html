@@ -19,12 +19,6 @@
 <!-- 02.12.2026 Financial Year starts on "Select"; default period = this month -->
 <app-db-filter [from]="from" [to]="to" [loading]="loading" [showSelect]="true" (rangeChange)="onRange($event)"></app-db-filter>
 
-@if (anyFailed && !isWorkshop) {
-  <div class="alert alert-warning py-2">
-    <i class="ri-error-warning-line me-1"></i>Some figures could not be loaded. Showing what is available — click Refresh to retry.
-  </div>
-}
-
 @if (isWorkshop) {
 <!-- 19.12.2026 WorkShop tab: job cards (Historical = Zero Hours Job Data, B2C = /job-card, B2B = /b2bjobcards) -->
 @if (wsFailed) {

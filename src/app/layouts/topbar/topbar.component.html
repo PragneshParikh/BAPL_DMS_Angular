@@ -61,6 +61,7 @@
                                 <div class="tb-search-empty">
                                     <i class="ri-search-eye-line"></i>
                                     @if (searchLoading) { Loading menus… }
+                                    @else if (searchError) { {{ searchError }} }
                                     @else { No page matches "{{ searchTerm }}". }
                                 </div>
                             }
@@ -161,7 +162,7 @@
                     </div>
                 </div>
 
-                <div *ngIf="!isDealer" ngbDropdown [autoClose]="false"
+                <div ngbDropdown [autoClose]="false"
                     class="dropdown topbar-head-dropdown ms-1 header-item">
                     <button type="button" ngbDropdownToggle
                         class="btn btn-icon btn-topbar material-shadow-none btn-ghost-secondary rounded-circle btn-sm notification-bell-button"
@@ -685,6 +686,12 @@
                         <div class="tb-profile-row" *ngIf="profileEmployeeCode">
                             <span>{{ userData?.bgEmployeeCode ? 'BG Employee Code' : 'Employee Code' }}</span>
                             <b>{{ profileEmployeeCode }}</b>
+                        </div>
+                        <div class="tb-profile-row" *ngIf="userData?.isMagnemiteDealerEmployee && profileDealerDetails">
+                            <span>Dealer</span><b>{{ profileDealerDetails }}</b>
+                        </div>
+                        <div class="tb-profile-row" *ngIf="userData?.isMagnemiteDealerEmployee && profileLocationDetails">
+                            <span>Dealer Location</span><b>{{ profileLocationDetails }}</b>
                         </div>
                         <!-- 03.12.2026 multi-dealer login: pages work for one dealer at a time -->
                         <div class="tb-profile-row" *ngIf="profileCodes.length > 1">

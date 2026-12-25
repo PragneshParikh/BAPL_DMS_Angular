@@ -11,8 +11,8 @@
 //   Download (16)- "Export" / "Excel" / "Download" / "Print" / "PDF" buttons (every page)
 //
 // The page is identified the same way AuthGuard does it: the route's data[0] (SubMenuId).
-// SuperAdmin / Admin always see everything. Everyone else (Dealer, BG Employee, location logins)
-// follows the rights saved at login (localStorage "menuRights", combined if a page has several rows).
+// SuperAdmin / Admin and dealer employee logins are handled outside Role Menu Rights. Dealer and BG employee logins
+// follow the rights saved at login (localStorage "menuRights", combined if a page has several rows).
 //
 // Entry pages (/add, /edit, ...addForm, /:id) are not touched for Add / Edit / Delete: there those words
 // mean form rows (e.g. "Add complaint", "remove part"), and opening the page is already checked by AuthGuard.
@@ -75,7 +75,8 @@ export class ActionPermissionService {
 
   private permission(): number {
     const role = (this.storage.getRole() || '').toLowerCase().trim();
-    if (!role || this.storage.hasFullAccessRole()) return 31;
+    if (this.storage.hasFullAccessRole()) return 31;
+    if (!role) return 0;
     const id = this.currentSubMenuId();
     if (!id) return 31;                       // dashboard / pages without a SubMenuId
     const rights = this.storage.getMenuRights() || [];

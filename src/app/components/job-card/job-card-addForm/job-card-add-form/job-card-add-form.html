@@ -237,7 +237,7 @@
                       [(ngModel)]="selectedChassis" (input)="filterChassis()" (focus)="filterChassis()"
                       (blur)="hideChassisDropdown()"
                       (keyup.enter)="onChassisInputEnter($event)">
-                    <button type="button" class="btn btn-outline-secondary" (click)="openGlobalChassisSearch(globalChassisSearchModal)"
+                    <button type="button" class="btn btn-outline-secondary" data-right="Search chassis across all dealers" (click)="openGlobalChassisSearch(globalChassisSearchModal)"
                       title="Search chassis across all dealers">
                       <i class="ri-search-line"></i>
                     </button>

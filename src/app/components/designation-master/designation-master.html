@@ -28,8 +28,20 @@
                 [(ngModel)]="formData.abbreviation" name="abbreviation">
             </div>
 
-            <!-- Department -->
+            <!-- Employee applicability -->
             <div class="col-md-3">
+              <label>Applicable To <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm"
+                [(ngModel)]="formData.applicableTo" name="applicableTo"
+                (ngModelChange)="onApplicabilityChange()" required>
+                <option *ngFor="let option of applicabilityOptions" [ngValue]="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+            </div>
+
+            <!-- Department -->
+            <div class="col-md-3" *ngIf="formData.applicableTo !== 'DealerEmployee'">
               <label>Department</label>
               <select class="form-select form-select-sm"
                 [(ngModel)]="formData.departmentId" name="departmentId">

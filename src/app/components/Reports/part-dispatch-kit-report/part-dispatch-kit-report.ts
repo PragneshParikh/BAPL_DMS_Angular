@@ -32,7 +32,7 @@ import { exportExcelFile } from '../../../shared/excel-export';
 })
 export class PartDispatchKitReport
 implements OnInit {
-  readonly SUBMENU_ID = 51;
+  readonly SUBMENU_ID = 52;   // 25.12.2026 this page's own MenuMaster id (was 51)
   canDownload = false;
 
   loading = false;

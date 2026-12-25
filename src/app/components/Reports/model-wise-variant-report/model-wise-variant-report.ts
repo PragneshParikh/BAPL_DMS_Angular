@@ -23,7 +23,7 @@ import { exportExcelFile } from '../../../shared/excel-export';
 })
 export class ModelWiseVariantStockComponent implements OnInit {
   private menuAccess = inject(MenuAccessService);
-  readonly SUBMENU_ID = 66;
+  readonly SUBMENU_ID = 86;   // 25.12.2026 this page's own MenuMaster id (was 66)
   canDownload = false;
 
   private reportService = inject(ReportService);

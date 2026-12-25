@@ -52,8 +52,14 @@
             <strong>{{ assignedPages }}</strong> of {{ totalPages }} pages assigned
             @if (isDirty) { · <span class="text-primary fw-semibold">{{ changedCount }} unsaved</span> }
           </span>
+          <button class="btn btn-outline-primary" type="button"
+            [disabled]="!actionCatalogLoaded || !totalPages || fullAccessPages === totalPages || (isGenericEmployeeRole && !selectedEmployeeIds.length)"
+            [title]="isGenericEmployeeRole && !selectedEmployeeIds.length ? 'Select BG employees first.' : 'Select every action available on every page. Save to apply.'"
+            (click)="grantAllActions()">
+            <i class="ri-checkbox-multiple-line me-1"></i>Grant all actions
+          </button>
           <button class="btn btn-light" type="button" [disabled]="!isDirty" (click)="reset()"><i class="ri-arrow-go-back-line me-1"></i>Reset</button>
-          <button class="btn btn-primary" type="button" [disabled]="!isDirty" (click)="save()"><i class="ri-save-3-line me-1"></i>Save</button>
+          <button class="btn btn-primary" type="button" [disabled]="!isDirty || (isGenericEmployeeRole && !selectedEmployeeIds.length)" (click)="save()"><i class="ri-save-3-line me-1"></i>Save</button>
         </div>
       }
     </div>
@@ -69,8 +75,13 @@
             <small class="text-muted">Tick one or more employees to give them their own menus, pages and Add / Edit / Delete / Print buttons. Tick nobody to change the role for everyone.</small>
           </div>
         </div>
+        @if (isGenericEmployeeRole && !selectedEmployeeIds.length) {
+          <div class="alert alert-info py-2 small mb-2">
+            <i class="ri-information-line me-1"></i>Select BG employees below to assign their rights. Dealer employee access is managed separately; role-wide Employee rights cannot be changed here.
+          </div>
+        }
         @if (!employeeTableReady) {
-          <div class="alert alert-warning py-2 small mb-2"><i class="ri-error-warning-line me-1"></i>Employee-wise rights need the table BgEmployeeMenuRight - run SqlScripts/BgEmployeeMenuRight.sql once.</div>
+          <div class="alert alert-warning py-2 small mb-2"><i class="ri-error-warning-line me-1"></i>Employee-wise rights need the table BgEmployeeMenuRight - run DMS_BAPL_Data/SqlScripts/BgEmployeeMenuRight.sql once on the DMS database.</div>
         }
 
         <div class="rmr-emp-row">
@@ -176,15 +187,16 @@
           <thead>
             <tr>
               <th>Page</th>
-              @for (bit of permissionBits; track bit.value) {
+              @for (bit of visibleBits; track bit.value) {
                 <th class="text-center rmr-bit">
                   <label class="rmr-col-head">
                     <input type="checkbox" class="form-check-input" [checked]="isColumnFull(bit.value)" (change)="toggleColumn(bit.value)"
                            [attr.aria-label]="'Select all ' + bit.label">
-                    <span>{{ bit.label === 'Create/Add' ? 'Add' : bit.label }}</span>
+                    <span>{{ bit.label }}</span>
                   </label>
                 </th>
               }
+              @if (anyExtras) { <th class="rmr-extras-head">Page buttons</th> }
               <th class="text-center rmr-bit">All</th>
             </tr>
           </thead>
@@ -196,7 +208,7 @@
                   <span class="fw-semibold">{{ g.menuName }}</span>
                   <span class="rmr-count">{{ assignedInGroup(g) }}/{{ pagesInGroup(g) }}</span>
                 </td>
-                <td [attr.colspan]="permissionBits.length"></td>
+                <td [attr.colspan]="visibleBits.length + (anyExtras ? 1 : 0)"></td>
                 <td class="text-center" (click)="$event.stopPropagation()">
                   <input type="checkbox" class="form-check-input" [checked]="isGroupFull(g)" (change)="toggleGroup(g)" [attr.aria-label]="'Full access - ' + g.menuName">
                 </td>
@@ -227,16 +239,34 @@
                       </span>
                     </td>
                     @if (isGroupOnly(s)) {
-                      <td [attr.colspan]="permissionBits.length" class="rmr-sub-note">Rights are given on its sub-pages below</td>
+                      <td [attr.colspan]="visibleBits.length + (anyExtras ? 1 : 0)" class="rmr-sub-note">Rights are given on its sub-pages below</td>
                       <td class="text-center">
                         <input type="checkbox" class="form-check-input" [checked]="isSubMenuFull(s)" (change)="toggleSubMenu(s)"
                                [attr.aria-label]="'Full access to all sub-pages - ' + s.menuName" title="Full access to all sub-pages">
                       </td>
                     } @else {
-                      @for (bit of permissionBits; track bit.value) {
+                      <!-- 25.12.2026 a checkbox only for actions this page really has; "–" = the page has no such button -->
+                      @for (bit of visibleBits; track bit.value) {
                         <td class="text-center">
-                          <input type="checkbox" class="form-check-input" [checked]="has(s, bit.value)" (change)="toggle(s, bit.value)"
-                                 [attr.aria-label]="bit.label + ' - ' + s.menuName">
+                          @if (offers(s, bit.value)) {
+                            <input type="checkbox" class="form-check-input" [checked]="has(s, bit.value)" (change)="toggle(s, bit.value)"
+                                   [attr.aria-label]="bit.label + ' - ' + s.menuName">
+                          } @else { <span class="text-muted" title="This page has no {{ bit.label }} action">–</span> }
+                        </td>
+                      }
+                      <!-- 25.12.2026 this page's own buttons, each with its own right -->
+                      @if (anyExtras) {
+                        <td class="rmr-extras">
+                          <div class="rmr-chips">
+                            @for (e of extras(s); track e.bit) {
+                              <label class="rmr-chip" [class.on]="has(s, e.bit)" [title]="e.label">
+                                <input type="checkbox" [checked]="has(s, e.bit)" (change)="toggleExtra(s, e.bit)"
+                                       [attr.aria-label]="e.label + ' - ' + s.menuName">
+                                <i [class]="has(s, e.bit) ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'"></i>
+                                <span>{{ e.label }}</span>
+                              </label>
+                            } @empty { <span class="text-muted">–</span> }
+                          </div>
                         </td>
                       }
                       <td class="text-center">
@@ -248,7 +278,7 @@
                 }
               }
             } @empty {
-              <tr><td [attr.colspan]="permissionBits.length + 2" class="text-center text-muted py-5">
+              <tr><td [attr.colspan]="visibleBits.length + (anyExtras ? 3 : 2)" class="text-center text-muted py-5">
                 {{ assignedOnly ? 'This role has no pages for this filter.' : 'No pages match this filter.' }}
               </td></tr>
             }
@@ -258,7 +288,7 @@
       <div class="rmr-foot">
         <small class="text-muted">Any right also gives View. Untick View to remove the page from the {{ selectedEmployee ? 'employee' : 'role' }}.
           @if (selectedEmployee) { <b class="text-primary ms-1">Saving for {{ selectedEmployeeIds.length > 1 ? selectedEmployeeIds.length + ' employees' : selectedEmployee.name }}</b> }</small>
-        <button class="btn btn-primary btn-sm" type="button" [disabled]="!isDirty" (click)="save()">
+        <button class="btn btn-primary btn-sm" type="button" [disabled]="!isDirty || (isGenericEmployeeRole && !selectedEmployeeIds.length)" (click)="save()">
           <i class="ri-save-3-line me-1"></i>Save @if (isDirty) { <span class="badge bg-light text-primary ms-1">{{ changedCount }}</span> }
         </button>
       </div>
