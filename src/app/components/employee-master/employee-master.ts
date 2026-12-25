@@ -670,8 +670,8 @@ export class EmployeeMasterComponent implements OnInit {
   // being disabled doesn't look unexplained. Lists every currently-checked
   // category that has zero granted menu items.
   get categoriesMissingMenuItems(): string[] {
-    if (!this.employeeData.createLogin) return [];
-    return this.selectedDepartments.filter(dept => !this.hasAnyCheckedItem(dept));
+    // 25.12.2026 optional now (rights are given on /employee-rights) - no warning, Save / Update stay enabled
+    return [];
   }
 
   onlyDigits(event: any, field: 'mobile' | 'pincode', maxLen: number): void {
@@ -741,7 +741,7 @@ export class EmployeeMasterComponent implements OnInit {
       }
 
       const locPwd = String(d.locationPassword ?? '');
-      if (!locPwd) {
+      if (!locPwd && !this.keepsLocationPassword) {
         this.errors.locationPassword = 'Location Password is required.';
         valid = false;
       } else if (!this.strongPasswordPattern.test(locPwd)) {
@@ -784,16 +784,15 @@ export class EmployeeMasterComponent implements OnInit {
         valid = false;
       }
 
-      if (this.selectedDepartments.length > 0) {
-        const anyDeptEmpty = this.selectedDepartments.some(dept => !this.hasAnyCheckedItem(dept));
-        if (anyDeptEmpty) {
-          this.errors.role = 'Select at least one menu item for each selected category.';
-          valid = false;
-        }
-      }
+      // 25.12.2026 menu access is optional - page rights are given on /employee-rights (Dealer Employee Rights)
     }
 
     return valid;
+  }
+
+  /** 25.12.2026 editing an employee who already has a Location Login: a blank password keeps the saved one */
+  get keepsLocationPassword(): boolean {
+    return this.isEditMode && !!String(this.popupData?.locationLoginId ?? '').trim();
   }
 
   get isFormValid(): boolean {
@@ -822,7 +821,8 @@ export class EmployeeMasterComponent implements OnInit {
       const locPwd = String(d.locationPassword ?? '');
 
       const locLoginIdOk = !!locLoginId;
-      const locPwdOk = !!locPwd && this.strongPasswordPattern.test(locPwd);
+      // 25.12.2026 edit: blank = keep the saved location password (the API keeps it)
+      const locPwdOk = locPwd ? this.strongPasswordPattern.test(locPwd) : this.keepsLocationPassword;
 
       if (!locLoginIdOk || !locPwdOk) return false;
     }
@@ -833,17 +833,21 @@ export class EmployeeMasterComponent implements OnInit {
 
       const emailOk = !email || this.emailPattern.test(email);
       const strongPwd = !pwd || this.strongPasswordPattern.test(pwd);
-      const rolesOk = this.selectedDepartments.length === 0
-        || this.selectedDepartments.every(dept => this.hasAnyCheckedItem(dept));
-
-      if (!emailOk || !strongPwd || !rolesOk) return false;
+      // 25.12.2026 no menu item needed per category - rights come from /employee-rights
+      if (!emailOk || !strongPwd) return false;
     }
 
     return true;
   }
 
-  onSubmit(form: any): void {
+  /** 25.12.2026 Save / Update is always clickable; a click lists what is still missing instead of a silently disabled button */
+  submitTried = false;
+  get formErrorList(): string[] {
+    return Object.values(this.errors ?? {}).filter((e: any) => !!e).map((e: any) => String(e));
+  }
 
+  onSubmit(form: any): void {
+    this.submitTried = true;
     if (!this.validateForm()) {
       return;
     }

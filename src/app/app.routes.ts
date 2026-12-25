@@ -334,6 +334,8 @@ export const routes: Routes = [
       { path: 'menu-right', component: MenuRight, data:[124]},
       // Role-wise Menu Rights (RoleWiseMenuRights) - data:[15] = MenuMaster 'Role Menu Rights'
       { path: 'role-menu-rights', component: RoleMenuRights, data: [15] },
+      // 25.12.2026 Employee Rights: SuperAdmin / dealer give each dealer employee his pages and buttons (API checks who may)
+      { path: 'employee-rights', data: [189], loadComponent: () => import('./components/employee-rights/employee-rights').then(m => m.EmployeeRights) },
       //{ path: 'role-menu-rights', data: [15], loadComponent: () => import('./components/role-menu-rights/role-menu-rights').then(m => m.RoleMenuRights) }
       { path: 'dealer-analytics', data: [133], loadComponent: () => import('./components/dashboard/dealer-analytics/dealer-analytics').then(m => m.DealerAnalytics) },
       { path: 'sales-analytics', data: [134], loadComponent: () => import('./components/dashboard/sales-analytics/sales-analytics').then(m => m.SalesAnalytics) },

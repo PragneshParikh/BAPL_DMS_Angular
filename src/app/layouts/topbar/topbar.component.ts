@@ -15,6 +15,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { SimplebarAngularModule } from 'simplebar-angular';
 import { MenuService } from '../../core/services/menu-service';
+import Swal from 'sweetalert2';
 import { saleInvoice } from './data';
 import { filter, map, Observable, of, Subscription } from 'rxjs';
 import { LoaderService } from '../../core/services/loader';
@@ -445,10 +446,22 @@ export class TopbarComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // 25.12.2026 a tab without any page right: say so and stay where the user is
+    if (!this.menuService.canOpenModule(option)) {
+      Swal.fire({
+        icon: 'info',
+        title: option,
+        text: `You don't have any page rights in ${option}. Please contact your dealer / administrator.`,
+        confirmButtonText: 'OK'
+      });
+      return;
+    }
+
     if (option !== this.selectedOption) {
       this.selectedOption = option;
       this.menuService.filterMenu(option);
-      this.router.navigate(['/']);
+      // its dashboard when the login has it, otherwise the first page he was given in this tab
+      this.router.navigateByUrl(this.menuService.landingOf(option));
     }
   }
 

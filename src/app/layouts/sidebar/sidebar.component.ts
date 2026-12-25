@@ -721,7 +721,9 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
     // DB) already provides route '/'. Prevents a duplicate Dashboard entry
     // once the MenuMaster rows above are in place.
     const hasDashboard = this.hasRouteRecursive(filteredMenu, '/');
-    if (!hasDashboard) {
+    // 25.12.2026 employee logins get no default Dashboard link - only the pages given to them
+    const isEmployeeLogin = (this.storageService.getRole() || '').toLowerCase().replace(/[^a-z]/g, '') === 'employee';
+    if (!hasDashboard && !isEmployeeLogin) {
       filteredMenu.splice(titleIndex + 1, 0, { id: -1, label: 'Dashboard', icon: 'ri-dashboard-3-line', link: '/' } as MenuItem);
     }
 
@@ -759,6 +761,8 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           this.ensureDealerLedgerMenu(this.menuItems);
           this.ensureDcInfoApprovalMenu(this.menuItems);
           this.menuService.setSidebarMenu(this.menuItems);
+          // 25.12.2026 employees open on the first tab / page they have rights to
+          this.menuService.applyLanding();
           this.pageTabs.setMenuLabels(
             this.menuLabelMap(this.menuItems),
             this.menuModuleMap(this.menuItems)

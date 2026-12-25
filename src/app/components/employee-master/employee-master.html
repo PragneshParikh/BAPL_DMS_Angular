@@ -801,7 +801,11 @@
           <!-- BUTTONS -->
           <!-- ================================================= -->
 
-          <div class="text-end mt-2">
+          <div class="alert alert-danger py-2 px-3 small mb-2" *ngIf="submitTried && formErrorList.length">
+              <b>Please fix before saving:</b>
+              <ul class="mb-0 ps-3"><li *ngFor="let e of formErrorList">{{ e }}</li></ul>
+            </div>
+            <div class="text-end mt-2">
 
             <button type="button" class="btn btn-secondary btn-sm px-3 py-1 me-2" (click)="backToList()">
               <i class="ri-close-line me-1"></i>
@@ -812,7 +816,7 @@
               type="submit"
               class="btn btn-primary btn-sm px-3 py-1"
               *ngIf="(!isEditMode && canCreate) || (isEditMode && canEdit)"
-              [disabled]="!isFormValid || resolvingRoles"
+              [disabled]="resolvingRoles"
             >
               <i *ngIf="!resolvingRoles" class="ri-save-line me-1"></i>
               {{ resolvingRoles ? 'Saving...' : (isEditMode ? 'Update' : 'Save') }}

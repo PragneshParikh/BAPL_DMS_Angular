@@ -1,0 +1,73 @@
+// src\app\components\employee-rights\employee-rights.scss  (25.12.2026)
+$brand: var(--vz-primary, #405189);
+.er-card { border: 0; border-radius: 10px; box-shadow: 0 1px 2px rgba(56, 65, 74, .15); }
+.er-label { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #6c757d; margin-bottom: .3rem; }
+.er-search { position: relative; min-width: 180px;
+  i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: .85rem; pointer-events: none; }
+  .form-control { padding-left: 1.9rem; height: 31px; } }
+.er-emps { max-height: 58vh; overflow: auto; display: flex; flex-direction: column; gap: .35rem; }
+.er-emp { display: flex; align-items: center; gap: .55rem; padding: .5rem .6rem; border: 1px solid #e9ebec; border-radius: 8px; cursor: pointer; margin: 0;
+  .form-check-input { margin: 0; flex: 0 0 auto; }
+  .er-emp-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto;
+    b { font-size: .8125rem; font-weight: 600; color: #212529; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    small { color: #878a99; font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+  .badge { font-size: .65rem; }
+  &:hover { border-color: $brand; }
+  &.on { border-color: $brand; background: rgba(64, 81, 137, .07); }
+  &.inactive { opacity: .6; } }
+.er-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; background: #fff;
+  border-bottom: 1px solid #e9ebec; border-radius: 10px 10px 0 0; padding: .8rem 1.1rem; h5 { font-size: .95rem; font-weight: 600; } }
+.er-table-wrap { max-height: 68vh; overflow: auto; }
+.er-table {
+  thead th { position: sticky; top: 0; z-index: 2; background: #f3f6f9; font-size: .7rem; font-weight: 600; text-transform: uppercase;
+    color: #495057; padding: .55rem .5rem; white-space: nowrap; border-bottom: 1px solid #e9ebec; }
+  td { padding: .45rem .5rem; font-size: .8125rem; border-color: #f1f3f5; }
+  .form-check-input { float: none; margin: 0; cursor: pointer; }
+  .er-bit { width: 70px; } }
+.er-col { display: inline-flex; flex-direction: column; align-items: center; gap: .25rem; margin: 0; cursor: pointer; }
+.er-group { background: #fafbfc; cursor: pointer; td { font-size: .8125rem; } i { color: #878a99; } }
+.er-count { margin-left: .4rem; font-size: .7rem; color: $brand; background: rgba(64, 81, 137, .1); border-radius: 999px; padding: .05rem .45rem; }
+.er-page { padding-left: 1.6rem !important; }
+.er-page-name { display: block; font-weight: 500; color: #212529; }
+.er-page-sub { display: block; font-size: .7rem; color: #878a99; }
+.er-changed { background: rgba(247, 184, 75, .08); }
+.er-extras-head { min-width: 230px; }
+.er-extras { min-width: 230px; }
+.er-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+.er-chip { display: inline-flex; align-items: center; gap: .3rem; margin: 0; padding: .18rem .55rem; border: 1px solid #dfe3ec; border-radius: 999px;
+  background: #fff; color: #495057; font-size: .72rem; font-weight: 500; cursor: pointer; white-space: nowrap;
+  input { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+  i { color: #adb5bd; font-size: .85rem; }
+  &.on { border-color: $brand; background: rgba(64, 81, 137, .1); color: $brand; i { color: $brand; } } }
+:host-context([data-bs-theme="dark"]) {
+  .er-card, .er-head { background: #212529; }
+  .er-emp { border-color: #32383e; b { color: #ced4da; } }
+  .er-table thead th { background: #2a2f34; color: #ced4da; }
+  .er-group { background: #262a2f; }
+  .er-page-name { color: #ced4da; }
+  .er-chip { background: #212529; border-color: #32383e; color: #ced4da; }
+}
+
+.er-icon-btn { width: 34px; height: 31px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: #f3f6f9; border: 0; color: #495057; font-size: 1rem;
+  &:hover { background: #e9ecef; color: var(--vz-primary, #405189); } }
+
+// module badge (Workshop / Showroom / Accounts / Support) - same page name can exist in more than one module
+.er-mod { display: inline-block; margin-left: .4rem; padding: .05rem .45rem; border-radius: 999px; font-size: .65rem; font-weight: 600;
+  vertical-align: middle; background: #eef0f4; color: #495057; text-transform: uppercase; letter-spacing: .02em; }
+.er-mod-workshop { background: rgba(64, 81, 137, .12); color: #405189; }
+.er-mod-showroom { background: rgba(10, 179, 156, .12); color: #0a9e8a; }
+.er-mod-account, .er-mod-accounts { background: rgba(247, 184, 75, .18); color: #b7791f; }
+.er-mod-support { background: rgba(240, 101, 72, .12); color: #d8492d; }
+.er-mod-select { width: 140px; height: 31px; }
+
+// searchable dealer / location dropdowns (ng-select)
+:host ::ng-deep .er-select {
+  .ng-select-container { min-height: 31px; border-radius: 6px; border-color: #ced4da; font-size: .8125rem; }
+  &.ng-select-focused:not(.ng-select-opened) > .ng-select-container { border-color: var(--vz-primary, #405189); box-shadow: none; }
+  .ng-dropdown-panel .ng-option { font-size: .8125rem; white-space: normal; }
+  .ng-dropdown-panel .ng-option.ng-option-marked { background: rgba(64, 81, 137, .08); }
+  .ng-dropdown-panel .ng-option.ng-option-selected { background: rgba(64, 81, 137, .15); color: var(--vz-primary, #405189); }
+}
+
+.er-switch { display: inline-flex; align-items: center; gap: .4rem; padding-left: 2.5em; white-space: nowrap;
+  .form-check-input { cursor: pointer; } .form-check-label { font-size: .8125rem; font-weight: 500; cursor: pointer; } }
