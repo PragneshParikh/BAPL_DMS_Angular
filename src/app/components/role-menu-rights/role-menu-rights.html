@@ -176,15 +176,16 @@
           <thead>
             <tr>
               <th>Page</th>
-              @for (bit of permissionBits; track bit.value) {
+              @for (bit of visibleBits; track bit.value) {
                 <th class="text-center rmr-bit">
                   <label class="rmr-col-head">
                     <input type="checkbox" class="form-check-input" [checked]="isColumnFull(bit.value)" (change)="toggleColumn(bit.value)"
                            [attr.aria-label]="'Select all ' + bit.label">
-                    <span>{{ bit.label === 'Create/Add' ? 'Add' : bit.label }}</span>
+                    <span>{{ bit.label }}</span>
                   </label>
                 </th>
               }
+              @if (anyExtras) { <th class="rmr-extras-head">Page buttons</th> }
               <th class="text-center rmr-bit">All</th>
             </tr>
           </thead>
@@ -196,7 +197,7 @@
                   <span class="fw-semibold">{{ g.menuName }}</span>
                   <span class="rmr-count">{{ assignedInGroup(g) }}/{{ pagesInGroup(g) }}</span>
                 </td>
-                <td [attr.colspan]="permissionBits.length"></td>
+                <td [attr.colspan]="visibleBits.length + (anyExtras ? 1 : 0)"></td>
                 <td class="text-center" (click)="$event.stopPropagation()">
                   <input type="checkbox" class="form-check-input" [checked]="isGroupFull(g)" (change)="toggleGroup(g)" [attr.aria-label]="'Full access - ' + g.menuName">
                 </td>
@@ -227,16 +228,34 @@
                       </span>
                     </td>
                     @if (isGroupOnly(s)) {
-                      <td [attr.colspan]="permissionBits.length" class="rmr-sub-note">Rights are given on its sub-pages below</td>
+                      <td [attr.colspan]="visibleBits.length + (anyExtras ? 1 : 0)" class="rmr-sub-note">Rights are given on its sub-pages below</td>
                       <td class="text-center">
                         <input type="checkbox" class="form-check-input" [checked]="isSubMenuFull(s)" (change)="toggleSubMenu(s)"
                                [attr.aria-label]="'Full access to all sub-pages - ' + s.menuName" title="Full access to all sub-pages">
                       </td>
                     } @else {
-                      @for (bit of permissionBits; track bit.value) {
+                      <!-- 25.12.2026 a checkbox only for actions this page really has; "–" = the page has no such button -->
+                      @for (bit of visibleBits; track bit.value) {
                         <td class="text-center">
-                          <input type="checkbox" class="form-check-input" [checked]="has(s, bit.value)" (change)="toggle(s, bit.value)"
-                                 [attr.aria-label]="bit.label + ' - ' + s.menuName">
+                          @if (offers(s, bit.value)) {
+                            <input type="checkbox" class="form-check-input" [checked]="has(s, bit.value)" (change)="toggle(s, bit.value)"
+                                   [attr.aria-label]="bit.label + ' - ' + s.menuName">
+                          } @else { <span class="text-muted" title="This page has no {{ bit.label }} action">–</span> }
+                        </td>
+                      }
+                      <!-- 25.12.2026 this page's own buttons, each with its own right -->
+                      @if (anyExtras) {
+                        <td class="rmr-extras">
+                          <div class="rmr-chips">
+                            @for (e of extras(s); track e.bit) {
+                              <label class="rmr-chip" [class.on]="has(s, e.bit)" [title]="e.label">
+                                <input type="checkbox" [checked]="has(s, e.bit)" (change)="toggleExtra(s, e.bit)"
+                                       [attr.aria-label]="e.label + ' - ' + s.menuName">
+                                <i [class]="has(s, e.bit) ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line'"></i>
+                                <span>{{ e.label }}</span>
+                              </label>
+                            } @empty { <span class="text-muted">–</span> }
+                          </div>
                         </td>
                       }
                       <td class="text-center">
@@ -248,7 +267,7 @@
                 }
               }
             } @empty {
-              <tr><td [attr.colspan]="permissionBits.length + 2" class="text-center text-muted py-5">
+              <tr><td [attr.colspan]="visibleBits.length + (anyExtras ? 3 : 2)" class="text-center text-muted py-5">
                 {{ assignedOnly ? 'This role has no pages for this filter.' : 'No pages match this filter.' }}
               </td></tr>
             }

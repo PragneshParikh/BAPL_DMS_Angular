@@ -108,7 +108,7 @@
 
                             <!-- Configure -->
                             <div class="position-absolute top-0 end-0 m-2 d-flex gap-2" *ngIf="isSuperAdmin && canEdit">
-                            <button class="btn btn-sm btn-primary" [ngbTooltip]="'Configure'" (click)="openCircularPermission(selectedFiles[0])">
+                            <button class="btn btn-sm btn-primary" [ngbTooltip]="'Configure'" data-right="Circular Permission" (click)="openCircularPermission(selectedFiles[0])">
                                 <i class="ri-settings-3-line"></i>
                             </button>
                             <button class="btn btn-sm btn-primary" [ngbTooltip]="'Edit'" (click)="editNews(selectedFiles[0])">

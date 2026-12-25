@@ -16,6 +16,7 @@ import { LoaderService } from '../../core/services/loader';
 import { StorageService } from '../../core/services/storage';
 import { AuthenticationService } from '../../core/services/auth.service';
 import { PageTabsService } from '../../core/services/page-tabs.service';
+import { MenuAccessService } from '../../core/services/menu-access.service';
 @Component({
   selector: 'app-sidebar',
   templateUrl: './sidebar.component.html',
@@ -40,7 +41,8 @@ export class SidebarComponent implements OnInit {
     private storageService: StorageService,
     private router: Router,
     private authService: AuthenticationService,
-    private pageTabs: PageTabsService
+    private pageTabs: PageTabsService,
+    private menuAccess: MenuAccessService
   ) {
     translate.setDefaultLang('en');
   }
@@ -779,13 +781,9 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
   }
 
   loadRoleWiseMenuRights() {
-    this.roleWiseMenuService.getByRoleId(null).subscribe({
-      next: (menuRights: any) => {
-        this.storageService.setMenuRights(menuRights);
-      }, error: (err) => {
-        console.error('Something went wrong ', err);
-      }
-    });
+    // 25.12.2026 effective rights of the logged-in user (dealer, BG employee - incl. his own rights - or location login),
+    // exactly what the API checks. The old role endpoint is used only by an API without GET menu-rights/my.
+    this.menuAccess.refreshMenuRights().subscribe();
   }
 
 }

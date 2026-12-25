@@ -46,7 +46,7 @@ export class StockAdjustment implements OnInit, OnDestroy {
 
   @ViewChild('excelFile')
   excelFile!: ElementRef;
-  readonly SUBMENU_ID = 29;
+  readonly SUBMENU_ID = 85;   // 25.12.2026 MenuMaster 'Stocks Adjustment' (29 was Material Transfer)
 
   dealerCode = '';
   isAdmin = false;

@@ -2,6 +2,8 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/com
 import { inject } from '@angular/core';
 import { tap } from 'rxjs';
 import { MaintenanceService } from './maintenance.service';
+import { MenuAccessService } from './menu-access.service';
+import Swal from 'sweetalert2';
 import { environment } from '../../../environments/environment';
 
 /** Attach the DMS bearer token only to requests sent to the DMS API. */
@@ -13,9 +15,12 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         || req.url.startsWith(`${apiBaseUrl}?`);
 
     if (token && isDmsApiRequest) {
+        // 25.12.2026 X-Menu-Id = the page making the call (route data[0]); the API checks this page's action rights
+        const menuId = inject(MenuAccessService).currentMenuId();
         req = req.clone({
             setHeaders: {
-                Authorization: `Bearer ${token}`
+                Authorization: `Bearer ${token}`,
+                ...(menuId > 0 ? { 'X-Menu-Id': String(menuId) } : {})
             }
         });
     }
@@ -25,6 +30,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         next: e => { if (isDmsApiRequest && e instanceof HttpResponse) maintenance.apiUp(); },
         error: (e: unknown) => {
             if (isDmsApiRequest && e instanceof HttpErrorResponse) maintenance.apiError(e.status);
+            // 25.12.2026 action not allowed for this role: say so (the page's own error message is often generic)
+            if (isDmsApiRequest && e instanceof HttpErrorResponse && e.status === 403) {
+                const msg = (e.error && (e.error.message || e.error.Message)) || 'You do not have permission to do this.';
+                Swal.fire({ toast: true, position: 'top-end', icon: 'warning', title: msg, showConfirmButton: false, timer: 4500, timerProgressBar: true });
+            }
         }
     }));
-};
+};

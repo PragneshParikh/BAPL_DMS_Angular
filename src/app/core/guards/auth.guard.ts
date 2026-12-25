@@ -5,6 +5,9 @@ import { Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/ro
 import { AuthenticationService } from '../services/auth.service';
 import { RolewiseMenuService } from '../services/rolewisemenu-service';
 import { StorageService } from '../services/storage';
+import { MenuAccessService } from '../services/menu-access.service';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 @Injectable({ providedIn: 'root' })
 export class AuthGuard {
@@ -12,7 +15,8 @@ export class AuthGuard {
         private router: Router,
         private roleMenuService: RolewiseMenuService,
         private authService: AuthenticationService,
-        private storageService: StorageService
+        private storageService: StorageService,
+        private menuAccess: MenuAccessService
     ) { }
 
     canActivate(_route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean {
@@ -25,7 +29,16 @@ export class AuthGuard {
         return true;
     }
 
-    canActivateChild(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean {
+    canActivateChild(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean | Observable<boolean> {
+        // 25.12.2026 a restricted user whose rights are not loaded yet (first page after login): load them, then decide
+        if (this.authService.currentUserValue && this.menuAccess.isRestrictedRole()
+            && !(this.storageService.getMenuRights() || []).length) {
+            return this.menuAccess.refreshMenuRights().pipe(map(() => this.check(route, state)));
+        }
+        return this.check(route, state);
+    }
+
+    private check(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean {
         const currentUser = this.authService.currentUserValue;
 
         if (!currentUser) {
@@ -63,9 +76,9 @@ export class AuthGuard {
             return false;
         }
 
-        // Temporary access rule: Employee/BG Employee users have SuperAdmin-level
-        // page access until role-wise permissions are enabled for employees.
-        if (this.storageService.hasFullAccessRole()) {
+        // 25.12.2026 role-wise rights now apply to BG employees / location logins too (the "temporary" full page access
+        // for employees has ended) - only SuperAdmin / Admin open every page without rights.
+        if (!this.menuAccess.isRestrictedRole()) {
             return true;
         }
 
@@ -119,4 +132,4 @@ export class AuthGuard {
         return true;
     }
 
-}
+}

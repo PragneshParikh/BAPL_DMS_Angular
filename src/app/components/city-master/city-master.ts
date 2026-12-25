@@ -31,7 +31,7 @@ import { filterRows } from '../../shared/search/table-search';
   styleUrl: './city-master.scss',
 })
 export class CityMaster {
-  readonly SUBMENU_ID = 19;
+  readonly SUBMENU_ID = 35;   // 25.12.2026 this page's own MenuMaster id (was 19)
   canCreate = false;
   canDownload = false;
   /**

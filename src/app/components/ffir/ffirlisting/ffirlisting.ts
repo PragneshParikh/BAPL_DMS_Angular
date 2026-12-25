@@ -23,7 +23,7 @@ export class Ffirlisting {
   FFIRList: any[] = [];
   searchTimeout: any;
 
-  readonly SUBMENU_ID = 23;
+  readonly SUBMENU_ID = 40;   // 25.12.2026 this page's own MenuMaster id (was 23)
   canEdit = false;
   canDelete = false;
 
