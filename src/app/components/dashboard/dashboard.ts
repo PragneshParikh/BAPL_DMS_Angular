@@ -28,6 +28,9 @@ import { SupportAnalytics } from './support-analytics/support-analytics';
 import { getDefaultDateRange } from '../../shared/date-range';
 import { MenuService } from '../../core/services/menu-service';
 import { StorageService } from '../../core/services/storage';
+import { MenuAccessService } from '../../core/services/menu-access.service';
+import { PrefixService } from '../../core/services/prefix';
+import { BillingTypeOptions, ModuleTypes } from '../../constant';
 import { DashboardWorkshopService, JobMonthly, JobSource, WorkshopSummary } from '../../core/services/dashboard-workshop.service';
 import { DateRange, fmtRange, isoDate, periodRange } from './dashboard-kit';
 
@@ -158,7 +161,9 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     private zone: NgZone,
     private menuService: MenuService,
     private storage: StorageService,
-    private workshopApi: DashboardWorkshopService
+    private workshopApi: DashboardWorkshopService,
+    private prefixService: PrefixService,
+    private menuAccess: MenuAccessService
   ) { }
 
   // ---------------------------------------------------------------- 19.12.2026 ShowRoom / WorkShop tab
@@ -177,6 +182,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   wsMonthLabel = new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 
   ngOnInit(): void {
+    this.checkPrefixSetup();
     this.isWorkshop = this.isWorkshopModule(this.storage.getSelectedModule());
     this.isAccount = this.isAccountModule(this.storage.getSelectedModule());
     this.isSupport = this.isSupportModule(this.storage.getSelectedModule());
@@ -201,6 +207,126 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       }
     });
     this.load();
+  }
+
+  private checkPrefixSetup(): void {
+    const user = this.storage.getUser();
+    const roles = [
+      this.storage.getRole(),
+      ...(Array.isArray(user?.roles) ? user.roles : []),
+      ...(Array.isArray(user?.employeeRoles) ? user.employeeRoles : [])
+    ]
+      .filter((role): role is string => typeof role === 'string')
+      .map(role => role.toLowerCase().replace(/[^a-z]/g, ''));
+    const isDealer = roles.some(role => role === 'dealer');
+
+    if (!isDealer) return;
+
+    const dealerCodes = this.storage.getAllDealerCodes();
+    const dealerCode = this.storage.getDealerCode().trim();
+    if (!dealerCodes.length || !dealerCode) {
+      if (sessionStorage.getItem('prefixSetupPromptDismissed') !== 'unassigned') {
+        void Swal.fire({
+          icon: 'info',
+          title: 'Dealer Assignment Required',
+          text: 'This account is not linked to a dealer yet. Please contact your administrator to complete dealer assignment before configuring prefixes.',
+          confirmButtonText: 'OK'
+        }).then(() => sessionStorage.setItem('prefixSetupPromptDismissed', 'unassigned'));
+      }
+      return;
+    }
+
+    if (sessionStorage.getItem('prefixSetupPromptDismissed') === dealerCode) return;
+
+    this.prefixService.getByDealerCode(encodeURIComponent(dealerCode)).subscribe({
+      next: (response: unknown) => {
+        if (!Array.isArray(response)) {
+          console.error('Unexpected response while checking dealer prefix setup.');
+          void Swal.fire({
+            icon: 'warning',
+            title: 'Prefix Setup Unavailable',
+            text: 'Could not verify prefix setup. Please try again later.'
+          });
+          return;
+        }
+
+        const sequences = response.flatMap((prefix: unknown) => {
+          if (!prefix || typeof prefix !== 'object') return [];
+          const sequenceName = 'sequenceName' in prefix && typeof prefix.sequenceName === 'string'
+            ? prefix.sequenceName
+            : 'SequenceName' in prefix && typeof prefix.SequenceName === 'string'
+              ? prefix.SequenceName
+              : '';
+          if (!sequenceName) return [];
+
+          const isActive = ('isActive' in prefix && prefix.isActive === true) ||
+            ('IsActive' in prefix && prefix.IsActive === true);
+          const rawBillingType = 'billingType' in prefix
+            ? prefix.billingType
+            : 'BillingType' in prefix
+              ? prefix.BillingType
+              : null;
+          const billingType = typeof rawBillingType === 'number' ? rawBillingType : null;
+
+          return [{ sequenceName, isActive, billingType }];
+        });
+        const dealerManagedModules = ModuleTypes.filter(module => {
+          const moduleName = module.moduleName.toLowerCase();
+          return !moduleName.includes('warranty') &&
+            !['free service claim', 'free service claim invoice', 'ffir'].includes(moduleName);
+        });
+        const missingPages = [...new Set(dealerManagedModules.flatMap(module => {
+          const moduleSequences = sequences.filter(sequence =>
+            sequence.sequenceName.toLowerCase() === module.name.toLowerCase() && sequence.isActive
+          );
+
+          if (module.name.toLowerCase() === 'sale_bill') {
+            return BillingTypeOptions
+              .filter(billingType => !moduleSequences.some(sequence => sequence.billingType === billingType.id))
+              .map(() => module.moduleName);
+          }
+
+          return moduleSequences.length ? [] : [module.moduleName];
+        }))];
+
+        if (missingPages.length) {
+          void this.showPrefixSetupPrompt(dealerCode, missingPages);
+        }
+      },
+      error: (error: unknown) => {
+        console.error('Failed to check dealer prefix setup:', error);
+        void Swal.fire({
+          icon: 'warning',
+          title: 'Prefix Setup Unavailable',
+          text: 'Could not verify prefix setup. Please try again later.'
+        });
+      }
+    });
+  }
+
+  private async showPrefixSetupPrompt(dealerCode: string, missingPages: string[]): Promise<void> {
+    const missingPageItems = missingPages
+      .map(page => `<li>${page}</li>`)
+      .join('');
+
+    const result = await Swal.fire({
+      icon: 'warning',
+      title: 'Prefix Setup Incomplete',
+      html: `<ul style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 24px;text-align:left;margin:0;padding-left:24px">${missingPageItems}</ul>`,
+      confirmButtonText: 'Configure Prefix',
+      showCancelButton: true,
+      cancelButtonText: 'Continue for now',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      width: '640px'
+    });
+
+    if (result.isConfirmed) {
+      await this.router.navigate(['/prefix']);
+      return;
+    }
+
+    sessionStorage.setItem('prefixSetupPromptDismissed', dealerCode);
   }
 
   private isSupportModule(m: string | null | undefined): boolean {
@@ -468,9 +594,16 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.report.getTotalSaleReportDealerWise({ fromDate: quarter.from, toDate: quarter.to })
       .pipe(catchError(() => { this.failed.quarterSale = true; return of(null); }))
       .subscribe(r => { this.quarterSale = r; done(); });
-    this.report.getComparisonReport({ fromDate: this.from, toDate: this.to, pageIndex: 1, pageSize: 1 })
-      .pipe(catchError(() => { this.failed.proforma = true; return of(null); }))
-      .subscribe(r => { this.proforma = r; done(); });
+    if (this.menuAccess.canView(90)) {
+      this.report.getComparisonReport(
+        { fromDate: this.from, toDate: this.to, pageIndex: 1, pageSize: 1 },
+        90
+      )
+        .pipe(catchError(() => { this.failed.proforma = true; return of(null); }))
+        .subscribe(r => { this.proforma = r; done(); });
+    } else {
+      done();
+    }
     // 02.12.2026 stock count follows the dashboard dates (vehicles inwarded in the range and not yet invoiced)
     this.report.getModelWiseStockCountReport({ fromDate: this.from, toDate: this.to })
       .pipe(catchError(() => { this.failed.stock = true; return of(null); }))

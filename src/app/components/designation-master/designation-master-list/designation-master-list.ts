@@ -59,7 +59,11 @@ export class DesignationMasterList {
   }
 
   applyFilter() {
-    this.filteredList = filterRows(this.designationList, this.searchText, ['designationName', 'abbreviation']);
+    this.filteredList = filterRows(this.designationList, this.searchText, [
+      'designationName',
+      'abbreviation',
+      'applicableTo'
+    ]);
   }
 
   resetFilters(): void {
@@ -75,10 +79,11 @@ export class DesignationMasterList {
     this.exporting = true;
     try {
       exportExcelFile(
-        ['Designation Name', 'Abbreviation', 'Status'],
+        ['Designation Name', 'Abbreviation', 'Applicable To', 'Status'],
         this.filteredList.map(designation => [
           designation.designationName,
           designation.abbreviation,
+          this.applicabilityLabel(designation.applicableTo),
           designation.isActive ? 'Active' : 'Inactive'
         ]),
         `Designations_${getDefaultDateRange().toDate}`,
@@ -91,6 +96,14 @@ export class DesignationMasterList {
     } finally {
       this.exporting = false;
     }
+  }
+
+  applicabilityLabel(value: string): string {
+    return {
+      BGEmployee: 'BG Employee',
+      DealerEmployee: 'Dealer Employee',
+      Both: 'Both'
+    }[value] ?? value;
   }
 
   onAdd() {

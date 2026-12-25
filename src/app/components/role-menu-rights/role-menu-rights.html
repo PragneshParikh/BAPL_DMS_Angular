@@ -52,8 +52,14 @@
             <strong>{{ assignedPages }}</strong> of {{ totalPages }} pages assigned
             @if (isDirty) { · <span class="text-primary fw-semibold">{{ changedCount }} unsaved</span> }
           </span>
+          <button class="btn btn-outline-primary" type="button"
+            [disabled]="!actionCatalogLoaded || !totalPages || fullAccessPages === totalPages || (isGenericEmployeeRole && !selectedEmployeeIds.length)"
+            [title]="isGenericEmployeeRole && !selectedEmployeeIds.length ? 'Select BG employees first.' : 'Select every action available on every page. Save to apply.'"
+            (click)="grantAllActions()">
+            <i class="ri-checkbox-multiple-line me-1"></i>Grant all actions
+          </button>
           <button class="btn btn-light" type="button" [disabled]="!isDirty" (click)="reset()"><i class="ri-arrow-go-back-line me-1"></i>Reset</button>
-          <button class="btn btn-primary" type="button" [disabled]="!isDirty" (click)="save()"><i class="ri-save-3-line me-1"></i>Save</button>
+          <button class="btn btn-primary" type="button" [disabled]="!isDirty || (isGenericEmployeeRole && !selectedEmployeeIds.length)" (click)="save()"><i class="ri-save-3-line me-1"></i>Save</button>
         </div>
       }
     </div>
@@ -69,8 +75,13 @@
             <small class="text-muted">Tick one or more employees to give them their own menus, pages and Add / Edit / Delete / Print buttons. Tick nobody to change the role for everyone.</small>
           </div>
         </div>
+        @if (isGenericEmployeeRole && !selectedEmployeeIds.length) {
+          <div class="alert alert-info py-2 small mb-2">
+            <i class="ri-information-line me-1"></i>Select BG employees below to assign their rights. Dealer employee access is managed separately; role-wide Employee rights cannot be changed here.
+          </div>
+        }
         @if (!employeeTableReady) {
-          <div class="alert alert-warning py-2 small mb-2"><i class="ri-error-warning-line me-1"></i>Employee-wise rights need the table BgEmployeeMenuRight - run SqlScripts/BgEmployeeMenuRight.sql once.</div>
+          <div class="alert alert-warning py-2 small mb-2"><i class="ri-error-warning-line me-1"></i>Employee-wise rights need the table BgEmployeeMenuRight - run DMS_BAPL_Data/SqlScripts/BgEmployeeMenuRight.sql once on the DMS database.</div>
         }
 
         <div class="rmr-emp-row">
@@ -277,7 +288,7 @@
       <div class="rmr-foot">
         <small class="text-muted">Any right also gives View. Untick View to remove the page from the {{ selectedEmployee ? 'employee' : 'role' }}.
           @if (selectedEmployee) { <b class="text-primary ms-1">Saving for {{ selectedEmployeeIds.length > 1 ? selectedEmployeeIds.length + ' employees' : selectedEmployee.name }}</b> }</small>
-        <button class="btn btn-primary btn-sm" type="button" [disabled]="!isDirty" (click)="save()">
+        <button class="btn btn-primary btn-sm" type="button" [disabled]="!isDirty || (isGenericEmployeeRole && !selectedEmployeeIds.length)" (click)="save()">
           <i class="ri-save-3-line me-1"></i>Save @if (isDirty) { <span class="badge bg-light text-primary ms-1">{{ changedCount }}</span> }
         </button>
       </div>

@@ -5,7 +5,10 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DesignationService } from '../../core/services/designation';
 import { DepartmentService } from '../../core/services/department';
-import { DesignationModel } from '../../ViewModels/models/DesignationModel';
+import {
+  DesignationApplicability,
+  DesignationModel
+} from '../../ViewModels/models/DesignationModel';
 import { DepartmentModel } from '../../ViewModels/models/DepartmentModel';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
@@ -17,6 +20,11 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
   styleUrl: './designation-master.scss',
 })
 export class DesignationMaster {
+  readonly applicabilityOptions = [
+    { value: DesignationApplicability.BGEmployee, label: 'BG Employee' },
+    { value: DesignationApplicability.DealerEmployee, label: 'Dealer Employee' },
+    { value: DesignationApplicability.Both, label: 'Both' }
+  ];
   isEditMode = false;
   designationExists = false;
   designationList: DesignationModel[] = [];
@@ -29,6 +37,7 @@ export class DesignationMaster {
     abbreviation: '',
     designationName: '',
     departmentId: null,
+    applicableTo: DesignationApplicability.BGEmployee,
     isActive: true
   };
 
@@ -84,6 +93,12 @@ export class DesignationMaster {
       d.designationId !== this.formData.designationId &&
       d.designationName?.trim().toLowerCase() === name
     );
+  }
+
+  onApplicabilityChange(): void {
+    if (this.formData.applicableTo === DesignationApplicability.DealerEmployee) {
+      this.formData.departmentId = null;
+    }
   }
 
   onSubmit(form: any) {

@@ -17,7 +17,7 @@ import { SimplebarAngularModule } from 'simplebar-angular';
 import { MenuService } from '../../core/services/menu-service';
 import Swal from 'sweetalert2';
 import { saleInvoice } from './data';
-import { filter, map, Observable, of, Subscription } from 'rxjs';
+import { filter, firstValueFrom, forkJoin, map, Observable, of, Subscription } from 'rxjs';
 import { LoaderService } from '../../core/services/loader';
 import { InvoiceDetail } from '../../dialogs/invoice-detail/invoice-detail';
 import { StorageService } from '../../core/services/storage';
@@ -31,6 +31,8 @@ import { LocalPartsService, formatPartsD2DBillNo } from '../../core/services/loc
 import { DealerService } from '../../core/services/dealer-service';
 import { SupportTicketService } from '../../components/support-tickets/support-ticket.service';
 import { SupportTicketNotificationItem } from '../../components/support-tickets/support-ticket.model';
+import { MenuAccessService } from '../../core/services/menu-access.service';
+import { RolewiseMenuService } from '../../core/services/rolewisemenu-service';
 /** One page the topbar search can open. */
 interface SearchHit { key: string; id: number | null; label: string; link: string; module: string | null; parent: string | null; }
 
@@ -104,8 +106,12 @@ export class TopbarComponent implements OnInit, OnDestroy {
   searchOpen = false;
   searchLoading = false;
   searchMore = false;
+  searchError = '';
   activeIndex = -1;
   private static readonly MAX_SEARCH_RESULTS = 15;
+  private searchRightsLoaded = false;
+  private searchRightsPromise?: Promise<void>;
+  private searchAllowedSubMenuIds: Set<number> | null = null;
 
   constructor(
     @Inject(DOCUMENT) private document: any,
@@ -125,7 +131,9 @@ export class TopbarComponent implements OnInit, OnDestroy {
     private partInwardService: PartsInwardService,
     private notificationService: NotificationService,
     private localPartsService: LocalPartsService,
-    private supportTicketService: SupportTicketService
+    private supportTicketService: SupportTicketService,
+    private menuAccessService: MenuAccessService,
+    private rolewiseMenuService: RolewiseMenuService
   ) { }
 
   // ---------- 27.11.2026 "Mapped Dealers" popup (profile menu) ----------
@@ -182,6 +190,9 @@ export class TopbarComponent implements OnInit, OnDestroy {
   }
   get profileName(): string {
     const u = this.userData || {};
+    if (u.isMagnemiteDealerEmployee && u.employeeName) {
+      return String(u.employeeName).trim();
+    }
     const isEmployee = this.storageService.isEmployeeRole();
     if (!isEmployee && u.compName && this.profileCodes.length <= 1) return u.compName;
     if (isEmployee) {
@@ -203,6 +214,12 @@ export class TopbarComponent implements OnInit, OnDestroy {
   }
   get profileSub(): string {
     const codes = this.profileCodes;
+    if (this.userData?.isMagnemiteDealerEmployee) {
+      const designation = this.profileRole || 'Dealer Employee';
+      return this.profileEmployeeCode
+        ? `${designation} · ${this.profileEmployeeCode}`
+        : designation;
+    }
     if (this.storageService.isEmployeeRole()) {
       const designation = this.profileRole || 'Employee';
       return this.profileEmployeeCode
@@ -214,11 +231,33 @@ export class TopbarComponent implements OnInit, OnDestroy {
     return codes[0] || (this.userData?.role || '');
   }
   get profileRole(): string {
+    if (this.userData?.isMagnemiteDealerEmployee) {
+      return (this.userData?.employeeDesignation ?? '').toString().trim();
+    }
     if (this.storageService.isEmployeeRole()) {
       return (this.userData?.employeeDesignation ?? '').toString().trim();
     }
     const roles: string[] = this.userData?.roles?.length ? this.userData.roles : (this.userData?.role ? [this.userData.role] : []);
     return roles.join(', ');
+  }
+
+  get profileDealerDetails(): string {
+    const dealerName = String(this.userData?.compName ?? '').trim();
+    const dealerCode = this.profileCodes.join(', ');
+    return dealerName && dealerCode ? `${dealerName} (${dealerCode})` : dealerName || dealerCode;
+  }
+
+  get profileLocationDetails(): string {
+    const savedDetails = String(this.userData?.employeeLocationDetails ?? '').trim();
+    if (savedDetails) return savedDetails;
+    const locationName = String(
+      this.userData?.employeeLocationName ?? this.userData?.locationName ?? ''
+    ).trim();
+    const locationCode = String(
+      this.userData?.employeeLocationCode ?? this.userData?.locationCode ?? ''
+    ).trim();
+    if (locationName && locationCode) return `${locationName} (${locationCode})`;
+    return locationName || locationCode;
   }
 
   ngOnInit(): void {
@@ -497,16 +536,28 @@ export class TopbarComponent implements OnInit, OnDestroy {
     const term = (this.searchTerm ?? '').trim();
     if (!term) {
       this.searchResults = [];
+      this.searchError = '';
       this.searchOpen = false;
       this.activeIndex = -1;
       return;
     }
     this.searchOpen = true;
-    if (this.menuList.length === 0) {
-      this.searchLoading = true;
-      try { await this.getMenuList(); } catch { /* shown as "no match" */ }
+    this.searchLoading = true;
+    this.searchError = '';
+    try {
+      if (this.menuList.length === 0) await this.getMenuList();
+      await this.ensureSearchRights();
+    } catch (error) {
+      console.error('Unable to load pages and menu access for global search.', error);
+      this.searchError = 'Unable to load pages available to your account. Please try again.';
+      this.searchResults = [];
+      this.searchMore = false;
+      this.activeIndex = -1;
       this.searchLoading = false;
+      return;
     }
+    this.searchLoading = false;
+    if (term !== this.searchTerm.trim()) return;
 
     const words = term.toLowerCase().split(/\s+/).filter(w => w.length > 0);
     const scored = this.searchablePages()
@@ -529,13 +580,8 @@ export class TopbarComponent implements OnInit, OnDestroy {
 
   /** Linked pages across modules that this login has rights to (no duplicates). */
   private searchablePages(): SearchHit[] {
-    const rights = (this.storageService.getMenuRights() ?? []) as any[];
     const canViewDcInfoApproval = this.storageService.canViewDcInfoApproval();
-    const allowed = new Set<number>(
-      (Array.isArray(rights) ? rights : [])
-        .filter(r => r && typeof r.subMenuId === 'number' && Number(r.permission) > 0)
-        .map(r => r.subMenuId as number));
-    const checkRights = allowed.size > 0;   // rights not loaded yet -> same list the sidebar shows
+    const canViewPartsPoApproval = this.storageService.canViewPartsPoApproval();
 
     const out: SearchHit[] = [];
     const seen = new Set<string>();
@@ -547,20 +593,27 @@ export class TopbarComponent implements OnInit, OnDestroy {
           ? (link.startsWith('/') ? link : `/${link}`)
           : '';
         const module = item.module ?? item.moduleName ?? item.Module ?? inheritedModule;
-        const rawId = item.id ?? item.menuId ?? item.Id;
+        const rawId = item.id ?? item.menuId ?? item.subMenuId ?? item.Id ?? item.SubMenuId;
         const id = typeof rawId === 'number' ? rawId : null;
         const children = item.subItems ?? item.subMenus ?? item.subMenu ?? item.children ?? item.SubItems;
+        const displayLabel = label.toLowerCase() === 'bg warranty' ? 'BG Approval' : label;
 
-        const rightOk = !checkRights || link === '/' || (id !== null && allowed.has(id)) ||
-          (normalizedLink === '/dealer-challan-approval' && canViewDcInfoApproval);
+        const hasMenuRight = normalizedLink === '/' ||
+          this.searchAllowedSubMenuIds === null ||
+          (id !== null && this.searchAllowedSubMenuIds.has(id));
+        const rightOk = normalizedLink === '/parts-po-approval'
+          ? canViewPartsPoApproval
+          : normalizedLink === '/dealer-challan-approval'
+            ? canViewDcInfoApproval
+            : hasMenuRight;
         if (label && link && !item.isTitle && !item.IsTitle && rightOk) {
           const key = `${link}|${label}`.toLowerCase();
           if (!seen.has(key)) {
             seen.add(key);
-            out.push({ key, id, label, link: normalizedLink, module, parent });
+            out.push({ key, id, label: displayLabel, link: normalizedLink, module, parent });
           }
         }
-        if (Array.isArray(children) && children.length) walk(children, label || parent, module);
+        if (Array.isArray(children) && children.length) walk(children, displayLabel || parent, module);
       }
     };
     walk(this.menuList, null);
@@ -572,10 +625,94 @@ export class TopbarComponent implements OnInit, OnDestroy {
         label: 'DC Info Approval',
         link: '/dealer-challan-approval',
         module: 'WorkShop',
-        parent: 'BG Warranty'
+        parent: 'BG Approval'
+      });
+    }
+    if (canViewPartsPoApproval &&
+        !out.some(page => page.link.replace(/\/+$/, '') === '/parts-po-approval')) {
+      out.push({
+        key: '/parts-po-approval|part po approval',
+        id: 189,
+        label: 'Part PO Approval',
+        link: '/parts-po-approval',
+        module: 'WorkShop',
+        parent: 'BG Approval'
       });
     }
     return out;
+  }
+
+  private ensureSearchRights(): Promise<void> {
+    if (this.searchRightsLoaded) return Promise.resolve();
+    if (!this.searchRightsPromise) {
+      this.searchRightsPromise = this.loadSearchRights()
+        .then(() => { this.searchRightsLoaded = true; })
+        .finally(() => { this.searchRightsPromise = undefined; });
+    }
+    return this.searchRightsPromise;
+  }
+
+  private async loadSearchRights(): Promise<void> {
+    const user = this.authService.currentUserValue ?? this.storageService.getUser() ?? {};
+    const locationRoleId = user.locationRoleId || localStorage.getItem('locationRoleId');
+
+    if (locationRoleId) {
+      const access = await firstValueFrom(this.menuService.getMyAccess());
+      this.searchAllowedSubMenuIds = this.collectAccessibleSubMenuIds(access?.groups ?? []);
+      return;
+    }
+
+    if (this.storageService.hasFullAccessRole()) {
+      this.searchAllowedSubMenuIds = null;
+      return;
+    }
+
+    const employeeRoleIds = Array.isArray(user.employeeRoleIds)
+      ? [...new Set(user.employeeRoleIds.map((id: unknown) => String(id).trim()).filter(Boolean))]
+      : [];
+    if (employeeRoleIds.length) {
+      const roleRights = await firstValueFrom(
+        forkJoin(employeeRoleIds.map((roleId: string) => this.rolewiseMenuService.getByRoleId(roleId)))
+      );
+      this.searchAllowedSubMenuIds = this.collectAccessibleSubMenuIds(roleRights);
+      return;
+    }
+
+    const dealerCode = this.storageService.getDealerCode();
+    if (dealerCode) {
+      const dealerRights = await firstValueFrom(this.menuAccessService.getMenuRightsForDealer(dealerCode));
+      this.searchAllowedSubMenuIds = this.collectAccessibleSubMenuIds(dealerRights);
+      return;
+    }
+
+    this.searchAllowedSubMenuIds = new Set<number>();
+  }
+
+  private collectAccessibleSubMenuIds(rights: unknown): Set<number> {
+    const allowed = new Set<number>();
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        value.forEach(visit);
+        return;
+      }
+      if (!value || typeof value !== 'object') return;
+
+      const item = value as Record<string, unknown>;
+      const rawId = item['subMenuId'] ?? item['SubMenuId'];
+      const id = Number(rawId);
+      const isGranted = item['isGranted'] === true || item['IsGranted'] === true;
+      const permission = Number(item['permission'] ?? item['Permission'] ?? 0);
+      if (Number.isInteger(id) && id > 0 && (isGranted || (permission & 1) === 1)) {
+        allowed.add(id);
+      }
+
+      for (const key of ['groups', 'Groups', 'items', 'Items', 'subMenus', 'SubMenus', 'subItems', 'SubItems', 'children']) {
+        const child = item[key];
+        if (child) visit(child);
+      }
+    };
+    visit(rights);
+    return allowed;
   }
 
   /** Bold the typed words inside a page name (text is escaped first). */
@@ -814,11 +951,15 @@ export class TopbarComponent implements OnInit, OnDestroy {
     if (this.pendingPartsD2DNotificationCount > 0) {
       return `${this.pendingPartsD2DNotificationCount} pending Part D2D messages`;
     }
+    if (this.supportTicketUnreadCount > 0) {
+      return `${this.supportTicketUnreadCount} unread support ticket updates`;
+    }
     return this.hasNotifications ? 'Notifications with unread messages' : 'Notifications';
   }
 
   get hasNotifications(): boolean {
-    return this.invoiceNotifications.length > 0 ||
+    return this.supportTicketUnreadCount > 0 ||
+      this.invoiceNotifications.length > 0 ||
       this.partsNotifications.length > 0 ||
       this.ebwNotifications.length > 0 ||
       this.pendingPartsD2DNotificationCount > 0;
