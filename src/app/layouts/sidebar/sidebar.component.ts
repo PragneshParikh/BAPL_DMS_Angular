@@ -94,11 +94,23 @@ export class SidebarComponent implements OnInit {
     }
 
     const rolePages: MenuItem[] = [
-      { id: -1621, label: 'Role Master', link: '/role-master', parentId: mastersGroup.id },
-      { id: -1622, label: 'Role Menu Rights', link: '/role-menu-rights', parentId: mastersGroup.id }
+      { id: -1621, label: 'Role Master', link: '/role-master', parentId: mastersGroup.id }
     ];
+    if (role === 'superadmin') {
+      rolePages.push({ id: -1622, label: 'Role Menu Rights', link: '/role-menu-rights', parentId: mastersGroup.id });
+    }
     mastersGroup.subItems = [...(mastersGroup.subItems ?? []),
       ...rolePages.filter(page => !this.hasRouteRecursive(items, page.link!))];
+  }
+
+  private removeRoleMenuRightsMenu(items: MenuItem[]): MenuItem[] {
+    return items.flatMap(item => {
+      if (item.link === '/role-menu-rights') return [];
+      if (!item.subItems?.length) return [item];
+
+      const subItems = this.removeRoleMenuRightsMenu(item.subItems);
+      return subItems.length ? [{ ...item, subItems }] : [];
+    });
   }
 
   private ensureDealerLedgerMenu(items: MenuItem[]): void {
@@ -133,27 +145,54 @@ export class SidebarComponent implements OnInit {
     if (this.hasRouteRecursive(items, '/dealer-challan-approval')) return;
     if (!this.storageService.canViewDcInfoApproval()) return;
 
-    let warrantyGroup = this.findMenuGroup(items, 'bg warranty') ??
+    const approvalGroup = this.ensureBgApprovalGroup(items);
+
+    approvalGroup.subItems = [...(approvalGroup.subItems ?? []), {
+      id: 188,
+      label: 'DC Info Approval',
+      link: '/dealer-challan-approval',
+      module: 'workshop',
+      parentId: approvalGroup.id
+    }];
+  }
+
+  private ensurePartsPoApprovalMenu(items: MenuItem[]): void {
+    if (!this.storageService.canViewPartsPoApproval() ||
+        this.hasRouteRecursive(items, '/parts-po-approval')) return;
+
+    const approvalGroup = this.ensureBgApprovalGroup(items);
+    approvalGroup.subItems = [...(approvalGroup.subItems ?? []), {
+      id: 189,
+      label: 'Parts PO Approval',
+      link: '/parts-po-approval',
+      module: 'WorkShop',
+      parentId: approvalGroup.id
+    }];
+  }
+
+  private ensureBgApprovalGroup(items: MenuItem[]): MenuItem {
+    let approvalGroup = this.findMenuGroup(items, 'bg approval') ??
+      this.findMenuGroup(items, 'bg warranty') ??
       this.findMenuGroup(items, 'warranty');
-    if (!warrantyGroup) {
-      warrantyGroup = {
+    if (!approvalGroup) {
+      approvalGroup = {
         id: -1880,
-        label: 'BG Warranty',
+        label: 'BG Approval',
         icon: 'ri-shield-check-line',
         module: 'workshop',
         isCollapsed: true,
         subItems: []
       };
-      items.push(warrantyGroup);
+      items.push(approvalGroup);
+    } else {
+      approvalGroup.label = 'BG Approval';
     }
+    return approvalGroup;
+  }
 
-    warrantyGroup.subItems = [...(warrantyGroup.subItems ?? []), {
-      id: 188,
-      label: 'DC Info Approval',
-      link: '/dealer-challan-approval',
-      module: 'workshop',
-      parentId: warrantyGroup.id
-    }];
+  private renameBgWarrantyGroup(items: MenuItem[]): void {
+    const group = this.findMenuGroup(items, 'bg warranty');
+    if (group) group.label = 'BG Approval';
   }
 
   private removeUnauthorizedDcInfoApprovalMenu(items: MenuItem[]): MenuItem[] {
@@ -162,6 +201,16 @@ export class SidebarComponent implements OnInit {
       if (!item.subItems?.length) return [item];
 
       const subItems = this.removeUnauthorizedDcInfoApprovalMenu(item.subItems);
+      return subItems.length ? [{ ...item, subItems }] : [];
+    });
+  }
+
+  private removePartsPoApprovalMenu(items: MenuItem[]): MenuItem[] {
+    return items.flatMap(item => {
+      if (item.link === '/parts-po-approval') return [];
+      if (!item.subItems?.length) return [item];
+
+      const subItems = this.removePartsPoApprovalMenu(item.subItems);
       return subItems.length ? [{ ...item, subItems }] : [];
     });
   }
@@ -747,9 +796,14 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           // API may return a plain array or a wrapped object ({ data: [...] })
           const raw = Array.isArray(menu) ? menu : (menu?.data ?? menu?.result ?? menu?.items ?? []);
           this.menuItems = this.normalizeMenu(raw);
+          if ((this.storageService.getRole() || '').toLowerCase().trim() !== 'superadmin') {
+            this.menuItems = this.removeRoleMenuRightsMenu(this.menuItems);
+          }
           if (!this.storageService.canViewDcInfoApproval()) {
             this.menuItems = this.removeUnauthorizedDcInfoApprovalMenu(this.menuItems);
           }
+          this.menuItems = this.removePartsPoApprovalMenu(this.menuItems);
+          this.renameBgWarrantyGroup(this.menuItems);
           this.ensurePartsD2DReportMenu(this.menuItems);
           this.ensureFFIRReportsMenu(this.menuItems);
           this.ensureItemLedgerMenu(this.menuItems);
@@ -758,6 +812,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
           this.ensureRoleConfigurationMenu(this.menuItems);
           this.ensureDealerLedgerMenu(this.menuItems);
           this.ensureDcInfoApprovalMenu(this.menuItems);
+          this.ensurePartsPoApprovalMenu(this.menuItems);
           this.menuService.setSidebarMenu(this.menuItems);
           this.pageTabs.setMenuLabels(
             this.menuLabelMap(this.menuItems),

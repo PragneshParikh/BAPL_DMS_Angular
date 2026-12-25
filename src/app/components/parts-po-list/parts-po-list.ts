@@ -1,6 +1,8 @@
 // src\app\components\parts-po-list\parts-po-list.ts
-import { Component, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, DestroyRef, OnInit } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgbPaginationModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
@@ -11,6 +13,7 @@ import { StorageService } from '../../core/services/storage';
 import { PurchaseService } from '../../core/services/purchase-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { getDefaultDateRange } from '../../shared/date-range';
+import { PageTabsService } from '../../core/services/page-tabs.service';
 @Component({
   selector: 'app-parts-po-list',
   standalone: true,
@@ -53,13 +56,31 @@ export class PartsPoList implements OnInit {
     private toastr: ToastService,
     private purchaseService: PurchaseService,
     private storageService: StorageService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private pageTabs: PageTabsService,
+    destroyRef: DestroyRef
   ) {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
     this.initDefaultDates();
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
+
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        filter(event => {
+          const path = event.urlAfterRedirects.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+          return path === '/parts-po-list' &&
+            !this.pageTabs.isPageTabNavigation() &&
+            this.pageTabs.isCachedRouteReattachment();
+        }),
+        takeUntilDestroyed(destroyRef)
+      )
+      .subscribe(() => {
+        this.page = 1;
+        this.loadPOList();
+      });
   }
 
   ngOnInit() {

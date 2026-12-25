@@ -77,6 +77,7 @@ export class RoleMenuRights implements OnInit {
   readonly allBits = PERMISSION_BITS.reduce((m, b) => m | b.value, 0);
   /** 25.12.2026 SubMenuId -> actions that page really has (from the API catalog); default for pages not listed */
   private pageMasks = new Map<number, number>();
+  actionCatalogLoaded = false;
   /** 25.12.2026 page-specific buttons (Service Schedule, PDI Checklist, Insurance ...) per page */
   private pageExtras = new Map<number, { bit: number; label: string }[]>();
   extras(s: RoleSubMenuRight): { bit: number; label: string }[] { return this.pageExtras.get(s.subMenuId) || []; }
@@ -120,6 +121,7 @@ export class RoleMenuRights implements OnInit {
         this.pageExtras = new Map((c?.pages || []).filter((p: any) => p.extras?.length)
           .map((p: any) => [Number(p.subMenuId), p.extras.map((e: any) => ({ bit: Number(e.bit), label: String(e.label) }))]));
         if (c?.defaultMask) this.defaultMask = Number(c.defaultMask);
+        this.actionCatalogLoaded = true;
         this.applyFilters();
       },
       error: () => { /* old API: every page keeps the five old rights */ this.defaultMask = PERM.View | PERM.Create | PERM.Edit | PERM.Delete | PERM.Print; }
@@ -474,6 +476,19 @@ export class RoleMenuRights implements OnInit {
     if (this.assignedOnly) this.applyFilters();
   }
 
+  grantAllActions(): void {
+    if (!this.actionCatalogLoaded || !this.selectedRoleId || this.totalPages === 0) return;
+    if (this.isGenericEmployeeRole && !this.selectedEmployeeIds.length) return;
+
+    const target = this.selectedEmployeeIds.length
+      ? `${this.selectedEmployeeIds.length} selected employee(s)`
+      : `role "${this.selectedRoleName}"`;
+    if (!confirm(`Grant all available page actions to ${target}? Click Save to apply these rights.`)) return;
+
+    this.pageSubs().forEach(s => (s.permission = this.avail(s)));
+    this.applyFilters();
+  }
+
   expandAll(state: boolean): void {
     this.groups.forEach(g => (g.expanded = state));
   }
@@ -515,6 +530,10 @@ export class RoleMenuRights implements OnInit {
     return this.roles.find(r => r.id === this.selectedRoleId)?.name ?? '';
   }
 
+  get isGenericEmployeeRole(): boolean {
+    return this.selectedRoleName.trim().toLowerCase() === 'employee';
+  }
+
   // ---------------------------------------------------------------- actions
   reset(): void {
     this.allSubs().forEach(s => (s.permission = this.original.get(s.subMenuId) ?? 0));
@@ -524,6 +543,10 @@ export class RoleMenuRights implements OnInit {
   save(): void {
     if (!this.selectedRoleId) {
       this.toast.show('Please select a role first.', { classname: 'bg-warning text-dark', delay: 3000 });
+      return;
+    }
+    if (this.isGenericEmployeeRole && !this.selectedEmployeeIds.length) {
+      this.toast.show('Select one or more BG employees. Dealer employee access is managed separately.', { classname: 'bg-warning text-dark', delay: 4500 });
       return;
     }
     if (!this.isDirty) {

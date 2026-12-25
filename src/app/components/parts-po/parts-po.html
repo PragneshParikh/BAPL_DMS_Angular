@@ -356,11 +356,19 @@
                                 [disabled]="isSubmitted || !partsPOData?.id || partsPOData.id <= 0">
                                 Submit To ERP
                             </button> -->
-                            <button class="btn btn-primary btn-sm" *ngIf="canEdit" (click)="onSubmitToERP()"
-                                [disabled]="isSubmitted || !partsPOData?.id || partsPOData.id <= 0">
+                            @if (approvalMode && canApprovePartsPo) {
+                                <button class="btn btn-success btn-sm" (click)="decidePartsPo('Approved')">
+                                    Approve
+                                </button>
+                                <button class="btn btn-danger btn-sm" (click)="decidePartsPo('Rejected')">
+                                    Reject
+                                </button>
+                            }
+                            <button class="btn btn-primary btn-sm" *ngIf="canEdit && !approvalMode" (click)="onSubmitToERP()"
+                                [disabled]="!canSubmitToERP">
                                 Submit To ERP
                             </button>
-                            <button class="btn btn-primary btn-sm" *ngIf="(!isEdit && canCreate) || (isEdit && canEdit)"
+                            <button class="btn btn-primary btn-sm" *ngIf="!approvalMode && ((!isEdit && canCreate) || (isEdit && canEdit))"
                                 (click)="onSave()" [disabled]="isSubmitted">
                                 Save
                             </button>

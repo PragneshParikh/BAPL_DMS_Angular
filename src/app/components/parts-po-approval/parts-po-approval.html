@@ -1,0 +1,138 @@
+<div class="page-title-box d-sm-flex align-items-center justify-content-between mb-3">
+  <h4 class="mb-0">Parts PO Approval</h4>
+</div>
+
+@if (errorMessage) {
+  <div class="alert alert-danger d-flex justify-content-between align-items-start gap-2" role="alert">
+    <span>{{ errorMessage }}</span>
+    <button type="button" class="btn-close" aria-label="Dismiss error message"
+      (click)="dismissErrorMessage()"></button>
+  </div>
+}
+@if (successMessage) {
+  <div class="alert alert-success d-flex justify-content-between align-items-start gap-2" role="status">
+    <span>{{ successMessage }}</span>
+    <button type="button" class="btn-close" aria-label="Dismiss success message"
+      (click)="dismissSuccessMessage()"></button>
+  </div>
+}
+@if (!canApprove) {
+  <div class="alert alert-info" role="status">
+    You can view Parts PO approval records. Only a General Manager can approve or reject them.
+  </div>
+}
+
+<div class="card">
+  <div class="card-body">
+    <div class="row g-2 align-items-end mb-3">
+      <div class="col-sm-6 col-lg-2">
+        <label for="parts-po-approval-from" class="form-label">Date From</label>
+        <input id="parts-po-approval-from" type="date" class="form-control form-control-sm"
+          [(ngModel)]="filters.fromDate">
+      </div>
+      <div class="col-sm-6 col-lg-2">
+        <label for="parts-po-approval-to" class="form-label">Date To</label>
+        <input id="parts-po-approval-to" type="date" class="form-control form-control-sm"
+          [(ngModel)]="filters.toDate">
+      </div>
+      <div class="col-sm-6 col-lg-2">
+        <label for="parts-po-approval-status" class="form-label">Status</label>
+        <select id="parts-po-approval-status" class="form-select form-select-sm"
+          [(ngModel)]="filters.status">
+          <option value="Pending">Pending Approval</option>
+          <option value="Approved">Approved</option>
+          <option value="Rejected">Rejected</option>
+          <option value="All">All</option>
+        </select>
+      </div>
+      <div class="col-sm-12 col-lg-3">
+        <label for="parts-po-approval-search" class="form-label">Search</label>
+        <input id="parts-po-approval-search" type="search" class="form-control form-control-sm"
+          [(ngModel)]="filters.search" (keydown.enter)="onFilterChange()"
+          placeholder="PO number, dealer or location">
+      </div>
+      <div class="col-sm-6 col-lg-1">
+        <label for="parts-po-approval-page-size" class="form-label">Page Size</label>
+        <select id="parts-po-approval-page-size" class="form-select form-select-sm"
+          [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()">
+          <option [ngValue]="25">25</option>
+          <option [ngValue]="50">50</option>
+          <option [ngValue]="100">100</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-lg-1 d-grid">
+        <button type="button" class="btn btn-primary btn-sm" (click)="onFilterChange()"
+          [disabled]="loading">{{ loading ? 'Searching...' : 'Search' }}</button>
+      </div>
+      <div class="col-sm-6 col-lg-1 d-grid">
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()"
+          [disabled]="loading">Reset</button>
+      </div>
+    </div>
+
+    <div class="table-responsive border rounded">
+      <table class="table table-sm table-bordered align-middle mb-0 parts-po-approval-table">
+        <thead class="table-light">
+          <tr>
+            <th>Parts PO</th>
+            <th>Date</th>
+            <th>Dealer</th>
+            <th>Location</th>
+            <th>Transaction</th>
+            <th class="text-end">Amount</th>
+            <th>Approval Status</th>
+            <th>Rejection Reason</th>
+            <th class="text-center">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (order of orders; track order.poNumber) {
+            <tr class="parts-po-approval-row" (dblclick)="openDetails(order)">
+              <td>
+                <button type="button" class="btn btn-link btn-sm p-0 fw-semibold"
+                  (click)="openDetails(order)">
+                  View {{ order.poNumber }}
+                </button>
+              </td>
+              <td>{{ order.poDate | date:'dd-MM-yyyy' }}</td>
+              <td>{{ order.customerCode || '—' }}</td>
+              <td>{{ order.locationName || '—' }}</td>
+              <td>{{ order.transactionType || 'B2B' }}</td>
+              <td class="text-end">{{ order.totalAmount | number:'1.2-2' }}</td>
+              <td><span class="badge" [ngClass]="statusClass(order.approvalStatus)">{{ order.approvalStatus }}</span></td>
+              <td class="reason-cell">{{ order.approvalStatus === 'Rejected' ? order.approvalReason : '—' }}</td>
+              <td class="text-center text-nowrap" (dblclick)="$event.stopPropagation()">
+                @if (canApprove && order.approvalStatus === 'Pending') {
+                  <button type="button" class="btn btn-success btn-sm me-1"
+                    (click)="decide(order, 'Approved')" [disabled]="savingPoNumber === order.poNumber">
+                    Approve
+                  </button>
+                  <button type="button" class="btn btn-outline-danger btn-sm"
+                    (click)="decide(order, 'Rejected')" [disabled]="savingPoNumber === order.poNumber">
+                    Reject
+                  </button>
+                } @else if (!canApprove && order.approvalStatus === 'Pending') {
+                  <span class="text-muted small">View only</span>
+                } @else {
+                  <span class="text-muted">—</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="9" class="text-center text-muted py-4">
+                {{ loading ? 'Loading approvals...' : 'No Parts PO approvals found.' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-end mt-3">
+      <ngb-pagination [collectionSize]="totalRecords" [(page)]="page" [pageSize]="pageSize"
+        [maxSize]="5" [boundaryLinks]="true" (pageChange)="onPageChange($event)">
+      </ngb-pagination>
+    </div>
+  </div>
+</div>

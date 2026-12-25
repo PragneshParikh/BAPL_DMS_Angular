@@ -1,5 +1,6 @@
 // src\app\components\parts-po\parts-po.ts
 import { Component, ElementRef, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { LocationMasterService } from '../../core/services/location-master-service';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -96,12 +97,15 @@ export class PartsPo implements OnInit {
     prefixNo: '',
     orderNo: '',
     subPoType: '',
-    transactionType: 'B2C',
+    transactionType: 'B2B',
     isKit: false,
     partyName: '',
     poType: 'Spares',
     id: 0
   }
+  approvalStatus = 'Pending';
+  approvalReason = '';
+  approvalMode = false;
 
   dealerCode: string = '';
   isSuperAdmin: boolean = false;
@@ -145,6 +149,10 @@ export class PartsPo implements OnInit {
     this.loadKitList();
     this.loadJobCards();
     await this.getPartyName();
+
+    this.route.data.subscribe(data => {
+      this.approvalMode = data?.['approvalMode'] === true;
+    });
 
     this.route.params.subscribe(params => {
 
@@ -213,6 +221,22 @@ export class PartsPo implements OnInit {
       next: (res: any) => {
         this.loader.hide();
         this.locationList = res;
+        if (this.approvalMode && this.partsPOData.selectedLocation) {
+          const savedLocation = this.partsPOData.selectedLocation;
+          const currentLocation = this.locationList.find(
+            (location: any) => location.loccode === savedLocation
+          );
+          if (!currentLocation) {
+            this.locationList = [
+              ...this.locationList,
+              {
+                loccode: savedLocation,
+                locname: savedLocation,
+                dealercode: this.partsPOData.customerCode || this.dealerCode
+              }
+            ];
+          }
+        }
         // if (this.locationList && this.locationList.length > 0) {
         //   this.partsPOData.selectedLocation = this.locationList[0].loccode;
         // }
@@ -931,6 +955,26 @@ export class PartsPo implements OnInit {
   get totalAmount(): number {
     return this.pagedPurchaseDetails.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   }
+
+  get requiresGMApproval(): boolean {
+    return (this.partsPOData.transactionType || '').toString().trim().toUpperCase() === 'B2B';
+  }
+
+  get isApprovalApproved(): boolean {
+    return (this.approvalStatus || '').trim().toLowerCase() === 'approved';
+  }
+
+  get canApprovePartsPo(): boolean {
+    return this.approvalMode &&
+      this.storageService.canDecidePartsPoApproval() &&
+      this.approvalStatus === 'Pending';
+  }
+
+  get canSubmitToERP(): boolean {
+    return !this.isSubmitted &&
+      Number(this.partsPOData?.id) > 0 &&
+      (!this.requiresGMApproval || this.isApprovalApproved);
+  }
   // ───────────────────────────────────────────────────────────────────────────
 
   onSave() {
@@ -994,10 +1038,10 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
           this.toaster.show(res.message, { classname: 'bg-danger text-white', delay: 5000 });
         }
       },
-      error: (err) => {
+      error: (err: HttpErrorResponse) => {
         this.loader.hide();
         this.isSaving = false;
-        this.toaster.show('Error saving Parts PO.', { classname: 'bg-danger text-white', delay: 5000 });
+        this.toaster.show(this.saveErrorMessage(err), { classname: 'bg-danger text-white', delay: 5000 });
       }
     });
   } else {
@@ -1012,17 +1056,47 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
           this.toaster.show(res.message, { classname: 'bg-danger text-white', delay: 5000 });
         }
       },
-      error: (err) => {
+      error: (err: HttpErrorResponse) => {
         this.loader.hide();
         this.isSaving = false;
-        this.toaster.show('Error saving Parts PO.', { classname: 'bg-danger text-white', delay: 5000 });
+        this.toaster.show(this.saveErrorMessage(err), { classname: 'bg-danger text-white', delay: 5000 });
       }
     });
   }
 }
 
+  private saveErrorMessage(error: HttpErrorResponse): string {
+    const response = error.error;
+    const message = response && typeof response === 'object'
+      ? response.detail ?? response.message ?? response.Message ?? response.title
+      : null;
+    if (typeof message === 'string' && message.trim()) return message;
+    return error.status === 0
+      ? 'Could not connect to the server while saving Parts PO.'
+      : 'Error saving Parts PO.';
+  }
+
   onSubmitToERP() {
+    if (this.requiresGMApproval && !this.isApprovalApproved) {
+      this.toaster.show('A General Manager must approve this B2B Parts PO before ERP submission.', {
+        classname: 'bg-warning text-dark',
+        delay: 5000
+      });
+      return;
+    }
+
+    const erpLineItems = this.partsPOData.isKit ? this.purchaseDetails : this.pagedPurchaseDetails;
+    if (!Number(this.partsPOData.id) || !erpLineItems.length ||
+        erpLineItems.some(item => !Number(item.detailId))) {
+      this.toaster.show('The saved purchase order details are incomplete. Reload the PO before submitting to ERP.', {
+        classname: 'bg-danger text-white',
+        delay: 7000
+      });
+      return;
+    }
+
     this.loader.show();
+    const erpAmount = erpLineItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
     const _erpObject = {
       soHeader: {
         CustomerCode: this.partsPOData.customerCode || '',
@@ -1031,22 +1105,22 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
         RefNo: this.partsPOData.prefixNo,
         ordrtype: 'SP',
         pordr_type: this.partsPOData.subPoType === 'SSOMSO' ? 'SSO' : this.partsPOData.subPoType,
-        Amount: this.totalAmount.toFixed(2),
+        Amount: erpAmount.toFixed(2),
         pordrdate: this.partsPOData.poDate,
         transType: this.partsPOData.transactionType,
         FameIIFlag: '',
       },
-      soLine: this.pagedPurchaseDetails.map((item) => ({
+      soLine: erpLineItems.map((item) => ({
         ItemName: item.itemCode,
         modlname: item.itemCode,
         descriptions: item.itemDescription,
         Unit: 'NOS',
-        Qty: item.qty,
+        Qty: String(item.qty),
         itemmodelname: item.itemCode,
-        colridno: 0,
+        colridno: '0',
         colrcode: '',
-        dmspordridno: '1111',
-        poid: 1111
+        dmspordridno: String(item.detailId),
+        poid: this.partsPOData.id
       }))
     };
 
@@ -1056,36 +1130,90 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
       next: (res: any) => {
         this.loader.hide();
         console.log('ERP raw response:', res);
-        let parsed: any = null;
+        let erpReply: any = null;
         try {
-          parsed = res?.raw ? JSON.parse(res.raw) : res;
+          erpReply = res?.raw ? JSON.parse(res.raw) : res;
         } catch (parseErr) {
           console.error('Could not parse ERP response payload:', parseErr, res);
         }
- 
-        console.log('ERP parsed:', parsed);
-        this.isSubmitted = parsed?.Succeed === true; // Disable button after success
 
-        if (parsed?.Succeed) {
-          const salesOrderNo = parsed.ReturnValue?.SOId;
-          this.updatePOStatus(this.partsPOData.prefixNo, true, salesOrderNo, this.partsPOData.selectedLocation);
-          this.toaster.show(parsed.ConfirmMessage || 'Submit to ERP successful!', { classname: 'bg-success text-white', delay: 5000 });
+        const replyStatus = res?.succeed ?? res?.Succeed ?? erpReply?.Succeed;
+        const succeeded = replyStatus === true ||
+          (typeof replyStatus === 'string' && replyStatus.trim().toLowerCase() === 'true');
+        this.isSubmitted = succeeded;
+
+        if (succeeded) {
+          this.toaster.show(res?.message || erpReply?.ConfirmMessage || 'Submit to ERP successful!', {
+            classname: 'bg-success text-white',
+            delay: 5000
+          });
+          this.redirectToPOList();
         } else {
-          //this.toaster.show(parsed?.Exception || 'Submit to ERP failed!', { classname: 'bg-warning text-white', delay: 5000 });
-
-          const errMsg = parsed?.Exception
-              || parsed?.ConfirmMessage
-              || parsed?.ErrorMessage
-              || parsed?.Message
+          const errMsg = res?.message
+              || erpReply?.Exception
+              || erpReply?.ConfirmMessage
+              || erpReply?.ErrorMessage
+              || erpReply?.Message
               || 'Submit to ERP failed!';
-  this.toaster.show(errMsg, { classname: 'bg-warning text-white', delay: 8000 });
-
+          this.toaster.show(errMsg, { classname: 'bg-warning text-dark', delay: 8000 });
         }
       },
       error: (err) => {
         this.loader.hide();
         console.error('Error submitting to ERP:', err);
         this.toaster.show('An error occurred while submitting to ERP: ' + (err.error?.message || err.message), { classname: 'bg-danger text-white', delay: 5000 });
+      }
+    });
+  }
+
+  async decidePartsPo(status: 'Approved' | 'Rejected'): Promise<void> {
+    if (!this.canApprovePartsPo) return;
+
+    const confirmation = status === 'Rejected'
+      ? await Swal.fire<string>({
+          icon: 'warning',
+          title: `Reject ${this.poNumber}?`,
+          input: 'textarea',
+          inputLabel: 'Reason for rejection',
+          inputAttributes: { maxlength: '2000', 'aria-label': 'Reason for rejection' },
+          inputValidator: value => value?.trim() ? undefined : 'Please enter a rejection reason.',
+          showCancelButton: true,
+          confirmButtonText: 'Reject PO',
+          cancelButtonText: 'Cancel'
+        })
+      : await Swal.fire({
+          icon: 'question',
+          title: `Approve ${this.poNumber}?`,
+          text: 'This will allow the Parts PO to be submitted to ERP.',
+          showCancelButton: true,
+          confirmButtonText: 'Approve PO',
+          cancelButtonText: 'Cancel'
+        });
+
+    if (!confirmation.isConfirmed) return;
+
+    this.loader.show();
+    this.purchaseService.decidePartsPoApproval(
+      this.poNumber,
+      status,
+      status === 'Rejected' ? confirmation.value?.trim() : undefined
+    ).subscribe({
+      next: () => {
+        this.loader.hide();
+        this.approvalStatus = status;
+        this.approvalReason = status === 'Rejected' ? confirmation.value?.trim() || '' : '';
+        this.toaster.show(`${this.poNumber} ${status.toLowerCase()}.`, {
+          classname: 'bg-success text-white',
+          delay: 5000
+        });
+      },
+      error: error => {
+        this.loader.hide();
+        this.toaster.show(
+          error?.error?.detail ?? error?.error?.message ?? error?.message ??
+            `Could not ${status.toLowerCase()} this Parts PO.`,
+          { classname: 'bg-danger text-white', delay: 5000 }
+        );
       }
     });
   }
@@ -1153,7 +1281,27 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
         customerCode: res.customerCode
       }
 
+      if (this.approvalMode) {
+        const savedLocation = res.locCode;
+        const currentLocation = this.locationList.find(
+          (location: any) => location.loccode === savedLocation
+        );
+        if (!currentLocation && savedLocation) {
+          this.locationList = [
+            ...this.locationList,
+            {
+              loccode: savedLocation,
+              locname: res.locationName || savedLocation,
+              dealercode: res.customerCode
+            }
+          ];
+        }
+      }
+
       this.isSubmitted = res.isSubmitted;
+      this.approvalStatus = res.approvalStatus ||
+        (this.partsPOData.transactionType?.toUpperCase() === 'B2B' ? 'Pending' : 'NotRequired');
+      this.approvalReason = res.approvalReason || '';
 
       const mappedData = res.items.map((item: any) => {
         const taxes = item.taxes || [];
@@ -1183,6 +1331,7 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
 
         return {
           id: item.lineNumber,
+          detailId: item.detailId,
           itemCode: item.itemCode,
           itemDescription: item.itemDescription,
           qty: item.qty,
@@ -1211,17 +1360,6 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
     }
   });
 }
-
-  updatePOStatus(orderNo: string, isSubmitted: boolean, saleOrderNo: string, consigneeCode: string) {
-    this.purchaseService.updatePOStatus(orderNo, isSubmitted, saleOrderNo, consigneeCode).subscribe({
-      next: (updateRes) => {
-        this.redirectToPOList();
-      },
-      error: (updateErr) => {
-        console.error('Error updating PO status after ERP submission:', updateErr);
-      }
-    });
-  }
 
   redirectToPOList() {
     this.router.navigate(['/parts-po-list']);

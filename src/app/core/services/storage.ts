@@ -123,9 +123,15 @@ export class StorageService {
         return normalizedRole === 'employee' || normalizedRole === 'bgemployee';
     }
 
+    isDealerEmployeeLogin(): boolean {
+        const normalizedRole = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
+        return normalizedRole === 'employee' && !this.getUser()?.bgEmployeeCode;
+    }
+
     canViewDcInfoApproval(): boolean {
         const role = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
         if (role === 'superadmin') return true;
+        if (this.isDealerEmployeeLogin()) return false;
 
         const designation = (this.getUser()?.employeeDesignation || '')
             .toString()
@@ -147,9 +153,32 @@ export class StorageService {
         return isGeneralManager || isVicePresident || isZonalSalesManager || isRegionalSalesManager;
     }
 
+    canViewPartsPoApproval(): boolean {
+        const role = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
+        return role === 'superadmin' ||
+            (!this.isDealerEmployeeLogin() && this.isGeneralManagerDesignation());
+    }
+
+    canDecidePartsPoApproval(): boolean {
+        const role = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
+        return role !== 'superadmin' &&
+            !this.isDealerEmployeeLogin() &&
+            this.isGeneralManagerDesignation();
+    }
+
+    private isGeneralManagerDesignation(): boolean {
+        const designation = (this.getUser()?.employeeDesignation || '')
+            .toString()
+            .toLowerCase()
+            .replace(/[^a-z]/g, '');
+        return designation.includes('generalmanager') &&
+            !designation.includes('assistant') &&
+            !designation.includes('deputy');
+    }
+
     hasFullAccessRole(): boolean {
         const normalizedRole = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
-        return normalizedRole === 'superadmin' || normalizedRole === 'admin' || this.isEmployeeRole();
+        return normalizedRole === 'superadmin' || normalizedRole === 'admin' || this.isDealerEmployeeLogin();
     }
 
     setSelectedModule(module: string) {

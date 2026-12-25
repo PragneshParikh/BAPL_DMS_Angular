@@ -491,7 +491,7 @@ export class BgemployeeMaster implements OnInit {
   }
 
   loadDesignations(): void {
-    this.designationService.get().subscribe({
+    this.designationService.get('BGEmployee').subscribe({
       next: (res) => { this.designations = (res ?? []).filter(d => d.isActive !== false); },
       error: (err) => console.error('Designation load error', err),
     });

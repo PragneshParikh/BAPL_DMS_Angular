@@ -70,6 +70,11 @@ export class AuthGuard {
         }
 
         const normalizedRole = role.replace(/[^a-z]/g, '');
+        if (requestedPath === '/role-menu-rights' && normalizedRole !== 'superadmin') {
+            this.router.navigate(['/']);
+            return false;
+        }
+
         if (requestedPath === '/dealer-challan-approval') {
             if (this.storageService.canViewDcInfoApproval()) return true;
             this.router.navigate(['/']);
