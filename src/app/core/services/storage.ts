@@ -128,6 +128,12 @@ export class StorageService {
         return normalizedRole === 'employee' && !this.getUser()?.bgEmployeeCode;
     }
 
+    isMagnemiteDealerLogin(): boolean {
+        const user = this.getUser();
+        if (user?.isMagnemiteDealerEmployee === true) return true;
+        return String(user?.compName || '').toLowerCase().includes('magnemite moto llp');
+    }
+
     canViewDcInfoApproval(): boolean {
         const role = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
         if (role === 'superadmin') return true;
