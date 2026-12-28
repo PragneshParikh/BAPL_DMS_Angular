@@ -81,6 +81,13 @@ export class AuthGuard {
             return false;
         }
 
+        if (requestedPath === '/parts-po-approval' ||
+            requestedPath.startsWith('/parts-po-approval/')) {
+            if (this.storageService.canViewPartsPoApproval()) return true;
+            this.router.navigate(['/']);
+            return false;
+        }
+
         // 25.12.2026 role-wise rights now apply to BG employees / location logins too (the "temporary" full page access
         // for employees has ended) - only SuperAdmin / Admin open every page without rights.
         if (!this.menuAccess.isRestrictedRole()) {
