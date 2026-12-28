@@ -1,6 +1,6 @@
 // src\app\shared\ledger-picker\ledger-picker.ts
 // 28.12.2026 Customer Name on the B2C / B2B job card forms as a searchable dropdown of the dealer's customer ledgers
-// (Customer Ledger page) with a "+" button that opens Customer Ledger > Add in a new tab. Picking a ledger gives the
+// (Customer Ledger page, Ledger Type = Party): the list opens only from the "+" button. Picking a ledger gives the
 // form its name, mobile, e-mail and address. Searching / changing / adding is the page button right
 // "Change customer ledger" (pageId + rightBit); without it the name is read-only.
 import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
@@ -25,12 +25,13 @@ export interface CustomerLedger {
   template: `
     <div class="lp">
       <div class="input-group input-group-sm">
-        <input class="form-control form-control-sm" [class.bg-light]="!editable" [class.text-muted]="!editable" [readonly]="!editable"
-               [class.is-invalid]="invalid" [(ngModel)]="term" (focus)="openList()" (ngModelChange)="onType($event)"
-               [placeholder]="editable ? 'Search customer ledger (name / mobile / code)…' : ''" autocomplete="off">
+        <input #box class="form-control form-control-sm" [class.bg-light]="!freeText && !open" [readonly]="!freeText && !open"
+               [class.is-invalid]="invalid" [(ngModel)]="term" (ngModelChange)="onType($event)"
+               [placeholder]="open ? 'Search Party ledger (name / mobile / code)…' : ''" autocomplete="off">
         @if (editable) {
-          <button type="button" class="btn btn-soft-primary lp-add" title="Add customer ledger (opens Customer Ledger in a new tab)" (click)="addNew()">
-            <i class="ri-add-line"></i>
+          <button type="button" class="btn lp-add" [class.btn-primary]="open" [class.btn-soft-primary]="!open"
+                  [title]="open ? 'Close the ledger list' : 'Choose a customer ledger (Customer Ledger - Party)'" (click)="toggle(box)">
+            <i [class]="open ? 'ri-close-line' : 'ri-add-line'"></i>
           </button>
         }
       </div>
@@ -71,6 +72,8 @@ export class LedgerPicker implements OnChanges, OnDestroy {
   /** false = read-only (e.g. a saved / closed job card) */
   @Input() enabled = true;
   @Input() invalid = false;
+  /** the name may also be typed by hand (B2B new vehicle) */
+  @Input() freeText = false;
   @Output() picked = new EventEmitter<CustomerLedger>();
   /** free text typed (B2B new vehicle: a customer that is not a ledger yet) */
   @Output() typed = new EventEmitter<string>();
@@ -104,29 +107,30 @@ export class LedgerPicker implements OnChanges, OnDestroy {
     if (ch['value'] && !this.open) this.term = this.value || '';
   }
 
-  openList(): void {
+  /** "+": open the Party ledger list (search box), click again to close */
+  toggle(box: HTMLInputElement): void {
     if (!this.editable) return;
+    if (this.open) { this.close(); return; }
     this.open = true;
-    this.search$.next(this.term === (this.value || '') ? '' : this.term);
+    this.term = '';
+    this.results = [];
+    this.search$.next('');
+    setTimeout(() => box.focus());
   }
+  private close(): void { this.open = false; this.term = this.value || ''; }
   onType(v: string): void {
-    this.typed.emit(v);
-    if (!this.editable) return;
-    this.open = true;
-    this.search$.next(v);
+    if (this.open) { this.search$.next(v); return; }
+    if (this.freeText) this.typed.emit(v);
   }
   pick(l: CustomerLedger): void {
     this.term = l.ledgerName || '';
     this.open = false;
     this.picked.emit(l);
   }
-  addNew(): void {
-    window.open('/customer-ledger/0', '_blank');
-  }
 
   @HostListener('document:mousedown', ['$event'])
   onDoc(e: MouseEvent): void {
-    if (this.open && !this.el.nativeElement.contains(e.target as Node)) this.open = false;
+    if (this.open && !this.el.nativeElement.contains(e.target as Node)) this.close();
   }
   ngOnDestroy(): void { this.sub.unsubscribe(); }
 }

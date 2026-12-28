@@ -831,8 +831,8 @@
       </div>
     </div>
 
-    <!-- ================= PHOTOS (25.11.2026, required for a new job card) ================= -->
-    <div class="section-card">
+    <!-- ================= PHOTOS (25.11.2026) - 28.12.2026 hidden on the B2C job card and not required (B2B keeps it) ================= -->
+    <div class="section-card" *ngIf="false">
       <div class="section-header" (click)="toggle('photos')">
         <h6 class="mb-0">Photos <span class="text-danger">*</span>
           <span class="badge bg-primary ms-1" *ngIf="pendingPhotos.length + savedPhotos.length">{{ pendingPhotos.length + savedPhotos.length }}</span></h6>

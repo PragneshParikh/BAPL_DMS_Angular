@@ -2284,7 +2284,8 @@ onChassisInputEnter(event: Event) {
     }
 
     // 25.11.2026 Photos tab: at least one photo for a new job card (and for an edited one that has none yet)
-    if (this.pendingPhotos.length === 0 && this.savedPhotos.length === 0 && !this.isEditMode) {
+    // 28.12.2026 not required on the B2C job card any more (Photos section hidden)
+    if (false && this.pendingPhotos.length === 0 && this.savedPhotos.length === 0 && !this.isEditMode) {
       this.photoError = 'At least one photo is required.';
       this.isOpen.photos = true;
       Swal.fire({ icon: 'warning', title: 'Validation', text: 'Please attach at least one photo (Photos tab).', width: '300px' });
