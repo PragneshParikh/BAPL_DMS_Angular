@@ -17,9 +17,15 @@ export class ApiTrackingService {
 
   getDataByFilter(fromDate: Date, toDate: Date, endPoint: string, searchCriteria: string, status: string): Observable<any> {
 
+    const formatLocalDateTime = (date: Date): string => {
+      const pad = (value: number): string => String(value).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+        `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    };
+
     const params = {
-      fromDate: fromDate.toISOString(),
-      toDate: toDate.toISOString(),
+      fromDate: formatLocalDateTime(fromDate),
+      toDate: formatLocalDateTime(toDate),
       endPoint: endPoint || '',
       searchCriteria: searchCriteria || '',
       status: status || ''

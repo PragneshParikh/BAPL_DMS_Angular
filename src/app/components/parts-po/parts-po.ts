@@ -817,11 +817,11 @@ export class PartsPo implements OnInit {
         return;
       }
 
-      const totalGST = Number(this.currentItem.cgst || 0) + Number(this.currentItem.sgst || 0);
-      const taxDetails = this.calculateGST(Number(selectedItem.dlrprice || 0), totalGST);
-      const totalGSTAmount = Number(taxDetails.gstAmount || 0);
       const qty = Number(this.currentItem.qty || 0);
-
+      const taxableAmount = Number(selectedItem.dlrprice || 0) * qty;
+      const cgstRate = Number(this.currentItem.cgst || 0);
+      const sgstRate = Number(this.currentItem.sgst || 0);
+      const igstRate = Number(this.currentItem.igst || cgstRate + sgstRate);
       const sellerParty = this.ledgerList.find(l => l.ledgerCode === this.partsPOData.partyName);
       const buyerParty = this.locationList.find(l => l.loccode === this.partsPOData.selectedLocation);
 
@@ -829,15 +829,20 @@ export class PartsPo implements OnInit {
       this.currentItem.sgstAmt = '0.00';
       this.currentItem.igstAmt = '0.00';
 
+      let taxAmount = 0;
       if (sellerParty?.stateName && buyerParty?.state && sellerParty.stateName.trim().toLowerCase() === buyerParty.state.trim().toLowerCase()) {
-        this.currentItem.cgstAmt = totalGST > 0 ? (((Number(this.currentItem.cgst) / totalGST) * totalGSTAmount) * qty).toFixed(2) : '0.00';
-        this.currentItem.sgstAmt = totalGST > 0 ? (((Number(this.currentItem.sgst) / totalGST) * totalGSTAmount) * qty).toFixed(2) : '0.00';
+        const cgstAmount = taxableAmount * cgstRate / 100;
+        const sgstAmount = taxableAmount * sgstRate / 100;
+        this.currentItem.cgstAmt = cgstAmount.toFixed(2);
+        this.currentItem.sgstAmt = sgstAmount.toFixed(2);
+        taxAmount = cgstAmount + sgstAmount;
       } else {
-        const igstRate = Number(this.currentItem.igst || totalGST);
-        this.currentItem.igstAmt = igstRate > 0 ? (((igstRate / (igstRate || 1)) * totalGSTAmount) * qty).toFixed(2) : '0.00';
+        const igstAmount = taxableAmount * igstRate / 100;
+        this.currentItem.igstAmt = igstAmount.toFixed(2);
+        taxAmount = igstAmount;
       }
 
-      this.currentItem.amount = (Number(taxDetails.finalPrice || 0) * qty).toFixed(2);
+      this.currentItem.amount = (taxableAmount + taxAmount).toFixed(2);
       this.currentItem.mrp = (Number(selectedItem.custprice || 0) * qty).toFixed(2);
 
       const itemToSave = {
@@ -957,7 +962,8 @@ export class PartsPo implements OnInit {
   }
 
   get requiresGMApproval(): boolean {
-    return (this.partsPOData.transactionType || '').toString().trim().toUpperCase() === 'B2B';
+    return this.storageService.isMagnemiteDealerLogin() &&
+      (this.partsPOData.transactionType || '').toString().trim().toUpperCase() === 'B2B';
   }
 
   get isApprovalApproved(): boolean {
@@ -1309,31 +1315,39 @@ let dealerCode = this.getDealerCodeFromLocation(matchedLocation);
         // Substring match, NOT strict equality - real TaxCode values may
         // carry a rate suffix (e.g. "CGST9", "IGST18"), so exact === fails
         // even when the row is a valid CGST/SGST/IGST entry.
+        const rate = Number(item.rate || 0);
+        const qty = Number(item.qty || 0);
+        const taxableAmount = rate * qty;
         const sumTax = (label: string) =>
           taxes
             .filter((t: any) => (t.taxCode || '').toUpperCase().includes(label))
-            .reduce((s: number, t: any) => s + Number(t.taxAmount || 0), 0);
+            .reduce((sum: number, tax: any) => {
+              const storedTax = Number(tax.taxAmount || 0);
+              const calculatedTax = taxableAmount * Number(tax.taxRate || 0) / 100;
+              const taxAmount = Math.abs(storedTax - calculatedTax) <= 0.01
+                ? storedTax
+                : calculatedTax;
+              return sum + taxAmount;
+            }, 0);
 
         const sgstAmt = sumTax('SGST');
         const cgstAmt = sumTax('CGST');
         const igstAmt = sumTax('IGST');
-
-        const rate = Number(item.rate || 0);
-        const qty = Number(item.qty || 0);
         const taxTotal = sgstAmt + cgstAmt + igstAmt;
 
-        // Prefer the stored LineAmount. Only if it's missing/zero (older POs
-        // saved before LineAmount was persisted) fall back to Rate x Qty +
-        // the REAL stored tax amounts above - not a recalculated percentage,
-        // so it stays accurate even for legacy rows.
         const storedLineAmount = Number(item.lineAmount || 0);
-        const amount = storedLineAmount > 0 ? storedLineAmount : (rate * qty) + taxTotal;
+        const calculatedAmount = taxableAmount + taxTotal;
+        const amount = storedLineAmount > 0 &&
+          Math.abs(storedLineAmount - calculatedAmount) <= 0.01
+          ? storedLineAmount
+          : calculatedAmount;
 
         return {
           id: item.lineNumber,
           detailId: item.detailId,
           itemCode: item.itemCode,
           itemDescription: item.itemDescription,
+          hsnCode: item.hsnCode || '',
           qty: item.qty,
           rate: rate.toFixed(2),
           sgstAmt,

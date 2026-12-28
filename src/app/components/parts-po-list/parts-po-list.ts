@@ -27,6 +27,7 @@ export class PartsPoList implements OnInit {
   canCreate = false;
   canEdit = false;
   canDownload = false;
+  isMagnemiteDealer = false;
 
   poFilterData: any = {
     purchaseNo: '',
@@ -65,6 +66,7 @@ export class PartsPoList implements OnInit {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
+    this.isMagnemiteDealer = this.storageService.isMagnemiteDealerLogin();
 
     this.router.events
       .pipe(

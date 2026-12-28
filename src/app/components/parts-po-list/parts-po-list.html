@@ -61,8 +61,10 @@
                             <tr style="cursor: pointer;">
                                 <th style="width:60px"> S.No </th>
                                 <th class="sort" (click)="sort('purchaseNo')" style="width:80px"> Purchase No </th>
-                                <th style="width:150px"> Approval Status </th>
-                                <th style="width:240px"> Rejection Reason </th>
+                                @if (isMagnemiteDealer) {
+                                    <th style="width:150px"> Approval Status </th>
+                                    <th style="width:240px"> Rejection Reason </th>
+                                }
                                 <th class="sort" (click)="sort('date')" style="width:80px"> Date </th>
                                 <th class="sort" (click)="sort('transactionType')" style="width:120px"> Trans Type </th>
                                 <th class="sort" (click)="sort('partyName')" style="width:150px"> Party Name </th>
@@ -79,18 +81,20 @@
                                 [style.cursor]="canEdit ? 'pointer' : 'default'" class="hover-row">
                                 <td>{{ (page - 1) * pageSize + i + 1 }}</td>
                                 <td>{{po.poNumber}}</td>
-                                <td class="text-center">
-                                    <span class="badge"
-                                        [ngClass]="po.approvalStatus === 'Approved' ? 'bg-success' :
-                                            po.approvalStatus === 'Pending' ? 'bg-warning text-dark' :
-                                            po.approvalStatus === 'Rejected' ? 'bg-danger' : 'bg-secondary'">
-                                        {{ po.approvalStatus === 'Pending' ? 'Pending Approval' :
-                                            po.approvalStatus || (po.transactionType === 'B2B' ? 'Pending Approval' : 'Not Required') }}
-                                    </span>
-                                </td>
-                                <td class="text-wrap">
-                                    {{ po.approvalStatus === 'Rejected' ? po.approvalReason : '—' }}
-                                </td>
+                                @if (isMagnemiteDealer) {
+                                    <td class="text-center">
+                                        <span class="badge"
+                                            [ngClass]="po.approvalStatus === 'Approved' ? 'bg-success' :
+                                                po.approvalStatus === 'Pending' ? 'bg-warning text-dark' :
+                                                po.approvalStatus === 'Rejected' ? 'bg-danger' : 'bg-secondary'">
+                                            {{ po.approvalStatus === 'Pending' ? 'Pending Approval' :
+                                                po.approvalStatus || (po.transactionType === 'B2B' ? 'Pending Approval' : 'Not Required') }}
+                                        </span>
+                                    </td>
+                                    <td class="text-wrap">
+                                        {{ po.approvalStatus === 'Rejected' ? po.approvalReason : '—' }}
+                                    </td>
+                                }
                                 <td>{{po.poDate | date : 'dd-MM-yyyy'}}</td>
                                 <td>{{po.transactionType}}</td>
                                 <td>{{po.ledgerName}}</td>
@@ -104,7 +108,7 @@
                                 </td>
                             </tr>
                             <tr *ngIf="totalRecords == 0">
-                                <td colspan="10" class="text-center p-2">No Records Found</td>
+                                <td [attr.colspan]="isMagnemiteDealer ? 10 : 8" class="text-center p-2">No Records Found</td>
                             </tr>
                         </tbody>
                     </table>
