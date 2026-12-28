@@ -409,6 +409,8 @@ export const routes: Routes = [
       { path: 'dealer-challan-approval', data: [188], loadComponent: () => import('./components/dealer-challan-approval/dealer-challan-approval').then(m => m.DealerChallanApproval) },
       { path: 'support/tickets', data: [186], loadComponent: () => import('./components/support-tickets/support-tickets').then(m => m.SupportTickets) },
       { path: 'masters/support-category-master', data: [187], loadComponent: () => import('./components/support-ticket-category-master/support-ticket-category-master').then(m => m.SupportTicketCategoryMasterComponent) },
+      // 28.12.2026 B2B Priority Master (MenuMaster row from docs/05_job_category_b2b_priority.sql)
+      { path: 'b2b-priority-master', data: [194], loadComponent: () => import('./components/b2b-priority-master/b2b-priority-master').then(m => m.B2bPriorityMaster) },
       { path: 'support/category-master', redirectTo: 'masters/support-category-master', pathMatch: 'full' },
     ]
   },

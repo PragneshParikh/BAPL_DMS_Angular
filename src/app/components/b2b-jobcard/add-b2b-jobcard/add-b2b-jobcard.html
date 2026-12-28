@@ -302,6 +302,8 @@
                 <label>Customer Name <span class="text-danger" *ngIf="!vehicleLocked && !ro">*</span></label>
                 <input class="form-control form-control-sm" [(ngModel)]="f.customerName" [readonly]="ro || vehicleLocked"
                   [class.bg-light]="ro || vehicleLocked" [class.is-invalid]="submitted && !vehicleLocked && !f.customerName">
+                <!-- 28.12.2026 pick a customer ledger of the dealer (Customer Ledger page) -->
+                <app-ledger-picker *ngIf="!ro && !vehicleLocked" [dealerCode]="dealerCode" (picked)="onLedgerPicked($event)"></app-ledger-picker>
               </div>
               <div class="col-md-4">
                 <label>Mobile No. <span class="text-danger" *ngIf="!vehicleLocked && !ro">*</span></label>

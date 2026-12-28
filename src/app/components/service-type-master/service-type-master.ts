@@ -1,6 +1,6 @@
 // src\app\components\service-type-master\service-type-master.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgbModal, NgbPagination, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { ToastService } from '../../shared/toaster/toast-service';
@@ -9,9 +9,12 @@ import { ServiceTypeService } from '../../core/services/service-type-service';
 import Swal from 'sweetalert2';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { JobCategoryCell } from '../../shared/job-category-cell/job-category-cell';
+import { MultiCheckFilter } from '../../shared/multi-check-filter/multi-check-filter';
+import { JobCategory, JobCategoryService, jobCategoryOf, matchesJobCategory } from '../../core/services/job-category.service';
 @Component({
   selector: 'app-service-type-master',
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule, JobCategoryCell, MultiCheckFilter],
   templateUrl: './service-type-master.html',
   styleUrl: './service-type-master.scss',
 })
@@ -35,6 +38,11 @@ export class ServiceTypeMaster implements OnInit {
   filteredList: any[] = [];
   pagedData: any[] = [];
   searchText: string = '';
+  /** 28.12.2026 Job Category filter (B2C / B2B / Both, nothing ticked = all) */
+  jobCats: string[] = [];
+  /** Job Category chosen in the Add / Edit popup */
+  formJobCategory: JobCategory = 'B2C';
+  private jobCat = inject(JobCategoryService);
 
   page = 1;
   pageSize = 10;
@@ -101,6 +109,7 @@ export class ServiceTypeMaster implements OnInit {
   //#region Add
 
   openAddDetails(): void {
+    this.formJobCategory = 'B2C';
 
     this.serviceTypeForm.reset({
       serviceTypeId: 0,
@@ -127,14 +136,19 @@ export class ServiceTypeMaster implements OnInit {
 
     this.ServiceTypeMasterService.insertServiceTypeMaster(model)
       .subscribe({
-        next: () => {
+        next: (res: any) => {
 
           this.toaster.show('ServiceTypeName added successfully!', {
             classname: 'bg-success text-white',
             delay: 5000
           });
 
-          this.getServiceTypeMasterList();
+          // 28.12.2026 Job Category of the new row, then the list
+
+          this.jobCat.afterInsert('ServiceType', res, this.ServiceTypeMasterService.getServiceTypeMasterList(), ['serviceTypeName'], model.ServiceTypeName, this.formJobCategory)
+
+            .subscribe({ next: () => this.getServiceTypeMasterList(), error: () => this.getServiceTypeMasterList() });
+
 
           modal.close();
         },
@@ -149,6 +163,7 @@ export class ServiceTypeMaster implements OnInit {
   //#region Edit
 
   openEditPopup(item: any): void {
+    this.formJobCategory = jobCategoryOf('ServiceType', item.id);
 
     this.serviceTypeForm.patchValue({
       serviceHeadId: item.serviceHeadId,
@@ -185,7 +200,10 @@ export class ServiceTypeMaster implements OnInit {
             delay: 5000
           });
 
-          this.getServiceTypeMasterList();
+          this.jobCat.afterUpdate('ServiceType', Number(model.id), this.formJobCategory)
+
+            .subscribe({ next: () => this.getServiceTypeMasterList(), error: () => this.getServiceTypeMasterList() });
+
 
           modal.close();
         },
@@ -284,12 +302,14 @@ export class ServiceTypeMaster implements OnInit {
 
   //search method
   applySearch(): void {
-    this.filteredList = filterRows(this.serviceTypeList, this.searchText, ['serviceTypeName', 'serviceHeadName']);
+    this.filteredList = filterRows(this.serviceTypeList, this.searchText, ['serviceTypeName', 'serviceHeadName'])
+      .filter((r: any) => matchesJobCategory('ServiceType', this.jobCats, r.id));
     this.page = 1;
     this.refreshGrid();
   }
 
   resetFilters(): void {
+    this.jobCats = [];
     this.searchText = '';
     this.page = 1;
     this.applySearch();

@@ -49,6 +49,10 @@
 
                         <input type="text" class="form-control" formControlName="ServiceHeadName"
                             placeholder="Enter ServiceHead Name">
+                        <label class="form-label mt-3 mb-1">Job Category</label>
+                        <select class="form-select" [(ngModel)]="formJobCategory" [ngModelOptions]="{ standalone: true }">
+                            <option value="B2C">B2C</option><option value="B2B">B2B</option><option value="Both">Both</option>
+                        </select>
 
                         <small class="text-danger" *ngIf="serviceHeadForm.get('ServiceHeadName')?.touched &&
                                       serviceHeadForm.get('ServiceHeadName')?.invalid">
@@ -98,6 +102,7 @@
                             (input)="applySearch()">
                         <i class="ri-search-line search-icon"></i>
                     </div>
+                    <app-multi-check-filter class="ms-2" label="Job Category" [options]="['B2C', 'B2B', 'Both']" [(selected)]="jobCats" (selectedChange)="applySearch()"></app-multi-check-filter>
                     <button type="button" class="btn btn-primary btn-sm ms-2" (click)="resetFilters()">Reset</button>
 
                 </div>
@@ -119,6 +124,7 @@
                                     ServiceHead Name
                                 </th>
 
+                                <th width="130">Job Category</th>
                                 <th width="120">
                                     Action
                                 </th>
@@ -133,6 +139,7 @@
                                 <td>{{ ((page - 1) * pageSize) + i + 1 }}</td>
                                 <td>{{item.jobTypeName}}</td>
                                 <td>{{ item.serviceHeadName }}</td>
+                                <td><app-job-category-cell master="ServiceHead" [id]="item.id" [canEdit]="canEdit"></app-job-category-cell></td>
                                 <td>
                                     <button *ngIf="canDelete" class="btn btn-danger btn-sm" (click)="deleteServiceHead(item.id, $event)">
                                         <i class="ri-delete-bin-5-line"></i>
@@ -142,7 +149,7 @@
 
                             <tr *ngIf="pagedData.length === 0">
 
-                                <td colspan="3" class="text-center">
+                                <td colspan="5" class="text-center">
                                     No Data Available
                                 </td>
 
@@ -227,6 +234,10 @@
 
                         <input type="text" class="form-control form-control-sm" formControlName="ServiceHeadName"
                             placeholder="Enter ServiceHead Name">
+                        <label class="form-label mt-3 mb-1">Job Category</label>
+                        <select class="form-select" [(ngModel)]="formJobCategory" [ngModelOptions]="{ standalone: true }">
+                            <option value="B2C">B2C</option><option value="B2B">B2B</option><option value="Both">Both</option>
+                        </select>
 
                         <small class="text-danger" *ngIf="serviceHeadForm.get('ServiceHeadName')?.touched &&
                                       serviceHeadForm.get('ServiceHeadName')?.invalid">

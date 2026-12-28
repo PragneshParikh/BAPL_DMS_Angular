@@ -30,6 +30,10 @@
 
                         <input type="text" class="form-control" formControlName="JobSourceName"
                             placeholder="Enter JobSource Name">
+                        <label class="form-label mt-3 mb-1">Job Category</label>
+                        <select class="form-select" [(ngModel)]="formJobCategory" [ngModelOptions]="{ standalone: true }">
+                            <option value="B2C">B2C</option><option value="B2B">B2B</option><option value="Both">Both</option>
+                        </select>
 
                         <small class="text-danger" *ngIf="jobSourceForm.get('JobSourceName')?.touched &&
                                       jobSourceForm.get('JobSourceName')?.invalid">
@@ -79,6 +83,7 @@
                             (input)="applySearch()">
                         <i class="ri-search-line search-icon"></i>
                     </div>
+                    <app-multi-check-filter class="ms-2" label="Job Category" [options]="['B2C', 'B2B', 'Both']" [(selected)]="jobCats" (selectedChange)="applySearch()"></app-multi-check-filter>
                     <button type="button" class="btn btn-primary btn-sm ms-2" (click)="resetFilters()">Reset</button>
 
                 </div>
@@ -100,6 +105,7 @@
                                     JobSource Name
                                 </th>
 
+                                <th width="130">Job Category</th>
                                 <th width="120">
                                     Action
                                 </th>
@@ -112,7 +118,8 @@
                             <tr *ngFor="let item of pagedData; let i = index" (click)="canEdit ? openEditPopup(item) : null"
                                 [style.cursor]="canEdit ? 'pointer' : 'default'">
                                 <td>{{ ((page - 1) * pageSize) + i + 1 }}</td>
-                                <td>{{ item.jobTypeName }}</td>
+                                <td>{{ item.jobSourceName }}</td>
+                                <td><app-job-category-cell master="JobSource" [id]="item.id" [canEdit]="canEdit"></app-job-category-cell></td>
                                 <td>
                                     <button class="btn btn-danger btn-sm" *ngIf="canDelete" (click)="deleteJobSource(item.id, $event)">
                                         <i class="ri-delete-bin-5-line"></i>
@@ -122,7 +129,7 @@
 
                             <tr *ngIf="pagedData.length === 0">
 
-                                <td colspan="3" class="text-center">
+                                <td colspan="5" class="text-center">
                                     No Data Available
                                 </td>
 
@@ -184,6 +191,10 @@
 
                         <input type="text" class="form-control" formControlName="JobSourceName"
                             placeholder="Enter JobSource Name">
+                        <label class="form-label mt-3 mb-1">Job Category</label>
+                        <select class="form-select" [(ngModel)]="formJobCategory" [ngModelOptions]="{ standalone: true }">
+                            <option value="B2C">B2C</option><option value="B2B">B2B</option><option value="Both">Both</option>
+                        </select>
 
                         <small class="text-danger" *ngIf="jobSourceForm.get('JobSourceName')?.touched &&
                                       jobSourceForm.get('JobSourceName')?.invalid">

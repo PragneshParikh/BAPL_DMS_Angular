@@ -1,0 +1,57 @@
+<!-- src\app\components\b2b-priority-master\b2b-priority-master.html (28.12.2026) -->
+<div class="page-title-box d-sm-flex align-items-center justify-content-between">
+  <div>
+    <h4 class="mb-sm-0">B2B Priority Master</h4>
+    <span class="text-muted small">Priority list of B2B job cards (Job Type and Service Head come from their masters with Job Category B2B / Both)</span>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <div class="search-box"><input type="text" class="form-control" placeholder="Search..." [(ngModel)]="search"><i class="ri-search-line search-icon"></i></div>
+    <app-multi-check-filter label="Status" [options]="['Active', 'Inactive']" [(selected)]="statuses"></app-multi-check-filter>
+    <button type="button" class="btn btn-primary btn-sm" (click)="resetFilters()" data-rights-skip>Reset</button>
+  </div>
+</div>
+@if (error) { <div class="alert alert-warning py-2">{{ error }}</div> }
+<div class="card"><div class="card-body p-0">
+  <table class="table table-bordered table-hover table-sm align-middle mb-0">
+    <thead class="table-bgColor">
+      <tr><th width="80">Sr No.</th><th>Priority</th><th width="120">Sort Order</th><th width="110">Active</th>@if (canManage) {<th width="170">Action</th>}</tr>
+    </thead>
+    <tbody>
+      @if (canCreate) {
+        <tr class="table-light">
+          <td class="text-muted small">New</td>
+          <td><input class="form-control form-control-sm" maxlength="50" placeholder="e.g. High" [(ngModel)]="draft.priorityName" (keyup.enter)="add()"></td>
+          <td><input type="number" class="form-control form-control-sm" [(ngModel)]="draft.sortOrder"></td>
+          <td><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" [(ngModel)]="draft.isActive"></div></td>
+          <td><button class="btn btn-primary btn-sm" (click)="add()" [disabled]="!(draft.priorityName || '').trim()" data-rights-skip><i class="ri-add-line me-1"></i>Add</button></td>
+        </tr>
+      }
+      @for (r of view; track r.id; let i = $index) {
+        <tr>
+          <td>{{ i + 1 }}</td>
+          @if (editId === r.id) {
+            <td><input class="form-control form-control-sm" maxlength="50" [(ngModel)]="edit.priorityName"></td>
+            <td><input type="number" class="form-control form-control-sm" [(ngModel)]="edit.sortOrder"></td>
+            <td><div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" [(ngModel)]="edit.isActive"></div></td>
+            <td>
+              <button class="btn btn-success btn-sm me-1" (click)="saveEdit()" data-rights-skip><i class="ri-save-line"></i></button>
+              <button class="btn btn-light btn-sm border" (click)="cancelEdit()" data-rights-skip><i class="ri-close-line"></i></button>
+            </td>
+          } @else {
+            <td>{{ r.priorityName }}</td>
+            <td>{{ r.sortOrder }}</td>
+            <td><span class="badge" [class]="r.isActive ? 'bg-success-subtle text-success' : 'bg-light text-muted'">{{ r.isActive ? 'Active' : 'Inactive' }}</span></td>
+            @if (canManage) {
+              <td>
+                @if (canEdit) { <button class="btn btn-soft-primary btn-sm me-1" (click)="startEdit(r)" data-rights-skip><i class="ri-pencil-line"></i></button> }
+                @if (canDelete) { <button class="btn btn-danger btn-sm" (click)="remove(r)" data-rights-skip><i class="ri-delete-bin-5-line"></i></button> }
+              </td>
+            }
+          }
+        </tr>
+      } @empty {
+        <tr><td [attr.colspan]="canManage ? 5 : 4" class="text-center text-muted py-3">{{ loading ? 'Loading…' : 'No priorities.' }}</td></tr>
+      }
+    </tbody>
+  </table>
+</div></div>

@@ -29,6 +29,10 @@
                             <label class="form-label">Complaint Name</label>
                             <input type="text" class="form-control form-control-md" formControlName="complaintName"
                                 placeholder="please enter complaint">
+                            <label class="form-label mt-3 mb-1">Job Category</label>
+                            <select class="form-select form-select-md" [(ngModel)]="formJobCategory" [ngModelOptions]="{ standalone: true }">
+                                <option value="B2C">B2C</option><option value="B2B">B2B</option><option value="Both">Both</option>
+                            </select>
                             <div *ngIf="complaintForm.get('complaintName')?.invalid && complaintForm.get('complaintName')?.touched"
                                 class="text-danger mt-1">
                                 Complaint Name is required.
@@ -83,6 +87,7 @@
                         <input type="text" class="form-control search" placeholder="Search..." [(ngModel)]="searchTerm" [ngModelOptions]="{ standalone: true }" (input)="onSearch()" />
                         <i class="ri-search-line search-icon"></i>
                     </div>
+                    <app-multi-check-filter class="ms-2" label="Job Category" [options]="['B2C', 'B2B', 'Both']" [(selected)]="jobCats" (selectedChange)="onSearch()"></app-multi-check-filter>
                     <button type="button" class="btn btn-primary btn-sm ms-2" (click)="resetFilters()">Reset</button>
                 </div>
             </div>
@@ -107,6 +112,7 @@
                                 <th class="sort" (click)="sort('isActive')" style="cursor:pointer">
                                     Active
                                 </th>
+                                <th width="130">Job Category</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -126,10 +132,11 @@
                                         {{ item.isActive ? 'Active' : 'Inactive' }}
                                     </span>
                                 </td>
+                                <td><app-job-category-cell master="Complaint" [id]="$any(item).id" [canEdit]="canEdit"></app-job-category-cell></td>
                             </tr>
                             <!-- No Data Row -->
                             <tr *ngIf="!pagedData || pagedData.length === 0">
-                                <td colspan="4" class="text-center">No Data Available</td>
+                                <td colspan="5" class="text-center">No Data Available</td>
                             </tr>
 
                         </tbody>
@@ -192,6 +199,10 @@
                 </label>
 
                 <input class="form-control form-control-sm" [(ngModel)]="selectedComplaint.complaintName">
+                <label class="form-label mt-3 mb-1">Job Category</label>
+                <select class="form-select form-select-sm" [(ngModel)]="formJobCategory" [ngModelOptions]="{ standalone: true }">
+                    <option value="B2C">B2C</option><option value="B2B">B2B</option><option value="Both">Both</option>
+                </select>
             </div>
 
 

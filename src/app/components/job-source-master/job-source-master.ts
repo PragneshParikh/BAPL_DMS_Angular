@@ -1,6 +1,6 @@
 // src\app\components\job-source-master\job-source-master.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgbModal, NgbPagination, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { ToastService } from '../../shared/toaster/toast-service';
@@ -8,10 +8,13 @@ import { JobsourceMasterService } from '../../core/services/jobsource-master-ser
 import Swal from 'sweetalert2';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { JobCategoryCell } from '../../shared/job-category-cell/job-category-cell';
+import { MultiCheckFilter } from '../../shared/multi-check-filter/multi-check-filter';
+import { JobCategory, JobCategoryService, jobCategoryOf, matchesJobCategory } from '../../core/services/job-category.service';
 @Component({
   selector: 'app-job-source-master',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule, JobCategoryCell, MultiCheckFilter],
   templateUrl: './job-source-master.html',
   styleUrl: './job-source-master.scss',
 })
@@ -26,6 +29,11 @@ export class JobSourceMaster implements OnInit {
   filteredList: any[] = [];
   pagedData: any[] = [];
   searchText: string = '';
+  /** 28.12.2026 Job Category filter (B2C / B2B / Both, nothing ticked = all) */
+  jobCats: string[] = [];
+  /** Job Category chosen in the Add / Edit popup */
+  formJobCategory: JobCategory = 'B2C';
+  private jobCat = inject(JobCategoryService);
   readonly SUBMENU_ID = 71;
   canCreate = false;
   canEdit = false;
@@ -84,6 +92,7 @@ export class JobSourceMaster implements OnInit {
   //#region Add
 
   openAddDetails(): void {
+    this.formJobCategory = 'B2C';
 
     this.jobSourceForm.reset({
       jobSourceId: 0,
@@ -109,14 +118,19 @@ export class JobSourceMaster implements OnInit {
 
     this.jobSourceMasterService.insertJobSourceMaster(model)
       .subscribe({
-        next: () => {
+        next: (res: any) => {
 
           this.toaster.show('JobSourceName added successfully!', {
             classname: 'bg-success text-white',
             delay: 5000
           });
 
-          this.getjobSourceMasterList();
+          // 28.12.2026 Job Category of the new row, then the list
+
+          this.jobCat.afterInsert('JobSource', res, this.jobSourceMasterService.getJobSourceMasterList(), ['jobSourceName'], model.JobSourceName, this.formJobCategory)
+
+            .subscribe({ next: () => this.getjobSourceMasterList(), error: () => this.getjobSourceMasterList() });
+
 
           modal.close();
         },
@@ -131,6 +145,7 @@ export class JobSourceMaster implements OnInit {
   //#region Edit
 
   openEditPopup(item: any): void {
+    this.formJobCategory = jobCategoryOf('JobSource', item.id);
     this.jobSourceForm.patchValue({
       jobSourceId: item.id,
       JobSourceName: item.jobSourceName
@@ -163,7 +178,10 @@ export class JobSourceMaster implements OnInit {
             delay: 5000
           });
 
-          this.getjobSourceMasterList();
+          this.jobCat.afterUpdate('JobSource', Number(model.id), this.formJobCategory)
+
+            .subscribe({ next: () => this.getjobSourceMasterList(), error: () => this.getjobSourceMasterList() });
+
 
           modal.close();
         },
@@ -262,12 +280,14 @@ export class JobSourceMaster implements OnInit {
 
   //search method
   applySearch(): void {
-    this.filteredList = filterRows(this.JobSourceNameList, this.searchText, ['jobSourceName', 'jobTypeName']);
+    this.filteredList = filterRows(this.JobSourceNameList, this.searchText, ['jobSourceName', 'jobTypeName'])
+      .filter((r: any) => matchesJobCategory('JobSource', this.jobCats, r.id));
     this.page = 1;
     this.refreshGrid();
   }
 
   resetFilters(): void {
+    this.jobCats = [];
     this.searchText = '';
     this.page = 1;
     this.applySearch();

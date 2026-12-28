@@ -1,4 +1,5 @@
 import { SearchSelect } from '../../../shared/search-select/search-select';
+import { CustomerLedger, LedgerPicker } from '../../../shared/ledger-picker/ledger-picker';
 //src\app\components\b2b-jobcard\add-b2b-jobcard\add-b2b-jobcard.ts
 // B2B Job Card add / view / edit (/b2bjobcards/add, /b2bjobcards/:id - MenuMaster 160).
 // 25.11.2026: same layout as the B2C form (/job-card-addForm): Job Basic Information (job details left, customer details
@@ -62,7 +63,7 @@ interface B2BEstimatePrefill {
 @Component({
   selector: 'app-add-b2b-jobcard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, NgbDropdownModule, SearchSelect],
+  imports: [CommonModule, FormsModule, RouterModule, NgbDropdownModule, SearchSelect, LedgerPicker],
   templateUrl: './add-b2b-jobcard.html',
   styleUrl: './add-b2b-jobcard.scss',
 })
@@ -264,6 +265,16 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
   }
 
   get ro(): boolean { return this.mode === 'view'; }
+
+  /** 28.12.2026 "Change customer ledger": the new vehicle's customer comes from the picked ledger */
+  onLedgerPicked(l: CustomerLedger): void {
+    this.f.customerName = l.ledgerName || '';
+    this.f.customerMobile = (l.mobileNumber || '').replace(/\D/g, '').slice(-10);
+    this.f.customerEmail = l.email || '';
+    this.f.customerAddress = [l.address1, l.address2].filter(x => !!(x || '').trim()).join(', ');
+    this.f.customerCity = l.city || '';
+    this.f.customerState = l.state || '';
+  }
 
   get customerStateEditable(): boolean {
     return (!this.ro && (!this.vehicleLocked || !this.f.customerState?.trim()))

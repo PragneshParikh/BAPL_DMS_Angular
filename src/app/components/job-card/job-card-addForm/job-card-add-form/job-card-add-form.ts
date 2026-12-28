@@ -27,6 +27,7 @@ import { environment } from '../../../../../environments/environment';
 import { MenuAccessService } from '../../../../core/services/menu-access.service';
 import { ChassisSearchService } from '../../../../core/services/chassis-search-service';
 import { NgSelectModule } from '@ng-select/ng-select';
+import { CustomerLedger, LedgerPicker } from '../../../../shared/ledger-picker/ledger-picker';
 // Service history lookup + OCR scan (added 18.11.2026)
 import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
 import { JobcardPhotoService, JobCardPhotoRow, PendingPhoto } from '../../../../core/services/jobcard-photo.service';
@@ -37,7 +38,7 @@ import { Form22MasterService } from '../../../../core/services/form22masterservi
 @Component({
   selector: 'app-job-card-add-form',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgbDropdownModule, NgSelectModule],
+  imports: [CommonModule, FormsModule, NgbDropdownModule, NgSelectModule, LedgerPicker],
   templateUrl: './job-card-add-form.html',
   styleUrl: './job-card-add-form.scss',
 })
@@ -363,8 +364,24 @@ export class JobCardAddForm {
     });
   }
 
+  /** 28.12.2026 "Change customer ledger": this job card is saved for the picked customer ledger */
+  onLedgerPicked(l: CustomerLedger): void {
+    this.customerObj.customerLedgerId = l.id;
+    this.customerObj.customerName = l.ledgerName || '';
+    this.customerObj.customerMobile = l.mobileNumber || '';
+    this.customerObj.customerAltMobile = l.alternateMobileNo || '';
+    this.customerObj.customerEmail = l.email || '';
+    this.customerObj.address1 = l.address1 || '';
+    this.customerObj.address2 = l.address2 || '';
+    this.customerObj.city = l.city || '';
+    this.customerObj.state = l.state || '';
+    this.customerObj.pin = l.pin || '';
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Customer changed to ${l.ledgerName}`, showConfirmButton: false, timer: 2500 });
+  }
+
   loadComplaintMaster(): void {
-    this.complaintMasterService.getComplaintMasterList().subscribe({
+    // 28.12.2026 B2C job card: no B2B complaints (Complaint Master - Job Category)
+    this.complaintMasterService.getComplaintMasterList('B2C').subscribe({
       next: (res: any) => {
         this.complaintMasterList = res || [];
         this.complaintList = this.complaintList.map((complaint: any) => {

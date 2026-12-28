@@ -287,8 +287,8 @@ onChangeLocation(event: any) {
     }
 
     const confirmMessage = isBilled
-      ? `Job No ${row.jobNo} is already billed. As Super Admin you can still delete its material transfer — stock will be returned to inventory, but billing records are not affected. Continue?`
-      : `Delete all materials issued for Job No ${row.jobNo}? Stock will be returned to inventory. This cannot be undone.`;
+      ? `Job No ${row.jobNo} is already billed. As Super Admin you can still delete its material transfer — stock will be returned to inventory, its repair bill will be removed and the job card goes back to Open. Continue?`
+      : `Delete all materials issued for Job No ${row.jobNo}? Stock will be returned to inventory and the job card goes back to Open. This cannot be undone.`;
 
     if (!confirm(confirmMessage)) {
       return;

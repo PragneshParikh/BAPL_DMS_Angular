@@ -1,6 +1,6 @@
 // src\app\components\complaint-master\complaint-master.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { Component, inject, OnInit, TemplateRef, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ComplaintMasterModel } from '../../ViewModels/ComplaintMasterModel';
 import { NgbModal, NgbPagination } from '@ng-bootstrap/ng-bootstrap';
@@ -9,11 +9,14 @@ import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { GroupMasterService } from '../../core/services/group-master-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { filterRows } from '../../shared/search/table-search';
+import { JobCategoryCell } from '../../shared/job-category-cell/job-category-cell';
+import { MultiCheckFilter } from '../../shared/multi-check-filter/multi-check-filter';
+import { JobCategory, JobCategoryService, jobCategoryOf, matchesJobCategory } from '../../core/services/job-category.service';
 
 @Component({
   selector: 'app-complaint-master',
   standalone: true,
-  imports: [FormsModule, CommonModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule],
+  imports: [FormsModule, CommonModule, ReactiveFormsModule, NgbPagination, NgbTooltipModule, JobCategoryCell, MultiCheckFilter],
   templateUrl: './complaint-master.html',
   styleUrl: './complaint-master.scss',
 })
@@ -96,6 +99,7 @@ export class ComplaintMaster implements OnInit {
   }
 
   openAddDetails(): void {
+    this.formJobCategory = 'B2C';
 
     this.complaintForm.reset({
       complaintId: 0,
@@ -111,6 +115,7 @@ export class ComplaintMaster implements OnInit {
   }
 
   openEditPopup(item: any): void {
+    this.formJobCategory = jobCategoryOf('Complaint', item?.id);
 
     this.selectedComplaint = { ...item };
     this.modalService.open(this.complaintitemModal, {
@@ -131,7 +136,9 @@ export class ComplaintMaster implements OnInit {
     this.complaintService.insertComplaintMaster(model).subscribe({
       next: (res) => {
 
-        this.getComplaintMasterList();
+        // 28.12.2026 Job Category of the new complaint, then the list
+        this.jobCat.afterInsert('Complaint', res, this.complaintService.getComplaintMasterList(), ['complaintName'], model?.complaintName, this.formJobCategory)
+          .subscribe({ next: () => this.getComplaintMasterList(), error: () => this.getComplaintMasterList() });
 
         modal.close();
       },
@@ -148,7 +155,8 @@ export class ComplaintMaster implements OnInit {
       .subscribe({
         next: () => {
 
-          this.getComplaintMasterList();
+          this.jobCat.afterUpdate('Complaint', Number(this.selectedComplaint?.id), this.formJobCategory)
+            .subscribe({ next: () => this.getComplaintMasterList(), error: () => this.getComplaintMasterList() });
 
           modal.close();
         },
@@ -177,6 +185,7 @@ export class ComplaintMaster implements OnInit {
   refreshGrid(): void {
     const rows = this.sortRows(
       filterRows(this.complaintMasterModelList, this.searchTerm, ['complaintName', 'complaintGroupName', 'groupName'])
+        .filter((r: any) => matchesJobCategory('Complaint', this.jobCats, r.id))
     );
 
     this.collectionSize = rows.length;
@@ -193,10 +202,17 @@ export class ComplaintMaster implements OnInit {
   }
 
   resetFilters(): void {
+    this.jobCats = [];
     this.searchTerm = '';
     this.page = 1;
     this.refreshGrid();
   }
+
+  /** 28.12.2026 Job Category filter (B2C / B2B / Both, nothing ticked = all) */
+  jobCats: string[] = [];
+  /** Job Category chosen in the Add / Edit popup */
+  formJobCategory: JobCategory = 'B2C';
+  private jobCat = inject(JobCategoryService);
 
   sortColumn: string = '';
   sortDirection: 'asc' | 'desc' = 'asc';

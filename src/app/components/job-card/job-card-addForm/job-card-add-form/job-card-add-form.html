@@ -458,6 +458,8 @@
                 <label>Customer Name</label>
                 <input class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.customerName"
                   readonly>
+                <!-- 28.12.2026 pick another customer ledger (Customer Ledger page) for this job card -->
+                <app-ledger-picker [dealerCode]="dealerCode" (picked)="onLedgerPicked($event)"></app-ledger-picker>
               </div>
 
               <div class="col-md-4">
