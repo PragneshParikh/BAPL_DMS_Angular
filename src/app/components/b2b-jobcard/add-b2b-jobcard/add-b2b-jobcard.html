@@ -300,10 +300,11 @@
             <div class="row g-3">
               <div class="col-md-12">
                 <label>Customer Name <span class="text-danger" *ngIf="!vehicleLocked && !ro">*</span></label>
-                <input class="form-control form-control-sm" [(ngModel)]="f.customerName" [readonly]="ro || vehicleLocked"
-                  [class.bg-light]="ro || vehicleLocked" [class.is-invalid]="submitted && !vehicleLocked && !f.customerName">
-                <!-- 28.12.2026 pick a customer ledger of the dealer (Customer Ledger page) -->
-                <app-ledger-picker *ngIf="!ro && !vehicleLocked" [dealerCode]="dealerCode" (picked)="onLedgerPicked($event)"></app-ledger-picker>
+                <!-- 28.12.2026 searchable customer ledgers of the dealer + "+" (Customer Ledger > Add); free text stays possible
+                     for a new vehicle. Page button right "Change customer ledger" (page 160, Extra4) -->
+                <app-ledger-picker [value]="f.customerName" [dealerCode]="dealerCode" [pageId]="160" [rightBit]="32768"
+                  [enabled]="!ro && !vehicleLocked" [invalid]="submitted && !vehicleLocked && !f.customerName"
+                  (typed)="f.customerName = $event" (picked)="onLedgerPicked($event)"></app-ledger-picker>
               </div>
               <div class="col-md-4">
                 <label>Mobile No. <span class="text-danger" *ngIf="!vehicleLocked && !ro">*</span></label>

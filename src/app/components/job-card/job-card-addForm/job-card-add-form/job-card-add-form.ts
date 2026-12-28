@@ -1590,6 +1590,13 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
   this.dealerCode = this.isSuperAdmin ? null : this.storageService.getDealerCode();
 
   // ===== 1) Chassis load =====
+  // 28.12.2026 SuperAdmin (all dealers): the full list took minutes and kept "Searching chassis..." busy - skip it,
+  // the typed search (from 2 characters) asks the API for just the matching chassis
+  if (this.isSuperAdmin && !isEdit && !isFromEstimate) {
+    this.chassisList = [];
+    this.chassisLoading = false;
+    this.filterChassis();
+  } else {
   this.chassisLoading = true;
   this.jobCardService
     .getAllInspectedChassis(this.dealerCode, this.selectedJobtype)
@@ -1616,6 +1623,7 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
         this.chassisLoading = false;
       }
     });
+  }
 
   // ===== 2) Service heads =====
   this.jobCardService

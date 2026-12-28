@@ -456,10 +456,10 @@
 
               <div class="col-md-12">
                 <label>Customer Name</label>
-                <input class="form-control form-control-sm bg-light text-muted" [(ngModel)]="customerObj.customerName"
-                  readonly>
-                <!-- 28.12.2026 pick another customer ledger (Customer Ledger page) for this job card -->
-                <app-ledger-picker [dealerCode]="dealerCode" (picked)="onLedgerPicked($event)"></app-ledger-picker>
+                <!-- 28.12.2026 searchable customer ledgers of the dealer + "+" (Customer Ledger > Add); page button right
+                     "Change customer ledger" (page 23, Extra5) - read-only without it -->
+                <app-ledger-picker [value]="customerObj.customerName" [dealerCode]="dealerCode" [pageId]="23" [rightBit]="65536"
+                  (picked)="onLedgerPicked($event)"></app-ledger-picker>
               </div>
 
               <div class="col-md-4">

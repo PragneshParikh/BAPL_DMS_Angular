@@ -1,14 +1,16 @@
 // src\app\shared\ledger-picker\ledger-picker.ts
-// 28.12.2026 "Change customer ledger" under Customer Name on the B2C / B2B job card forms: search the dealer's
-// customer ledgers (Customer Ledger page) and pick one; the form takes its name, mobile, e-mail and address.
-// The button is a page button right ("Change customer ledger") - RightsDomGuard hides it for users without it.
-import { Component, EventEmitter, Input, OnDestroy, Output } from '@angular/core';
+// 28.12.2026 Customer Name on the B2C / B2B job card forms as a searchable dropdown of the dealer's customer ledgers
+// (Customer Ledger page) with a "+" button that opens Customer Ledger > Add in a new tab. Picking a ledger gives the
+// form its name, mobile, e-mail and address. Searching / changing / adding is the page button right
+// "Change customer ledger" (pageId + rightBit); without it the name is read-only.
+import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Subject, Subscription, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
+import { catchError, debounceTime, switchMap, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { MenuAccessService } from '../../core/services/menu-access.service';
 
 export interface CustomerLedger {
   id: number; ledgerCode?: string | null; ledgerName?: string | null; mobileNumber?: string | null; alternateMobileNo?: string | null;
@@ -22,34 +24,35 @@ export interface CustomerLedger {
   imports: [CommonModule, FormsModule],
   template: `
     <div class="lp">
-      @if (!open) {
-        <button type="button" class="btn btn-soft-primary btn-sm mt-1" data-right="Change customer ledger" (click)="start()" [disabled]="disabled">
-          <i class="ri-user-search-line me-1"></i>Change customer ledger
-        </button>
-      } @else {
-        <div class="lp-box mt-1" data-right="Change customer ledger">
-          <div class="input-group input-group-sm">
-            <span class="input-group-text"><i class="ri-search-line"></i></span>
-            <input class="form-control" placeholder="Search ledger name, mobile or code…" [(ngModel)]="term" (ngModelChange)="search$.next($event)" autofocus>
-            <button type="button" class="btn btn-light border" (click)="close()" title="Close"><i class="ri-close-line"></i></button>
-          </div>
-          <div class="lp-list">
-            @if (loading) { <div class="lp-msg">Searching…</div> }
-            @for (l of results; track l.id) {
-              <button type="button" class="lp-item" (click)="pick(l)">
-                <span class="lp-name">{{ l.ledgerName }}</span>
-                <span class="lp-sub">{{ l.mobileNumber || '-' }}{{ l.ledgerCode ? ' · ' + l.ledgerCode : '' }}{{ l.city ? ' · ' + l.city : '' }}</span>
-              </button>
-            } @empty {
-              @if (!loading) { <div class="lp-msg">{{ error || 'No customer ledger found.' }}</div> }
-            }
-          </div>
+      <div class="input-group input-group-sm">
+        <input class="form-control form-control-sm" [class.bg-light]="!editable" [class.text-muted]="!editable" [readonly]="!editable"
+               [class.is-invalid]="invalid" [(ngModel)]="term" (focus)="openList()" (ngModelChange)="onType($event)"
+               [placeholder]="editable ? 'Search customer ledger (name / mobile / code)…' : ''" autocomplete="off">
+        @if (editable) {
+          <button type="button" class="btn btn-soft-primary lp-add" title="Add customer ledger (opens Customer Ledger in a new tab)" (click)="addNew()">
+            <i class="ri-add-line"></i>
+          </button>
+        }
+      </div>
+      @if (open) {
+        <div class="lp-list">
+          @if (loading) { <div class="lp-msg">Searching…</div> }
+          @for (l of results; track l.id) {
+            <button type="button" class="lp-item" (mousedown)="pick(l)">
+              <span class="lp-name">{{ l.ledgerName }}</span>
+              <span class="lp-sub">{{ l.mobileNumber || '-' }}{{ l.ledgerCode ? ' · ' + l.ledgerCode : '' }}{{ l.city ? ' · ' + l.city : '' }}</span>
+            </button>
+          } @empty {
+            @if (!loading) { <div class="lp-msg">{{ error || 'No customer ledger found - use + to add one.' }}</div> }
+          }
         </div>
       }
     </div>`,
   styles: [`
-    .lp-box { position: relative; }
-    .lp-list { max-height: 230px; overflow: auto; border: 1px solid #e9ebec; border-top: 0; border-radius: 0 0 6px 6px; background: #fff; }
+    .lp { position: relative; }
+    .lp-add { padding: 0 .6rem; }
+    .lp-list { position: absolute; z-index: 1055; left: 0; right: 0; top: calc(100% + 2px); max-height: 240px; overflow: auto;
+      border: 1px solid #e9ebec; border-radius: 6px; background: #fff; box-shadow: 0 6px 18px rgba(56,65,74,.15); }
     .lp-item { display: flex; flex-direction: column; align-items: flex-start; width: 100%; border: 0; border-bottom: 1px solid #f3f4f6;
       background: #fff; padding: .4rem .6rem; text-align: left; }
     .lp-item:hover { background: rgba(64,81,137,.07); }
@@ -57,24 +60,32 @@ export interface CustomerLedger {
     .lp-msg { padding: .5rem .6rem; font-size: .78rem; color: #878a99; }
   `]
 })
-export class LedgerPicker implements OnDestroy {
+export class LedgerPicker implements OnChanges, OnDestroy {
+  /** current customer name shown in the box */
+  @Input() value: string | null | undefined = '';
   /** dealer whose ledgers are listed (SuperAdmin / Admin); dealers and their staff always get their own */
   @Input() dealerCode: string | null | undefined;
-  @Input() disabled = false;
+  /** page and page-button bit of "Change customer ledger" */
+  @Input() pageId = 0;
+  @Input() rightBit = 0;
+  /** false = read-only (e.g. a saved / closed job card) */
+  @Input() enabled = true;
+  @Input() invalid = false;
   @Output() picked = new EventEmitter<CustomerLedger>();
+  /** free text typed (B2B new vehicle: a customer that is not a ledger yet) */
+  @Output() typed = new EventEmitter<string>();
 
-  open = false;
   term = '';
+  open = false;
   results: CustomerLedger[] = [];
   loading = false;
   error = '';
-  readonly search$ = new Subject<string>();
+  private readonly search$ = new Subject<string>();
   private sub: Subscription;
 
-  constructor(private http: HttpClient) {
+  constructor(private http: HttpClient, private menuAccess: MenuAccessService, private el: ElementRef<HTMLElement>) {
     this.sub = this.search$.pipe(
       debounceTime(200),
-      distinctUntilChanged(),
       tap(() => { this.loading = true; this.error = ''; }),
       switchMap(t => {
         let p = new HttpParams().set('term', (t || '').trim());
@@ -85,8 +96,37 @@ export class LedgerPicker implements OnDestroy {
     ).subscribe(r => { this.results = r || []; this.loading = false; });
   }
 
-  start(): void { this.open = true; this.term = ''; this.search$.next(' '); this.search$.next(''); }
-  close(): void { this.open = false; }
-  pick(l: CustomerLedger): void { this.picked.emit(l); this.open = false; }
+  get editable(): boolean {
+    return this.enabled && (!this.pageId || !this.rightBit || this.menuAccess.can(this.pageId, this.rightBit));
+  }
+
+  ngOnChanges(ch: SimpleChanges): void {
+    if (ch['value'] && !this.open) this.term = this.value || '';
+  }
+
+  openList(): void {
+    if (!this.editable) return;
+    this.open = true;
+    this.search$.next(this.term === (this.value || '') ? '' : this.term);
+  }
+  onType(v: string): void {
+    this.typed.emit(v);
+    if (!this.editable) return;
+    this.open = true;
+    this.search$.next(v);
+  }
+  pick(l: CustomerLedger): void {
+    this.term = l.ledgerName || '';
+    this.open = false;
+    this.picked.emit(l);
+  }
+  addNew(): void {
+    window.open('/customer-ledger/0', '_blank');
+  }
+
+  @HostListener('document:mousedown', ['$event'])
+  onDoc(e: MouseEvent): void {
+    if (this.open && !this.el.nativeElement.contains(e.target as Node)) this.open = false;
+  }
   ngOnDestroy(): void { this.sub.unsubscribe(); }
 }
