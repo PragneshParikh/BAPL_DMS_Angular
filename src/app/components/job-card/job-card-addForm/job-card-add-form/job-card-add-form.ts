@@ -463,14 +463,22 @@ filterChassis() {
   this.chassisSearchTimer = setTimeout(() => this.searchChassisOnServer(value), 150);
 }
 
+private chassisSearchSub: any;
+private chassisInFlight = '';
 private searchChassisOnServer(value: string) {
-  if (value === this.chassisSearchTerm && !this.chassisLoading && !this.chassisSearching && this.filteredChassisList.length > 0) return;
+  // 28.12.2026 one request at a time: the same text is never asked twice while it is running, and a newer text
+  // cancels the older request (several identical requests were piling up as "Pending")
+  if (value === this.chassisInFlight) return;
+  if (value === this.chassisSearchTerm && this.filteredChassisList.length > 0) { this.chassisSearching = false; return; }
+  this.chassisSearchSub?.unsubscribe();
+  this.chassisInFlight = value;
   this.chassisSearchTerm = value;
   this.chassisSearching = true;
   const dealerCode = this.storageService.getRole().toLowerCase() === 'superadmin' ? null : this.storageService.getDealerCode();
-  this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value).subscribe({
+  this.chassisSearchSub = this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value).subscribe({
     next: (res: any[]) => {
       this.chassisSearching = false;
+      this.chassisInFlight = '';
       if ((this.selectedChassis || '').toLowerCase().trim() !== value) return;   // user typed on
       const known = new Set((this.chassisList || []).map(x => (x.chassisNumber || '').toUpperCase()));
       const extra = (res || []).filter(x => !known.has((x.chassisNumber || '').toUpperCase()));
@@ -481,7 +489,7 @@ private searchChassisOnServer(value: string) {
         .slice(0, 30);
       this.chassisNoMatch = this.filteredChassisList.length === 0;
     },
-    error: () => { this.chassisSearching = false; }
+    error: () => { this.chassisSearching = false; this.chassisInFlight = ''; }
   });
 }
 

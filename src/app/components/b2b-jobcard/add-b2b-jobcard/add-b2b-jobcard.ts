@@ -583,6 +583,8 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
           customerName: cust.name, customerMobile: cust.mobile, customerEmail: cust.email, customerAddress: cust.address,
           customerCity: cust.city, customerState: cust.state
         });
+        // 28.12.2026 Coupon No = last 13 characters of the chassis (same as the B2C job card), when not typed yet
+        this.f.couponNo = (this.f.chassisNo || '').slice(-13);
         this.history = (card.history || []).map(h => ({ ...h, partyName: h.partyName || h.customerName || cust.name || '', source: 'B2B (JobCardScanner)' }));
         this.isOpen['history'] = this.history.length > 0;
         this.previousOdometer = card.previousOdometer ?? null;
@@ -608,6 +610,8 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
         return;
       }
       this.f.chassisNo = v;
+      // 28.12.2026 Coupon No = last 13 characters of the chassis (same as the B2C job card)
+      this.f.couponNo = v.slice(-13);
       if (sale) {
         Object.assign(this.f, {
           chassisNo: String(sale.chassisNumber || sale.chassisNo || v).toUpperCase(),
