@@ -53,7 +53,28 @@ $line: #e2e8f0;
 .mm-cell { display: block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mm-sub { display: block; font-size: .75rem; color: $muted; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .mm-changed > td { background: rgba(99, 102, 241, .06); }
-.mm-roles-wrap { max-height: 46vh; overflow-y: auto; thead th { position: sticky; top: 0; z-index: 1; } }
+.mm-roles-wrap {
+  max-height: 46vh;
+  overflow-y: auto;
+  thead th { position: sticky; top: 0; z-index: 1; }
+  .mm-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .mm-table th:first-child,
+  .mm-table td:first-child {
+    width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mm-table th:not(:first-child),
+  .mm-table td:not(:first-child) {
+    width: 55px;
+    padding-left: .25rem;
+    padding-right: .25rem;
+  }
+}
 
 .mm-badge { display: inline-block; font-size: .75rem; font-weight: 600; padding: .2rem .55rem; border-radius: 999px; }
 .mm-badge-showroom { background: #e0f2fe; color: #0369a1; }

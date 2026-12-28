@@ -162,7 +162,7 @@ export class SidebarComponent implements OnInit {
 
     const approvalGroup = this.ensureBgApprovalGroup(items);
     approvalGroup.subItems = [...(approvalGroup.subItems ?? []), {
-      id: 189,
+      id: 193,
       label: 'Parts PO Approval',
       link: '/parts-po-approval',
       module: 'WorkShop',

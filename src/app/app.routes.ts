@@ -203,10 +203,15 @@ export const routes: Routes = [
       {
         path: 'parts-po-approval/:ponumber',
         component: PartsPo,
-        data: { 0: 0, approvalMode: true },
+        data: { menuId: 193, approvalMode: true },
         canActivate: [partsPoApprovalGuard]
       },
-      { path: 'parts-po-approval', component: PartsPoApproval, data: [0], canActivate: [partsPoApprovalGuard] },
+      {
+        path: 'parts-po-approval',
+        component: PartsPoApproval,
+        data: [193],
+        canActivate: [partsPoApprovalGuard]
+      },
       { path: 'prefix', data: [26], loadComponent: () => import('./components/prefix-master/prefix-master').then(m => m.PrefixMaster) },
       { path: 'prefix/:id', data: [26], loadComponent: () => import('./components/prefix-master/prefix-master-details/prefix-master-details').then(m => m.PrefixMasterDetails) },
       { path: 'material-transfer', data: [29], loadComponent: () => import('./components/material-transfer/material-transfer').then(m => m.MaterialTransfer) },
