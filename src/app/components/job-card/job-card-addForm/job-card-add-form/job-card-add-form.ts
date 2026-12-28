@@ -458,14 +458,13 @@ filterChassis() {
   if (value.length < 2) { this.chassisSearching = false; return; }
   // 24.12.2026 from 2 characters: full list not here yet (or no job type chosen), or nothing in it -> ask the API
   // for this text straight away (short 150 ms pause only so each key press does not fire a call)
-  if (this.chassisLoading || this.filteredChassisList.length === 0) {
-    this.chassisSearching = true;
-    this.chassisSearchTimer = setTimeout(() => this.searchChassisOnServer(value), 150);
-  }
+  // 28.12.2026 always ask the API for the typed text (the local list now holds only earlier matches, not every chassis)
+  this.chassisSearching = this.filteredChassisList.length === 0;
+  this.chassisSearchTimer = setTimeout(() => this.searchChassisOnServer(value), 150);
 }
 
 private searchChassisOnServer(value: string) {
-  if (value === this.chassisSearchTerm && !this.chassisLoading && !this.chassisSearching) return;
+  if (value === this.chassisSearchTerm && !this.chassisLoading && !this.chassisSearching && this.filteredChassisList.length > 0) return;
   this.chassisSearchTerm = value;
   this.chassisSearching = true;
   const dealerCode = this.storageService.getRole().toLowerCase() === 'superadmin' ? null : this.storageService.getDealerCode();
@@ -1590,9 +1589,11 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
   this.dealerCode = this.isSuperAdmin ? null : this.storageService.getDealerCode();
 
   // ===== 1) Chassis load =====
-  // 28.12.2026 SuperAdmin (all dealers): the full list took minutes and kept "Searching chassis..." busy - skip it,
-  // the typed search (from 2 characters) asks the API for just the matching chassis
-  if (this.isSuperAdmin && !isEdit && !isFromEstimate) {
+  // 28.12.2026 the full chassis list (SuperAdmin: all dealers; a dealer: every sold vehicle) took minutes and kept
+  // "Searching chassis..." busy, because the typed search waited behind it. A new job card no longer loads it: the
+  // typed search (from 2 characters) asks the API for just the matching chassis (at most 60). Edit / from-estimate
+  // still load it, they need the job card's own chassis.
+  if (!isEdit && !isFromEstimate) {
     this.chassisList = [];
     this.chassisLoading = false;
     this.filterChassis();
