@@ -193,6 +193,8 @@ export const routes: Routes = [
       { path: 'add-local-parts-transactions', data: [153], loadComponent: () => import('./components/local-parts/local-parts-transactions').then(m => m.LocalPartsTransactions) },
       { path: 'job-card-report', data: [42], loadComponent: () => import('./components/Reports/job-report/job-report').then(m => m.JobReportComponent) },
       { path: 'job-card', component: JobCard, data: [23] },
+      // 29.12.2026 B2B job card made in DMS (same form, InwardType B2B, B2B Job Card rights 160)
+      { path: 'job-card-addForm/b2b', component: JobCardAddForm, data: [160] },
       { path: 'job-card-addForm/:test', component: JobCardAddForm, data: [23] },
       { path: 'vehicle-po', component: VehiclePO, data: [17] },
       { path: 'vehicle-po/:ponumber', component: VehiclePO, data: [17] },

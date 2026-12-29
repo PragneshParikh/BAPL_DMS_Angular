@@ -70,7 +70,9 @@ export const LedgerTypes = [
     { name: 'Insurance', value: 'Insurance', isAdmin: false },
     { name: 'Party', value: 'Party', isAdmin: false },
     { name: 'Supplier', value: 'Supplier', isAdmin: false },
-    { name: 'Receipt Party', value: 'Receipt', isAdmin: true }
+    { name: 'Receipt Party', value: 'Receipt', isAdmin: true },
+    // 29.12.2026 customer a job card is made for when it is not the sale customer (B2C / B2B job card "Job" button)
+    { name: 'Job', value: 'Job', isAdmin: false }
 ];
 
 export const PrefixTypes = [

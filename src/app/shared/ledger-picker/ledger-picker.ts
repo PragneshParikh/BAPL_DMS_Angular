@@ -3,6 +3,9 @@
 // (Customer Ledger page, Ledger Type = Party): the list opens only from the "+" button. Picking a ledger gives the
 // form its name, mobile, e-mail and address. Searching / changing / adding is the page button right
 // "Change customer ledger" (pageId + rightBit); without it the name is read-only.
+// 29.12.2026 second button "Job" (page right "Add Job customer", jobPageId + jobRightBit): opens the Customer Ledger page as a
+// popup with Ledger Type fixed to Job; the saved Job ledger becomes this job card's customer. The sale is not changed and older
+// job cards keep their own customer details.
 import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -11,9 +14,11 @@ import { Subject, Subscription, of } from 'rxjs';
 import { catchError, debounceTime, switchMap, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { CustomerLedger as CustomerLedgerPage } from '../../components/customer-ledger/customer-ledger';
 
 export interface CustomerLedger {
-  id: number; ledgerCode?: string | null; ledgerName?: string | null; mobileNumber?: string | null; alternateMobileNo?: string | null;
+  id: number; ledgerCode?: string | null; ledgerName?: string | null; ledgerType?: string | null; mobileNumber?: string | null; alternateMobileNo?: string | null;
   email?: string | null; address1?: string | null; address2?: string | null; city?: string | null; state?: string | null;
   pin?: string | null; gstNo?: string | null; dealerCode?: string | null;
 }
@@ -32,6 +37,12 @@ export interface CustomerLedger {
           <button type="button" class="btn lp-add" [class.btn-primary]="open" [class.btn-soft-primary]="!open"
                   [title]="open ? 'Close the ledger list' : 'Choose a customer ledger (Customer Ledger - Party)'" (click)="toggle(box)">
             <i [class]="open ? 'ri-close-line' : 'ri-add-line'"></i>
+          </button>
+        }
+        @if (jobEditable) {
+          <button type="button" class="btn btn-soft-success lp-add" title="Add Job customer (Customer Ledger - Ledger Type Job)"
+                  [disabled]="jobBusy" (click)="openJob()">
+            <i class="ri-user-add-line me-1"></i>Job
           </button>
         }
       </div>
@@ -74,6 +85,9 @@ export class LedgerPicker implements OnChanges, OnDestroy {
   @Input() invalid = false;
   /** the name may also be typed by hand (B2B new vehicle) */
   @Input() freeText = false;
+  /** 29.12.2026 page and page-button bit of "Add Job customer" (0 = no Job button) */
+  @Input() jobPageId = 0;
+  @Input() jobRightBit = 0;
   @Output() picked = new EventEmitter<CustomerLedger>();
   /** free text typed (B2B new vehicle: a customer that is not a ledger yet) */
   @Output() typed = new EventEmitter<string>();
@@ -86,7 +100,10 @@ export class LedgerPicker implements OnChanges, OnDestroy {
   private readonly search$ = new Subject<string>();
   private sub: Subscription;
 
-  constructor(private http: HttpClient, private menuAccess: MenuAccessService, private el: ElementRef<HTMLElement>) {
+  jobBusy = false;
+
+  constructor(private http: HttpClient, private menuAccess: MenuAccessService, private el: ElementRef<HTMLElement>,
+    private modal: NgbModal) {
     this.sub = this.search$.pipe(
       debounceTime(200),
       tap(() => { this.loading = true; this.error = ''; }),
@@ -101,6 +118,31 @@ export class LedgerPicker implements OnChanges, OnDestroy {
 
   get editable(): boolean {
     return this.enabled && (!this.pageId || !this.rightBit || this.menuAccess.can(this.pageId, this.rightBit));
+  }
+
+  get jobEditable(): boolean {
+    return this.enabled && !!this.jobPageId && !!this.jobRightBit && this.menuAccess.can(this.jobPageId, this.jobRightBit);
+  }
+
+  /** "Job": Customer Ledger popup, Ledger Type = Job; the new ledger is picked for this job card */
+  openJob(): void {
+    if (!this.jobEditable || this.jobBusy) return;
+    this.close();
+    const ref = this.modal.open(CustomerLedgerPage, { size: 'xl', backdrop: 'static', scrollable: true });
+    const page = ref.componentInstance as CustomerLedgerPage;
+    page.defaultLedgerType = 'Job';
+    page.lockLedgerType = true;
+    page.allowSave = true;
+    page.forDealerCode = this.dealerCode || null;
+    ref.result.then((res: any) => {
+      const id = Number(typeof res === 'object' && res !== null ? (res.id ?? res.Id) : res);
+      if (!(id > 0)) return;
+      this.jobBusy = true;
+      this.http.get<CustomerLedger>(`${environment.apiUrl}/customer-ledger-lookup/${id}`).subscribe({
+        next: l => { this.jobBusy = false; if (l?.id) this.pick(l); },
+        error: () => { this.jobBusy = false; this.error = 'The Job customer was saved but could not be loaded - search it again.'; }
+      });
+    }, () => { /* closed without saving */ });
   }
 
   ngOnChanges(ch: SimpleChanges): void {

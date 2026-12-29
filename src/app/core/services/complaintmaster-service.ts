@@ -13,7 +13,7 @@ export class ComplaintmasterService {
   constructor(private httpClient: HttpClient) { }
 
   /** jobCategory 'B2C' (B2C job card): without the B2B complaints; none = all (Complaint Master page) */
-  getComplaintMasterList(jobCategory?: 'B2C'): Observable<any> {
+  getComplaintMasterList(jobCategory?: 'B2C' | 'B2B'): Observable<any> {
     return this.httpClient.get(`${this.baseUrl}/ComplaintMaster/GetComplaintMasterList${jobCategory ? '?jobCategory=' + jobCategory : ''}`);
   }
 

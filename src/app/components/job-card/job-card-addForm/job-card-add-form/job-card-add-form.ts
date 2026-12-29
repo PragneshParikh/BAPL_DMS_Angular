@@ -29,7 +29,7 @@ import { ChassisSearchService } from '../../../../core/services/chassis-search-s
 import { NgSelectModule } from '@ng-select/ng-select';
 import { CustomerLedger, LedgerPicker } from '../../../../shared/ledger-picker/ledger-picker';
 // Service history lookup + OCR scan (added 18.11.2026)
-import { catchError, firstValueFrom, forkJoin, of } from 'rxjs';
+import { catchError, firstValueFrom, forkJoin, of, switchMap } from 'rxjs';
 import { JobcardPhotoService, JobCardPhotoRow, PendingPhoto } from '../../../../core/services/jobcard-photo.service';
 import { JobcardServiceHistoryLookupService, ShHistoryCard, ShScope, ShSuggestion, ShVehicle } from '../../../../core/services/jobcard-service-history-lookup.service';
 import { ModewiseServiceScheduleService } from '../../../../core/services/modewise-servicescheduleservice';
@@ -44,7 +44,12 @@ import { Form22MasterService } from '../../../../core/services/form22masterservi
 })
 export class JobCardAddForm {
   // job related dropdown binding
-  readonly SUBMENU_ID = 23;
+  SUBMENU_ID = 23;
+  // 29.12.2026 B2B job cards are made in DMS with this same form (/job-card-addForm/b2b, B2B Job Card rights 160):
+  // InwardType fixed to B2B, the masters tagged B2B / Both, back to the B2B Job Card list. Nothing goes to JobCardScanner.
+  isB2B = false;
+  get jobCategory(): 'B2B' | 'B2C' { return this.isB2B ? 'B2B' : 'B2C'; }
+  get listRoute(): string { return this.isB2B ? '/b2bjobcards' : '/job-card'; }
   canCreate = false;
   canEdit = false;
   
@@ -256,6 +261,8 @@ export class JobCardAddForm {
     /* , private vehicleOcr: VehicleOcrService   24.11.2026 OCR disabled */) { }
 
   ngOnInit(): void {
+    this.isB2B = (this.router.url || '').split('?')[0].replace(/\/+$/, '').toLowerCase().endsWith('/job-card-addform/b2b');
+    if (this.isB2B) { this.SUBMENU_ID = 160; this.inwardType = 'B2B'; }
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
@@ -364,8 +371,46 @@ export class JobCardAddForm {
     });
   }
 
-  /** 28.12.2026 "Change customer ledger": this job card is saved for the picked customer ledger */
+  /** 28.12.2026 "Change customer ledger": this job card is saved for the picked customer ledger.
+   *  29.12.2026 also the "Job" button (new Ledger Type Job customer). Only this job card's Customer Details change: the sale
+   *  stays as it is and older job cards keep their own customer (service history). The next job card of this chassis
+   *  starts with the Job customer of its last job card (loadLastJobLedger). */
   onLedgerPicked(l: CustomerLedger): void {
+    this.customerPick = { chassis: this.selectedChassis || '', ledger: l };   // a later chassis lookup must not overwrite it
+    this.fillCustomerFromLedger(l);
+    const kind = (l.ledgerType || '').toLowerCase() === 'job' ? ' (Job)' : '';
+    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Customer changed to ${l.ledgerName}${kind}`, showConfirmButton: false, timer: 2500 });
+  }
+
+  // 29.12.2026 customer chosen for this job card: picked by hand, or the Job ledger of this chassis's last job card
+  private customerPick: { chassis: string; ledger: CustomerLedger } | null = null;
+
+  /** new job card: the Job customer (Ledger Type Job) used on the last job card of this chassis, if any */
+  private loadLastJobLedger(chassisNo: string, token: number): void {
+    if (this.isEditMode || !chassisNo) return;
+    if (this.customerPick && this.customerPick.chassis !== chassisNo) this.customerPick = null;
+    if (this.customerPick) { this.reapplyCustomerPick(); return; }
+    const params: Record<string, string> = { chassisNo };
+    if (this.dealerCode) params['dealerCode'] = this.dealerCode;
+    this.http.get<CustomerLedger | null>(`${environment.apiUrl}/customer-ledger-lookup/last-job`, { params }).subscribe({
+      next: l => {
+        if (token !== this.activeChassisToken || !l?.id || this.customerPick) return;
+        this.customerPick = { chassis: chassisNo, ledger: l };
+        this.reapplyCustomerPick();
+        this.toastr.show(`Customer from the last job card of this chassis (Job): ${l.ledgerName}`, { classname: 'bg-info text-white', delay: 4000 });
+      },
+      error: () => { /* best effort: the sale / history customer stays */ }
+    });
+  }
+
+  /** the chosen customer wins over the sale / service-history customer filled by the chassis lookups */
+  private reapplyCustomerPick(): void {
+    const p = this.customerPick;
+    if (!p || this.isEditMode || p.chassis !== (this.selectedChassis || '')) return;
+    this.fillCustomerFromLedger(p.ledger);
+  }
+
+  private fillCustomerFromLedger(l: CustomerLedger): void {
     this.customerObj.customerLedgerId = l.id;
     this.customerObj.customerName = l.ledgerName || '';
     this.customerObj.customerMobile = l.mobileNumber || '';
@@ -376,12 +421,14 @@ export class JobCardAddForm {
     this.customerObj.city = l.city || '';
     this.customerObj.state = l.state || '';
     this.customerObj.pin = l.pin || '';
-    Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Customer changed to ${l.ledgerName}`, showConfirmButton: false, timer: 2500 });
   }
 
   loadComplaintMaster(): void {
     // 28.12.2026 B2C job card: no B2B complaints (Complaint Master - Job Category)
-    this.complaintMasterService.getComplaintMasterList('B2C').subscribe({
+    // 29.12.2026 B2B job card: B2B / Both complaints (all complaints if none is tagged yet)
+    this.complaintMasterService.getComplaintMasterList(this.jobCategory).pipe(
+      switchMap((r: any) => this.isB2B && !(r?.length) ? this.complaintMasterService.getComplaintMasterList() : of(r))
+    ).subscribe({
       next: (res: any) => {
         this.complaintMasterList = res || [];
         this.complaintList = this.complaintList.map((complaint: any) => {
@@ -810,7 +857,7 @@ async searchGlobalChassis() {
     // ===== Same field set as onChassisChange() =====
     this.invoiceNo = data.invoiceNo || '';
     this.couponNo = this.selectedChassis.slice(-13);
-    this.inwardType = data.inwardType || 'B2C';
+    this.inwardType = this.isB2B ? 'B2B' : (data.inwardType || 'B2C');
     this.vehiclePrevkms = data.vehiclePrevKms || 0;
 
     // this.customerObj.customerLedgerId = data.customerLedgerId || 0;
@@ -996,7 +1043,7 @@ async searchGlobalChassis() {
 
   loadJobTypes() {
     this.selectedJobtype = '';
-    this.jobCardService.getJobType().subscribe({
+    this.jobCardService.getJobType(this.jobCategory).subscribe({
       next: (res) => {
         this.jobTypeList = res;
 
@@ -1322,7 +1369,10 @@ async searchGlobalChassis() {
 
   loadJobSorces() {
     this.selectedJobSources = '';
-    this.jobCardService.getJobSource().subscribe({
+    // 29.12.2026 B2B job card: B2B / Both job sources (all if none is tagged B2B yet)
+    this.jobCardService.getJobSource(this.jobCategory).pipe(
+      switchMap((r: any) => this.isB2B && !(r?.length) ? this.jobCardService.getJobSource() : of(r))
+    ).subscribe({
       next: (res) => {
         this.jobSourceList = res;
 
@@ -1636,7 +1686,7 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
 
   // ===== 2) Service heads =====
   this.jobCardService
-    .getServiceHead(this.selectedJobtype)
+    .getServiceHead(this.selectedJobtype, this.jobCategory)
     .subscribe((res: any[]) => {
       this.serviceHeadList = res;
 
@@ -1706,7 +1756,7 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
 
 //     this.invoiceNo = selected.invoiceNo;
 //     this.couponNo = this.selectedChassis.slice(-13);
-//     this.inwardType = selected.inwardType || 'B2C';
+//     this.inwardType = this.isB2B ? 'B2B' : (selected.inwardType || 'B2C');
 //     this.vehiclePrevkms = selected.vehiclePrevkms;
 //     this.customerObj.customerLedgerId = selected.customerLedgerId;
 //     this.customerObj.customerName = selected.partyName ;
@@ -1802,7 +1852,7 @@ onChassisChange() {
 
   this.invoiceNo = selected.invoiceNo;
   this.couponNo = this.selectedChassis.slice(-13);
-  this.inwardType = selected.inwardType || 'B2C';
+  this.inwardType = this.isB2B ? 'B2B' : (selected.inwardType || 'B2C');
   this.vehiclePrevkms = selected.vehiclePrevkms;
   this.customerObj.customerLedgerId = selected.customerLedgerId;
 
@@ -1869,6 +1919,7 @@ onChassisChange() {
 
 private loadCurrentChassisParty(chassisNo: string, token: number): void {
   if (!chassisNo) return;
+  this.loadLastJobLedger(chassisNo, token);   // 29.12.2026
 
   this.http.get<any>(`${environment.apiUrl}/VehicleInfo`, {
     params: { chassisNo }
@@ -1876,7 +1927,7 @@ private loadCurrentChassisParty(chassisNo: string, token: number): void {
     next: (res) => {
       if (token !== this.activeChassisToken) return;
       const party = res?.partyDetails;
-      if (!String(party?.partyName || '').trim()) return;
+      if (!String(party?.partyName || '').trim()) { this.reapplyCustomerPick(); return; }
 
       this.customerObj.customerLedgerId = party.ledgerId ?? this.customerObj.customerLedgerId;
       this.customerObj.customerName = party.partyName;
@@ -1888,9 +1939,11 @@ private loadCurrentChassisParty(chassisNo: string, token: number): void {
       this.customerObj.city = party.city || this.customerObj.city;
       this.customerObj.state = party.state || this.customerObj.state;
       this.customerObj.pin = party.pin || this.customerObj.pin;
+      this.reapplyCustomerPick();
     },
     error: (err) => {
       console.error('Could not resolve the current chassis customer from VehicleInfo.', err);
+      this.reapplyCustomerPick();
     }
   });
 }
@@ -1938,6 +1991,7 @@ private loadCurrentChassisParty(chassisNo: string, token: number): void {
           this.customerObj.customerMobile = dbMobile;
         }
       }
+      this.reapplyCustomerPick();
     } catch (err) {
       console.warn('applyPartyNameFromHistory failed:', err);
     }
@@ -1979,6 +2033,7 @@ private loadCurrentChassisParty(chassisNo: string, token: number): void {
       this.customerObj.customerMobile = dbMobile;
     }
     this.applyEstimateCustomerDetails(this.selectedChassis);
+    this.reapplyCustomerPick();   // 29.12.2026
 
     // this.customerObj.saleDate = take(
     //   this.customerObj.saleDate,
@@ -2389,7 +2444,7 @@ onChassisInputEnter(event: Event) {
       servicetype: this.selectedServiceType ? Number(this.selectedServiceType) : null,
       serviceloc: this.selectedLocation || "",
       couponno: this.couponNo,
-      inwardType: this.inwardType,
+      inwardType: this.isB2B ? 'B2B' : this.inwardType,
       jobprefix: this.jobPrefix,
       jobinDate: this.jobInDate || null,
       jobinTime: this.jobInTime || null,
@@ -2502,7 +2557,7 @@ onChassisInputEnter(event: Event) {
         this.isSaving = false; // NEW
         this.toastr.show(`${this.isEditMode ? 'Updated' : 'Saved'} Successfully`, { classname: 'bg-success text-white', delay: 5000 });
         this.resetForm();
-        this.router.navigate(['/job-card']);
+        this.router.navigate([this.listRoute]);
         this.isEditMode = false;
         this.loader.hide();
       },
@@ -2591,7 +2646,7 @@ onChassisInputEnter(event: Event) {
     this.selectedLocation = data.jobCardHeader.serviceloc;
 
     this.couponNo = data.jobCardHeader.couponno;
-    this.inwardType = data.jobCardHeader.inwardType || 'B2C';
+    this.inwardType = this.isB2B ? 'B2B' : (data.jobCardHeader.inwardType || 'B2C');
     this.jobPrefix = data.jobCardHeader.jobprefix;
     this.jobInDate = data.jobCardHeader.jobinDate;
     this.jobInTime = data.jobCardHeader.jobinTime;
@@ -2732,7 +2787,7 @@ validateWarranty(): boolean {
 
     this.invoiceNo = '';
     this.couponNo = '';
-    this.inwardType = 'B2C';
+    this.inwardType = this.jobCategory;
     this.vehicleKms = 0;
     this.jobPrefix = '';
     this.jobInDate = '';
@@ -2767,6 +2822,7 @@ validateWarranty(): boolean {
     this.batteryOCV = '';
 
     // CUSTOMER
+    this.customerPick = null;   // 29.12.2026
     this.customerObj = {
       customerLedgerId: 0,
       customerName: '',
@@ -3155,7 +3211,7 @@ validateWarranty(): boolean {
   private applyHistoryOnlyVehicle(chassis: string) {
     this.invoiceNo = '';
     this.couponNo = chassis.slice(-13);
-    this.inwardType = 'B2C';
+    this.inwardType = this.jobCategory;
     this.vehiclePrevkms = 0;
     this.customerObj.customerLedgerId = 0;
     this.customerObj.customerName = '';
@@ -3418,7 +3474,7 @@ validateWarranty(): boolean {
     // this.vehicleOcr.dispose();   // 24.11.2026 OCR disabled
   }
   onCancelClick() {
-    this.router.navigate(['/job-card']);
+    this.router.navigate([this.listRoute]);
   }
 
 

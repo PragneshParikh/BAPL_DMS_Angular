@@ -12,16 +12,21 @@ export class JobCardService {
 
   constructor(private httpClient: HttpClient) { }
 
-  getJobType(): Observable<any> {
-    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetJobType`);
+  // 29.12.2026 jobCategory 'B2B' (B2B job card made in DMS): only the masters tagged B2B / Both. Default: B2C list.
+  private cat(jobCategory?: string, first = true): string {
+    return jobCategory === 'B2B' ? `${first ? '?' : '&'}jobCategory=B2B` : '';
   }
 
-  getServiceHead(jobTypeId: number): Observable<any> {
-    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetServiceHead?jobTypeId=${jobTypeId}`);
+  getJobType(jobCategory?: string): Observable<any> {
+    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetJobType${this.cat(jobCategory)}`);
   }
 
-  getServiceType(serviceHeadId: number): Observable<any> {
-    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetServiceType?serviceHeadId=${serviceHeadId}`);
+  getServiceHead(jobTypeId: number, jobCategory?: string): Observable<any> {
+    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetServiceHead?jobTypeId=${jobTypeId}${this.cat(jobCategory, false)}`);
+  }
+
+  getServiceType(serviceHeadId: number, jobCategory?: string): Observable<any> {
+    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetServiceType?serviceHeadId=${serviceHeadId}${this.cat(jobCategory, false)}`);
   }
 
   /** term (24.12.2026): typed chassis / reg no text, 3+ characters - the API then returns only the matches */
@@ -31,8 +36,8 @@ export class JobCardService {
     return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetAllInspectedChassis/${dealerCode}/${jobTypeId}${q}`);
   }
 
-  getJobSource(): Observable<any> {
-    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetJobSource`);
+  getJobSource(jobCategory?: string): Observable<any> {
+    return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetJobSource${this.cat(jobCategory)}`);
   }
 
   getPdiChecklist(oemModelId: number): Observable<any> {

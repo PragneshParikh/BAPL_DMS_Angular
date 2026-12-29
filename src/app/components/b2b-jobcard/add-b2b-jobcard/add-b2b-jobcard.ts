@@ -207,6 +207,12 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
       return;
     }
 
+    // 29.12.2026 new B2B job cards are made in DMS (same job card form, InwardType B2B); nothing new goes to JobCardScanner
+    if (this.scannerReadOnly) {
+      this.router.navigate(['/job-card-addForm/b2b'], { state: history.state ?? {}, replaceUrl: true });
+      return;
+    }
+
     this.mode = 'add';
     if (!this.canCreate) {
       this.toaster.show('You do not have create rights for B2B Job Card.', { classname: 'bg-warning text-dark', delay: 5000 });
@@ -1265,8 +1271,10 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     return this.jobTypes.find(j => j.value === this.f.jobTypeId)?.label || this.detail?.jobTypeName || '';
   }
 
+  // 29.12.2026 old JobCardScanner B2B job cards are read-only (B2B work is now done in DMS)
+  readonly scannerReadOnly = true;
   get editable(): boolean {
-    return this.ro && !!this.detail?.canEdit && this.canEdit;
+    return !this.scannerReadOnly && this.ro && !!this.detail?.canEdit && this.canEdit;
   }
 
   async saveEdit(): Promise<void> {

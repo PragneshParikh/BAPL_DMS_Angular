@@ -1,7 +1,13 @@
 <!--src\app\components\b2b-jobcard\b2b-jobcard.html  (B2B Job Card list - JobCardScanner database)-->
 <div class="page-title-box d-sm-flex align-items-center justify-content-between mb-2">
   <h5 class="mb-0">B2B Job Card List</h5>
-  <span class="badge bg-light text-dark border">Source: JobCardScanner</span>
+  <!-- 29.12.2026 new B2B job cards are saved in DMS; the JobCardScanner ones are kept read-only -->
+  <div class="btn-group btn-group-sm" role="group">
+    <button type="button" class="btn" [class.btn-primary]="source === 'dms'" [class.btn-outline-primary]="source !== 'dms'"
+      (click)="setSource('dms')">DMS</button>
+    <button type="button" class="btn" [class.btn-primary]="source === 'scanner'" [class.btn-outline-primary]="source !== 'scanner'"
+      (click)="setSource('scanner')">Old (JobCardScanner) · Read-only</button>
+  </div>
 </div>
 
 <!-- 19.12.2026 opened from a dashboard count -->
@@ -32,7 +38,7 @@
         <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.toDate" (change)="search()">
       </div>
 
-      <div class="col-md-3">
+      <div class="col-md-3" *ngIf="source === 'scanner'">
         <label class="form-label">Service Location</label>
         <select class="form-select form-select-sm text-truncate" [(ngModel)]="filter.serviceLocationCode" (change)="search()">
           <option value="">All Locations</option>
@@ -90,7 +96,54 @@
     </div>
     <div class="alert alert-danger m-2 py-2 small" *ngIf="error">{{ error }}</div>
 
-    <div class="table-responsive table-responsive-sm b2b-table-wrap" *ngIf="!loading">
+    <!-- 29.12.2026 B2B job cards saved in DMS (same columns as the B2C list) -->
+    <div class="table-responsive table-responsive-sm b2b-table-wrap" *ngIf="!loading && source === 'dms'">
+      <table class="table table-sm table-hover table-bordered mb-0 text-nowrap">
+        <thead class="table-light">
+          <tr>
+            <th>SR.No.</th>
+            <th>Action</th>
+            <th>JobNo / JobDate</th>
+            <th>Status</th>
+            <th>ManualJobNo.</th>
+            <th>Service Location</th>
+            <th>JobType / JobSource</th>
+            <th>ServiceHead / ServiceType</th>
+            <th>Complaint</th>
+            <th>Reg / ChassisNo.</th>
+            <th>Vehicle</th>
+            <th>CustomerName / MobileNo</th>
+            <th *ngIf="isAdmin">Dealer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of dmsRows; let i = index" (dblclick)="onOpenDms(item)">
+            <td>{{ (filter.pageIndex - 1) * filter.pageSize + i + 1 }}</td>
+            <td>
+              <button class="btn btn-sm btn-soft-primary" [title]="canEdit ? 'View / Edit' : 'View'" (click)="onOpenDms(item)">
+                <i [class]="canEdit ? 'ri-pencil-fill fs-12' : 'ri-eye-line fs-12'"></i>
+              </button>
+            </td>
+            <td>{{ item.jobCardHeader?.jobNo }}<br>{{ item.jobCardHeader?.jobinDate | date:'dd-MM-yyyy' }}</td>
+            <td><span class="badge" [ngClass]="statusClass(item.jobCardHeader?.jobStatus)">{{ item.jobCardHeader?.jobStatus || '-' }}</span></td>
+            <td>{{ item.jobCardHeader?.manualjobNo || '-' }}</td>
+            <td>{{ item.location || '-' }}</td>
+            <td>{{ item.jobtype || '-' }}<br>{{ item.jobsource || '' }}</td>
+            <td>{{ item.serviceHead || '-' }}<br>{{ item.serviceType || '' }}</td>
+            <td class="b2b-wrap">{{ item.complaint || '-' }}</td>
+            <td><b>R:</b> {{ item.jobCardCustomer?.registerNo || '-' }}<br><b>C:</b> {{ item.jobCardCustomer?.chassisNo || '-' }}</td>
+            <td>{{ item.jobCardCustomer?.modelName || '-' }}</td>
+            <td>{{ item.jobCardCustomer?.customerName || '-' }}<br>{{ item.jobCardCustomer?.customerMobile || '-' }}</td>
+            <td *ngIf="isAdmin">{{ item.jobCardHeader?.dealerCode || '-' }}</td>
+          </tr>
+          <tr *ngIf="dmsRows.length === 0 && !error">
+            <td [attr.colspan]="isAdmin ? 13 : 12" class="text-center text-muted py-3">No Data Available</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-responsive table-responsive-sm b2b-table-wrap" *ngIf="!loading && source === 'scanner'">
       <table class="table table-sm table-hover table-bordered mb-0 text-nowrap">
         <thead class="table-light">
           <tr>
@@ -116,9 +169,8 @@
           <tr *ngFor="let item of rows; let i = index" (dblclick)="onOpen(item)">
             <td>{{ (filter.pageIndex - 1) * filter.pageSize + i + 1 }}</td>
             <td>
-              <button class="btn btn-sm btn-soft-primary" [title]="canEdit && item.status !== 'Closed' && item.status !== 'Cancelled' ? 'View / Edit' : 'View'"
-                (click)="onOpen(item)">
-                <i [class]="canEdit && item.status !== 'Closed' && item.status !== 'Cancelled' ? 'ri-pencil-fill fs-12' : 'ri-eye-line fs-12'"></i>
+              <button class="btn btn-sm btn-soft-primary" title="View (read-only)" (click)="onOpen(item)">
+                <i class="ri-eye-line fs-12"></i>
               </button>
             </td>
             <td>{{ item.jobCardNumber }}<br>{{ item.createdAt + 'Z' | date:'dd-MM-yyyy hh:mm a' }}</td>

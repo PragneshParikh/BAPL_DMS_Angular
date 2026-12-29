@@ -24,7 +24,7 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
   styleUrl: './customer-ledger.scss',
 })
 export class CustomerLedger {
-  optionalLedgerTypes = ['Party', 'Institution', 'Financier', 'Insurance'];
+  optionalLedgerTypes = ['Party', 'Institution', 'Financier', 'Insurance', 'Job'];
   genders = Gender
   ledgerTypes = LedgerTypes;
   readonly SUBMENU_ID = 20;
@@ -107,6 +107,12 @@ export class CustomerLedger {
   @Input() defaultLedgerType: string = '';
   @Input() leadData: any;
   @Input() fromRepoBill = false;
+  /** 29.12.2026 job card "Job" button: popup with Ledger Type fixed to defaultLedgerType (Job) */
+  @Input() lockLedgerType = false;
+  /** the opening page's own right (job card "Add Job customer") allows Save without Customer Ledger page rights */
+  @Input() allowSave = false;
+  /** dealer the ledger is made for (job card of SuperAdmin / Admin); default: the signed-in dealer */
+  @Input() forDealerCode: string | null | undefined;
 
   async ngOnInit() {
     this.role = this.storageService.getRole();
@@ -120,7 +126,8 @@ export class CustomerLedger {
     await this.getState();
 
     this.isExternalCall = !!this.activeModal || !!this.ledgerId;
-    this.isExternalCall = this.fromReceiptEntry;
+    this.isExternalCall = this.fromReceiptEntry || this.lockLedgerType;
+    if (this.allowSave) this.canCreate = true;
 
     if (this.fromReceiptEntry) {
       this.ledgerTypes = LedgerTypes.filter(x => !x.isAdmin || x.value === 'Receipt');
@@ -130,6 +137,10 @@ export class CustomerLedger {
     //SET DEFAULT TYPE (ONLY ADD MODE)
     if (!this.ledgerId && this.defaultLedgerType) {
       this.formData.ledgerType = this.defaultLedgerType;
+      if (this.lockLedgerType && !this.ledgerTypes.some(x => x.value === this.defaultLedgerType)) {
+        const t = LedgerTypes.find(x => x.value === this.defaultLedgerType);
+        if (t) this.ledgerTypes = [t, ...this.ledgerTypes];
+      }
     }
 
     //EDIT MODE
@@ -295,7 +306,8 @@ export class CustomerLedger {
   }
 
   onSubmit(form: any) {
-    const dealerCode = this.storageService.getDealerCode();
+    // 29.12.2026 Job customer added from a job card: the job card's dealer (SuperAdmin / Admin pick one there)
+    const dealerCode = (this.lockLedgerType && this.forDealerCode) ? this.forDealerCode : this.storageService.getDealerCode();
     if (!this.isModify) {
       this.formData.dealerCode = dealerCode;
     }

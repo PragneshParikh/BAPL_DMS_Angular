@@ -73,7 +73,7 @@
 
     <!-- RIGHT SIDE (Invoice No) -->
     <h5 class="mb-0">
-      B2C Job Card <span *ngIf="selectedJobtype == 1">
+      {{ isB2B ? 'B2B' : 'B2C' }} Job Card <span *ngIf="selectedJobtype == 1">
         (Invoice No. {{ invoiceNo || '' }})
       </span>
     </h5>
@@ -339,10 +339,11 @@
               <div class="col-md-4">
                 <label class="form-label d-block mb-1 ">Job Category</label>
                 <div class="btn-group w-auto" role="group">
-                  <input type="radio" class="btn-check" id="b2c" name="jobCategory" value="B2C" [(ngModel)]="inwardType">
+                  <!-- 29.12.2026 fixed by the list it was opened from: B2C Job Card = B2C, B2B Job Card = B2B -->
+                  <input type="radio" class="btn-check" id="b2c" name="jobCategory" value="B2C" [(ngModel)]="inwardType" [disabled]="true">
                   <label class="btn btn-outline-primary btn-sm px-2 py-1" for="b2c">B2C</label>
 
-                  <input type="radio" class="btn-check" id="b2b" name="jobCategory" value="B2B" [(ngModel)]="inwardType">
+                  <input type="radio" class="btn-check" id="b2b" name="jobCategory" value="B2B" [(ngModel)]="inwardType" [disabled]="true">
                   <label class="btn btn-outline-primary btn-sm px-2 py-1" for="b2b">B2B</label>
                 </div>
               </div>
@@ -458,7 +459,8 @@
                 <label>Customer Name</label>
                 <!-- 28.12.2026 searchable customer ledgers of the dealer + "+" (Customer Ledger > Add); page button right
                      "Change customer ledger" (page 23, Extra5) - read-only without it -->
-                <app-ledger-picker [value]="customerObj.customerName" [dealerCode]="dealerCode" [pageId]="23" [rightBit]="65536"
+                <app-ledger-picker [value]="customerObj.customerName" [dealerCode]="dealerCode" [pageId]="isB2B ? 160 : 23" [rightBit]="isB2B ? 32768 : 65536"
+                  [jobPageId]="isB2B ? 160 : 23" [jobRightBit]="isB2B ? 65536 : 131072"
                   (picked)="onLedgerPicked($event)"></app-ledger-picker>
               </div>
 

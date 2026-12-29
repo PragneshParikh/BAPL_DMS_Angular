@@ -59,9 +59,9 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label">Gender <span class="text-danger"
-                                    *ngIf="formData.ledgerType === 'Party'">*</span></label>
+                                    *ngIf="formData.ledgerType === 'Party' || formData.ledgerType === 'Job'">*</span></label>
                             <select class="form-select form-select-sm" name="gender" [(ngModel)]="formData.gender"
-                                #gender="ngModel" [required]="formData.ledgerType === 'Party'">
+                                #gender="ngModel" [required]="formData.ledgerType === 'Party' || formData.ledgerType === 'Job'">
                                 <option value="">Select Gender</option>
                                 <option *ngFor="let g of genders" [value]="g.value">
                                     {{ g.title }}

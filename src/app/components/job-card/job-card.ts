@@ -91,6 +91,8 @@ export class JobCard {
   get drillRange(): string { return `${drillDay(this.searchModel.fromDate ?? null)} – ${drillDay(this.searchModel.toDate ?? null)}`; }
 
   private applyDrill(rows: any[]): any[] {
+    // 29.12.2026 B2B job cards made in DMS (InwardType B2B) are listed on /b2bjobcards, not here
+    rows = (rows || []).filter(r => String(r?.jobCardHeader?.inwardType || 'B2C').toUpperCase() !== 'B2B');
     if (!this.drillIds) return rows;
     return rows.filter(r => this.drillIds!.has(Number(r?.jobCardHeader?.id)));
   }

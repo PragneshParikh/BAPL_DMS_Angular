@@ -11,6 +11,7 @@ import { StorageService } from '../../core/services/storage';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { B2BJobcardService } from './services/b2b-jobcard.service';
+import { JobCardService } from '../../core/services/job-card-service';
 import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
 import { getDefaultDateRange } from '../../shared/date-range';
 import { B2B_STATUSES, B2BDealer, B2BJobCardFilter, B2BJobCardListRow, B2BWorkshop } from './models/b2b-jobcard.model';
@@ -42,6 +43,15 @@ export class B2BJobcard implements OnInit {
   error = '';
   private searchTimer: any;
 
+  // 29.12.2026 B2B job cards are now made in DMS (dbo.JobCardHeader, InwardType B2B) - default view.
+  // "Old (JobCardScanner)" shows the earlier B2B job cards, read-only.
+  source: 'dms' | 'scanner' = 'dms';
+  dmsAll: any[] = [];
+  get dmsRows(): any[] {
+    const start = (this.filter.pageIndex - 1) * this.filter.pageSize;
+    return this.dmsAll.slice(start, start + this.filter.pageSize);
+  }
+
   // 19.12.2026 opened from a dashboard count: its dates and, for Open / Closed / MT pending, that group
   readonly drill = readDashboardDrill();
   get drillLabel(): string {
@@ -62,7 +72,8 @@ export class B2BJobcard implements OnInit {
     private storage: StorageService,
     private menuAccess: MenuAccessService,
     private toaster: ToastService,
-    private router: Router
+    private router: Router,
+    private jobCardApi: JobCardService
   ) {}
 
   ngOnInit(): void {
@@ -76,6 +87,8 @@ export class B2BJobcard implements OnInit {
     this.filter.toDate = this.drill.to ?? dateRange.toDate;
     this.filter.statusGroup = this.drill.status;
     this.filter.serviceHead = this.drill.param('serviceHead');   // 24.12.2026
+    // the B2B dashboard counts come from JobCardScanner: its drill opens the old list
+    if (this.drill.status || this.filter.serviceHead || this.drill.from) this.source = 'scanner';
 
     if (this.isAdmin) {
       this.api.getDealers().subscribe({
@@ -126,9 +139,50 @@ export class B2BJobcard implements OnInit {
     this.load();
   }
 
+  setSource(s: 'dms' | 'scanner'): void {
+    if (this.source === s) return;
+    this.source = s;
+    this.search();
+  }
+
+  /** 29.12.2026 B2B job cards saved in DMS: the B2C job card list API, only InwardType = B2B, paged here */
+  private loadDms(): void {
+    const dealerCode = this.isAdmin ? (this.filter.dealerCode || null) : (this.storage.getDealerCode() || null);
+    this.jobCardApi.getJobCardList({
+      dealerCode,
+      fromDate: this.filter.fromDate || null,
+      toDate: this.filter.toDate || null,
+      jobNo: this.filter.jobNo && /^\d+$/.test(String(this.filter.jobNo).trim()) ? Number(this.filter.jobNo) : null,
+      customerName: this.filter.customerName || null,
+      chassisNo: this.filter.chassisNo || null,
+      registerNo: this.filter.regNo || null
+    }).subscribe({
+      next: (res: any) => {
+        const list: any[] = Array.isArray(res) ? res : (res?.data || []);
+        const status = (this.filter.status || '').toString().toLowerCase();
+        this.dmsAll = list.filter(r => String(r?.jobCardHeader?.inwardType || '').toUpperCase() === 'B2B'
+          && (!status || String(r?.jobCardHeader?.jobStatus || '').toLowerCase() === status));
+        this.totalRecords = this.dmsAll.length;
+        this.rows = [];
+        this.loading = false;
+      },
+      error: (e) => {
+        this.dmsAll = [];
+        this.totalRecords = 0;
+        this.loading = false;
+        this.error = e?.error?.message || 'Could not load B2B job cards.';
+      }
+    });
+  }
+
+  onOpenDms(row: any): void {
+    this.router.navigate(['/job-card-addForm/b2b'], { state: { data: row } });
+  }
+
   load(): void {
     this.loading = true;
     this.error = '';
+    if (this.source === 'dms') { this.loadDms(); return; }
     this.api.getList(this.filter).subscribe({
       next: (res) => {
         this.rows = res?.data || [];
@@ -146,6 +200,7 @@ export class B2BJobcard implements OnInit {
 
   pageChange(page: number): void {
     this.filter.pageIndex = page;
+    if (this.source === 'dms') return;   // paged on the page
     this.load();
   }
 
@@ -154,14 +209,15 @@ export class B2BJobcard implements OnInit {
       this.toaster.show('You do not have create rights for B2B Job Card.', { classname: 'bg-warning text-dark', delay: 4000 });
       return;
     }
-    this.router.navigate(['/b2bjobcards/add'], { queryParams: this.filter.dealerCode ? { dealer: this.filter.dealerCode } : {} });
+    // 29.12.2026 new B2B job card: DMS job card form, InwardType B2B
+    this.router.navigate(['/job-card-addForm/b2b']);
   }
 
   onOpen(row: B2BJobCardListRow): void {
     this.router.navigate(['/b2bjobcards', row.id]);
   }
 
-  statusClass(status: string): string {
+  statusClass(status: string | null | undefined): string {
     switch (status) {
       case 'Open': return 'bg-primary';
       case 'Closed': return 'bg-success';
