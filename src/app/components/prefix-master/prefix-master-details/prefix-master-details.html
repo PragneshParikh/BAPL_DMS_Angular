@@ -56,11 +56,16 @@
                 <div class="col-md-3">
                     <label class="form-label">Prefix</label>
                     <input type="text" class="form-control form-control-sm" [(ngModel)]="sequence.prefix"
-                        placeholder="e.g. INV" name="prefixText" #prefixText="ngModel" required
+                        placeholder="e.g. IN" name="prefixText" #prefixText="ngModel" required maxlength="2"
                         (ngModelChange)="checkDuplicate()">
                     @if (prefixText.invalid && prefixText.touched ) {
                     <small class="text-danger">
                         Prefix is required
+                    </small>
+                    }
+                    @if (isSequenceTooLong) {
+                    <small class="text-danger">
+                        Generated sequence cannot exceed 16 characters
                     </small>
                     }
                 </div>
@@ -146,7 +151,9 @@
 
                 <div class="col-md-3">
                     <label class="form-label">&nbsp;</label><br>
-                    <label class="form-label">Count : {{ previewCount() }}</label>
+                    <label class="form-label" [class.text-danger]="isSequenceTooLong">
+                        Count : {{ previewCount() }} / 16
+                    </label>
                 </div>
             </div>
             <div class="card-footer text-end mt-2">
@@ -155,7 +162,7 @@
                 <!-- Save button — CHANGED to also disable on isDuplicate -->
                 <button type="submit" class="btn btn-primary btn-sm"
                     *ngIf="(!isEditMode && canCreate) || (isEditMode && canEdit)"
-                    [disabled]="prefixMasterForm.invalid || isDuplicate || isAdminModule()">
+                    [disabled]="prefixMasterForm.invalid || isDuplicate || isAdminModule() || isSequenceTooLong">
                     {{ isEditMode ? 'Update' : 'Save' }}
                 </button>
                 <button type="button" class="btn btn-danger btn-sm ms-2" (click)="backToList()">Cancel</button>

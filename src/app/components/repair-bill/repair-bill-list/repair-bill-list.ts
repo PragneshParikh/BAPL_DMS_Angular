@@ -135,11 +135,13 @@ export class RepairBillList implements OnInit, OnDestroy {
 
   // Dealer Locations
   fetchLocations(): void {
-    const dealerCode = this.storageService.getDealerCode();
-    this.locationService.getLocationList(dealerCode).subscribe({
+    const dealerCode = this.isSuperAdmin ? null : this.storageService.getDealerCode();
+    const loginLocationCode = this.isSuperAdmin
+      ? ''
+      : this.storageService.getLoginLocationCode().trim().toLowerCase();
+    this.locationService.getLocationList(dealerCode as any).subscribe({
       next: (data: LocationName[]) => {
         const workingDealerCode = (dealerCode || '').trim().toLowerCase();
-        const loginLocationCode = this.storageService.getLoginLocationCode().trim().toLowerCase();
         this.locations = (data || []).filter(location => {
           const locationCode = String(location?.locCode || '').trim();
           const locationDealerCode = String(location?.dealerCode || '').trim().toLowerCase();

@@ -15,6 +15,7 @@ import { JobCardService } from '../../core/services/job-card-service';
 import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
 import { getDefaultDateRange } from '../../shared/date-range';
 import { B2B_STATUSES, B2BDealer, B2BJobCardFilter, B2BJobCardListRow, B2BWorkshop } from './models/b2b-jobcard.model';
+import { LocationMasterService } from '../../core/services/location-master-service';
 
 @Component({
   selector: 'app-b2b-jobcard',
@@ -73,7 +74,8 @@ export class B2BJobcard implements OnInit {
     private menuAccess: MenuAccessService,
     private toaster: ToastService,
     private router: Router,
-    private jobCardApi: JobCardService
+    private jobCardApi: JobCardService,
+    private locationService: LocationMasterService
   ) {}
 
   ngOnInit(): void {
@@ -122,8 +124,33 @@ export class B2BJobcard implements OnInit {
   loadWorkshops(): void {
     this.workshops = [];
     this.dealerMessage = '';
-    if (this.isAdmin && !this.filter.dealerCode) return;
-    this.api.getMasters(this.filter.dealerCode).subscribe({
+    const dealerCode = this.isAdmin
+      ? (this.filter.dealerCode || null)
+      : (this.storage.getDealerCode() || null);
+
+    if (!dealerCode && !this.isAdmin) return;
+
+    if (this.source === 'dms') {
+      this.locationService.getLocationList(dealerCode as any).subscribe({
+        next: (data: any[]) => {
+          this.workshops = (data || [])
+            .filter(x => Number(x.locareadidNo) === 2)
+            .map(x => ({
+              locCode: x.locCode,
+              locName: x.locname || x.locName || x.locCode
+            }));
+          if (!this.workshops.length) this.loadScannerWorkshops(dealerCode);
+        },
+        error: () => this.loadScannerWorkshops(dealerCode)
+      });
+      return;
+    }
+
+    this.loadScannerWorkshops(dealerCode);
+  }
+
+  private loadScannerWorkshops(dealerCode: string | null): void {
+    this.api.getMasters(this.isAdmin ? dealerCode : null).subscribe({
       next: (m) => {
         this.workshops = m.workshops || [];
         this.dealerMessage = m.dealerMessage || '';
@@ -161,6 +188,8 @@ export class B2BJobcard implements OnInit {
   setSource(s: 'dms' | 'scanner'): void {
     if (this.source === s) return;
     this.source = s;
+    this.filter.serviceLocationCode = '';
+    this.loadWorkshops();
     this.search();
   }
 
@@ -174,13 +203,22 @@ export class B2BJobcard implements OnInit {
       jobNo: this.filter.jobNo && /^\d+$/.test(String(this.filter.jobNo).trim()) ? Number(this.filter.jobNo) : null,
       customerName: this.filter.customerName || null,
       chassisNo: this.filter.chassisNo || null,
-      registerNo: this.filter.regNo || null
+      registerNo: this.filter.regNo || null,
+      serviceLocation: this.filter.serviceLocationCode || null
     }).subscribe({
       next: (res: any) => {
         const list: any[] = Array.isArray(res) ? res : (res?.data || []);
         const status = (this.filter.status || '').toString().toLowerCase();
-        this.dmsAll = list.filter(r => String(r?.jobCardHeader?.inwardType || '').toUpperCase() === 'B2B'
-          && (!status || String(r?.jobCardHeader?.jobStatus || '').toLowerCase() === status));
+        const selectedWorkshop = this.workshops.find(w => w.locCode === this.filter.serviceLocationCode);
+        const locationValues = selectedWorkshop
+          ? [selectedWorkshop.locCode, selectedWorkshop.locName].filter(Boolean).map(v => String(v).trim().toLowerCase())
+          : [];
+        this.dmsAll = list.filter(r => {
+          const rowLocation = String(r?.location || r?.jobCardHeader?.serviceLocationName || '').trim().toLowerCase();
+          return String(r?.jobCardHeader?.inwardType || '').toUpperCase() === 'B2B'
+            && (!status || String(r?.jobCardHeader?.jobStatus || '').toLowerCase() === status)
+            && (!locationValues.length || locationValues.includes(rowLocation));
+        });
         this.totalRecords = this.dmsAll.length;
         this.rows = [];
         this.loading = false;

@@ -41,6 +41,7 @@ export class PrefixMaster implements OnInit {
   canEdit = false;
   canDelete = false;
   canDownload = false;
+  canView = false;
 
   sortColumn: string = '';
   sortDirection: 'asc' | 'desc' = 'asc';
@@ -51,6 +52,7 @@ export class PrefixMaster implements OnInit {
   collectionSize = 0;
 
   isSuperAdmin: boolean = false;
+  hasFullPrefixAccess: boolean = false;
   dealerCode: string | null = null;
 
   constructor(
@@ -58,21 +60,27 @@ export class PrefixMaster implements OnInit {
     private prefixService: PrefixService,
     private storageService: StorageService,
     private loader: LoaderService,
-    private toast: ToastService
+    private toast: ToastService,
+    private menuAccess: MenuAccessService
   ) {
-    this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
+    const role = this.storageService.getRole().toLowerCase();
+    this.isSuperAdmin = role === 'superadmin';
+    this.hasFullPrefixAccess = role === 'superadmin' || role === 'admin';
+    this.canView = this.menuAccess.canView(this.SUBMENU_ID);
+    this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
+    this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
+    this.canDelete = this.menuAccess.canDelete(this.SUBMENU_ID);
+    this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
 
-    if (!this.isSuperAdmin) {
+    if (!this.hasFullPrefixAccess) {
       this.dealerCode = this.storageService.getDealerCode();
     }
   }
 
   ngOnInit() {
     this.lstModule = ModuleTypes
-      .filter(module => this.isSuperAdmin ? module.isAdmin : !module.isAdmin)
-      .sort((a, b) =>
-      a.moduleName.localeCompare(b.moduleName)
-    );
+      .filter(module => this.hasFullPrefixAccess ? true : !module.isAdmin)
+      .sort((a, b) => a.moduleName.localeCompare(b.moduleName));
     this.loadSequences();
   }
 
@@ -168,7 +176,7 @@ export class PrefixMaster implements OnInit {
   }
 
   deleteSequence(row: any) {
-    if (!this.isSuperAdmin) return;
+    if (!this.hasFullPrefixAccess) return;
 
     const confirmed = window.confirm(`Delete this prefix sequence for ${row.sequenceName}? This cannot be undone.`);
     if (!confirmed) return;

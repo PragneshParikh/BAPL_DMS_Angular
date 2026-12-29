@@ -41,6 +41,7 @@ export class PrefixMasterDetails implements OnInit {
   sequenceList: any = [];
 
   isSuperAdmin: boolean = false;
+  hasFullPrefixAccess: boolean = false;
   dealerCode: string = '';
   isEditMode = false;
   editId: number = 0;
@@ -52,6 +53,14 @@ export class PrefixMasterDetails implements OnInit {
     return this.sequence.moduleName === this.VEHICLE_SALE_BILL_MODULE;
   }
 
+  get sequenceLength(): number {
+    return this.generatePreview().length;
+  }
+
+  get isSequenceTooLong(): boolean {
+    return this.sequenceLength > 16;
+  }
+
   constructor(
     private toast: ToastService,
     private prefixService: PrefixService,
@@ -61,14 +70,16 @@ export class PrefixMasterDetails implements OnInit {
     private loader: LoaderService,
     private menuAccess: MenuAccessService
   ) {
-    this.isSuperAdmin = storageService.getRole().toLowerCase() === 'superadmin';
-    this.dealerCode = storageService.getDealerCode();
+    const role = storageService.getRole().toLowerCase();
+    this.isSuperAdmin = role === 'superadmin';
+    this.hasFullPrefixAccess = role === 'superadmin' || role === 'admin';
+    this.dealerCode = this.hasFullPrefixAccess ? '' : storageService.getDealerCode();
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
 
-    this.lstModules = ModuleTypes.filter(module =>
-      this.isSuperAdmin ? module.isAdmin : !module.isAdmin
-    );
+    this.lstModules = ModuleTypes
+      .filter(module => this.hasFullPrefixAccess ? true : !module.isAdmin)
+      .sort((a, b) => a.moduleName.localeCompare(b.moduleName));
   }
 
   ngOnInit() {
@@ -164,7 +175,7 @@ export class PrefixMasterDetails implements OnInit {
   }
 
   generatePreview() {
-    const length = this.sequence.padding || 4;
+    const length = this.sequence.padding || 3;
     const masked = '#'.repeat(length);
     const dealerCode = this.dealerCode === '' ? '001' : this.dealerCode.slice(-3);
 
@@ -172,10 +183,7 @@ export class PrefixMasterDetails implements OnInit {
   }
 
   previewCount() {
-    const length = this.sequence.padding || 4;
-    const masked = '#'.repeat(length);
-    const value = `${this.sequence.prefix || ''}${this.sequence.separator || ''}${this.sequence.financialYear || ''}${this.sequence.separator || ''}${masked}`;
-    return value.length;
+    return this.sequenceLength;
   }
 
   // onSubmit(form: any) {
@@ -217,7 +225,7 @@ export class PrefixMasterDetails implements OnInit {
 
     const module = this.lstModules.filter(x => x.name === this.sequence.moduleName);
 
-    if (module && module.length > 0 && module[0].isAdmin && !this.isSuperAdmin) return;
+    if (module && module.length > 0 && module[0].isAdmin && !this.hasFullPrefixAccess) return;
 
     if (form.invalid) return;
     if (this.isDuplicate) return;
@@ -259,7 +267,7 @@ export class PrefixMasterDetails implements OnInit {
           this.toast.show('Failed to update sequence.', { classname: 'bg-danger text-light', delay: 5000 });
         }
       });
-    } else if (this.isSuperAdmin) {
+    } else if (this.hasFullPrefixAccess) {
       this.prefixService.saveSequenceForDealers(numberSequence).subscribe({
         next: () => {
           this.loader.hide();
@@ -364,7 +372,7 @@ export class PrefixMasterDetails implements OnInit {
     const module = this.lstModules.filter(x => x.name === this.sequence.moduleName);
 
     if (module && module.length > 0 && module[0].isAdmin) {
-      return !this.isSuperAdmin;
+      return !this.hasFullPrefixAccess;
     }
 
     return false;

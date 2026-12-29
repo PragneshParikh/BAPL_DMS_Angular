@@ -21,7 +21,7 @@ export class PageRouteReuseStrategy implements RouteReuseStrategy {
   private routeAttachedDuringNavigation = false;
 
   shouldDetach(route: ActivatedRouteSnapshot): boolean {
-    return this.isPageRoute(route);
+    return this.isPageRoute(route) && !this.isListRoute(route);
   }
 
   store(route: ActivatedRouteSnapshot, handle: DetachedRouteHandle | null): void {
@@ -117,6 +117,27 @@ export class PageRouteReuseStrategy implements RouteReuseStrategy {
       : routeData?.['menuId'] ?? routeData?.['pageMenuId'];
     const id = Number(rawId);
     return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+
+  private isListRoute(route: ActivatedRouteSnapshot): boolean {
+    const routePath = this.routePathKey(route).toLowerCase();
+    if (!routePath) return false;
+
+    const routeConfigPath = String(route.routeConfig?.path ?? '').toLowerCase();
+    if (routeConfigPath.includes(':')) return false;
+
+    const segments = routePath.split('/').filter(Boolean);
+    const lastSegment = segments[segments.length - 1] ?? '';
+    if (!lastSegment) return false;
+
+    if (segments.some(segment =>
+      /(^|[-])(add|edit|view|details?|print|letter|form)([-]|$)/i.test(segment)) ||
+      /^(add|edit|view|details?|print|letter)-/i.test(lastSegment) ||
+      /(add|edit|view|details?|print|letter)$/i.test(lastSegment)) {
+      return false;
+    }
+
+    return true;
   }
 
   tabKey(route: ActivatedRouteSnapshot): string {
