@@ -56,6 +56,10 @@ export class JobCardAddForm {
   // 29.12.2026 B2B job cards are made in DMS with this same form (/job-card-addForm/b2b, B2B Job Card rights 160):
   // InwardType fixed to B2B, the masters tagged B2B / Both, back to the B2B Job Card list. Nothing goes to JobCardScanner.
   isB2B = false;
+  /** 29.12.2026 red border on the required header fields after a Save with one of them empty */
+  showHeaderValidation = false;
+  /** chassis box: chassis no. or reg no., spaces and dashes ignored */
+  private chassisKey(v: any): string { return String(v ?? '').toLowerCase().replace(/[\s-]/g, ''); }
   get jobCategory(): 'B2B' | 'B2C' { return this.isB2B ? 'B2B' : 'B2C'; }
   get listRoute(): string { return this.isB2B ? '/b2bjobcards' : '/job-card'; }
   canCreate = false;
@@ -315,7 +319,9 @@ export class JobCardAddForm {
       this.prefixService.getPrefixByDealerByModule(dealerCode, module).subscribe({
         next: (res: string) => {
           this.loader.hide();
-          this.jobPrefix = res;
+          // 29.12.2026 the Prefix Master code without its own running number ("JC/288/26-27/1" -> "JC/288/26-27");
+          // the job card number shown and saved is that code + separator + Job No. ("JC/288/26-27/4")
+          this.setPrefixBase(res);
           // FIXED: this used to also do
           //   const parts = res.split('/');
           //   this.jobNo = parseInt(parts[parts.length - 1], 10);
@@ -516,11 +522,12 @@ chassisNoMatch = false;
 
 filterChassis() {
   const value = (this.selectedChassis || '').toLowerCase().trim();
+  const key = this.chassisKey(value);
 
   this.filteredChassisList = (this.chassisList || [])
     .filter(x =>
-      x.chassisNumber?.toLowerCase().includes(value) ||
-      x.registerNo?.toLowerCase().includes(value))
+      this.chassisKey(x.chassisNumber).includes(key) ||
+      this.chassisKey(x.registerNo).includes(key))
     .sort((a, b) => (a.chassisNumber || '').localeCompare(b.chassisNumber || ''))
     .slice(0, 30);
 
@@ -554,8 +561,12 @@ private searchChassisOnServer(value: string) {
       const known = new Set((this.chassisList || []).map(x => (x.chassisNumber || '').toUpperCase()));
       const extra = (res || []).filter(x => !known.has((x.chassisNumber || '').toUpperCase()));
       if (extra.length) this.chassisList = [...(this.chassisList || []), ...extra];
+      // 29.12.2026 the API also matches the Reg No (job cards / service history): keep everything it returned for this text
+      const key = this.chassisKey(value);
+      const fromServer = new Set((res || []).map(x => (x.chassisNumber || '').toUpperCase()));
       this.filteredChassisList = (this.chassisList || [])
-        .filter(x => x.chassisNumber?.toLowerCase().includes(value) || x.registerNo?.toLowerCase().includes(value))
+        .filter(x => fromServer.has((x.chassisNumber || '').toUpperCase())
+          || this.chassisKey(x.chassisNumber).includes(key) || this.chassisKey(x.registerNo).includes(key))
         .sort((a, b) => (a.chassisNumber || '').localeCompare(b.chassisNumber || ''))
         .slice(0, 30);
       this.chassisNoMatch = this.filteredChassisList.length === 0;
@@ -2466,6 +2477,23 @@ onChassisInputEnter(event: Event) {
       this.toaster.show("Please select Job type.", { classname: 'bg-warning text-white', delay: 5000 })
       return;
     }
+    // 29.12.2026 required on the B2C and B2B job card: Service Head, Service Type (when the head has service types), Service Location
+    const blank = (v: any) => v === null || v === undefined || String(v).trim() === '' || String(v) === '0';
+    if (blank(this.selectedServiceHead)) {
+      this.showHeaderValidation = true;
+      this.toaster.show("Please select Service Head.", { classname: 'bg-warning text-white', delay: 5000 });
+      return;
+    }
+    if ((this.serviceTypeList?.length || 0) > 0 && blank(this.selectedServiceType)) {
+      this.showHeaderValidation = true;
+      this.toaster.show("Please select Service Type.", { classname: 'bg-warning text-white', delay: 5000 });
+      return;
+    }
+    if (blank(this.selectedLocation)) {
+      this.showHeaderValidation = true;
+      this.toaster.show("Please select Service Location.", { classname: 'bg-warning text-white', delay: 5000 });
+      return;
+    }
 
     const dealerCode = this.storageService.getDealerCode();
     const userId = this.storageService.getUserId();
@@ -2936,12 +2964,40 @@ validateWarranty(): boolean {
     return `${hours}:${minutes}`;
   }
 
+  // 29.12.2026 Job Prefix = Prefix Master code (e.g. JC/288/26-27) + separator + Job No.
+  private prefixBase = '';
+  private prefixSep = '/';
+
+  private setPrefixBase(code: string): void {
+    const s = String(code ?? '').trim();
+    // last sign that is not a letter / digit separates the running number: "JC/288/26-27/1" -> "JC/288/26-27" + "/"
+    // (format PREFIX/DEALER/YEAR/NUMBER: the number is dropped only when all 4 parts are there, so "26-27" stays whole)
+    const m = s.match(/([^A-Za-z0-9])[A-Za-z0-9#]*$/);
+    const sep = m ? m[1] : '/';
+    const parts = s.split(sep);
+    if (parts.length >= 4 && /^[0-9#]*$/.test(parts[parts.length - 1])) {
+      this.prefixBase = parts.slice(0, -1).join(sep);
+      this.prefixSep = sep;
+    } else {
+      this.prefixBase = s;
+      this.prefixSep = s.includes('/') ? '/' : sep;
+    }
+    this.applyJobPrefix();
+  }
+
+  /** new job card only: an opened (saved) job card keeps its own number */
+  private applyJobPrefix(): void {
+    if (this.isEditMode || !this.prefixBase) return;
+    this.jobPrefix = Number(this.jobNo) > 0 ? `${this.prefixBase}${this.prefixSep}${this.jobNo}` : this.prefixBase;
+  }
+
   getJobNo() {
     this.loader.show();
     this.jobCardService.getJobNo(this.dealerCode).subscribe({
       next: (res) => {
         this.loader.hide();
         this.jobNo = res;
+        this.applyJobPrefix();   // 29.12.2026
       },
       error: (err) => {
         this.loader.hide();

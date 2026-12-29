@@ -189,10 +189,15 @@
 
                         <!-- Email -->
                         <div class="col-md-3">
-                            <label class="form-label">Email</label>
+                            <!-- 29.12.2026 required for customer ledgers (Party / Job), also in the job card popup -->
+                            <label class="form-label">Email <span class="text-danger" *ngIf="isEmailRequired()">*</span></label>
                             <input type="text" class="form-control form-control-sm" name="email"
                                 [(ngModel)]="formData.email" pattern="^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"
+                                [required]="isEmailRequired()" [class.is-invalid]="email.invalid && email.touched"
                                 #email="ngModel">
+                            @if (email.errors?.['required'] && email.touched) {
+                            <small class="text-danger">Email is required.</small>
+                            }
 
                             @if (email.invalid && email.touched && formData.email) {
                             <small class="text-danger">

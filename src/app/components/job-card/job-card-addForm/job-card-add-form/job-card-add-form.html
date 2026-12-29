@@ -218,8 +218,9 @@
           <div class="col-md-6 border-end pe-3">
             <div class="row g-2">
               <div class="col-md-4">
-                <label>Job Type</label>
+                <label>Job Type <span class="text-danger">*</span></label>
                 <select class="form-select form-select-sm" [(ngModel)]="selectedJobtype"
+                  [class.is-invalid]="showHeaderValidation && !selectedJobtype"
                   (change)="onJobType(); validateWarranty()">
                   <option value="">Select Job Type</option>
                   <option *ngFor="let job of jobTypeList" [value]="job.jobTypeId">
@@ -228,12 +229,12 @@
                 </select>
               </div>
               <div class="col-md-5 position-relative">
-                <label>Select Chassis</label>
+                <label>Select Chassis <span class="text-danger">*</span></label>
 
                 <!-- Add Mode -->
                 <div *ngIf="!isEditMode">
                   <div class="input-group input-group-sm">
-                    <input type="text" class="form-control" placeholder="Type Chassis No."
+                    <input type="text" class="form-control" placeholder="Type Chassis No. / Reg No."
                       [(ngModel)]="selectedChassis" (input)="filterChassis()" (focus)="filterChassis()"
                       (blur)="hideChassisDropdown()"
                       (keyup.enter)="onChassisInputEnter($event)">
@@ -288,9 +289,10 @@
                   -->
               </div>
               <div class="col-md-4">
-                <label>Service Head</label>
+                <label>Service Head <span class="text-danger">*</span></label>
                 <div *ngIf="serviceHeadList.length > 1; else singleHead">
                   <select class="form-select form-select-sm" [(ngModel)]="selectedServiceHead"
+                    [class.is-invalid]="showHeaderValidation && !selectedServiceHead"
                     (change)="onServiceHeadChange()">
 
                     <option value="">Select Service Head</option>
@@ -305,9 +307,10 @@
                 </ng-template>
               </div>
               <div class="col-md-4">
-                <label>Service Type</label>
+                <label>Service Type <span class="text-danger">*</span></label>
                 <div *ngIf="serviceTypeList.length > 1; else singleType">
-                  <select class="form-select form-select-sm" [(ngModel)]="selectedServiceType">
+                  <select class="form-select form-select-sm" [(ngModel)]="selectedServiceType"
+                    [class.is-invalid]="showHeaderValidation && !selectedServiceType">
                     <option value="">Select Service Type</option>
                     <option *ngFor="let st of serviceTypeList" [value]="st.serviceTypeId">
                       {{ st.serviceTypeName }}
@@ -320,8 +323,9 @@
                 </ng-template>
               </div>
               <div class="col-md-4">
-                <label class="form-lael">Service Location</label>
+                <label class="form-lael">Service Location <span class="text-danger">*</span></label>
                 <select class="form-select form-select-sm text-truncate" [(ngModel)]="selectedLocation"
+                  [class.is-invalid]="showHeaderValidation && !selectedLocation"
                   (change)="onLocationChange($event)">
 
                   <option value="">Select Location</option>

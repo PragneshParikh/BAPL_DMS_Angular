@@ -1,4 +1,4 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, NgZone, OnDestroy } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import Swal from 'sweetalert2';
@@ -47,7 +47,8 @@ export class PrefixPageService implements OnDestroy {
   constructor(
     private router: Router,
     private prefixService: PrefixService,
-    private storage: StorageService
+    private storage: StorageService,
+    private zone: NgZone
   ) {}
 
   start(): void {
@@ -60,6 +61,7 @@ export class PrefixPageService implements OnDestroy {
   ngOnDestroy(): void {
     this.navigationSubscription?.unsubscribe();
     this.actionObserver?.disconnect();
+    if (this.applyFrame !== undefined) cancelAnimationFrame(this.applyFrame);
   }
 
   private checkForUrl(url: string): void {
@@ -134,10 +136,26 @@ export class PrefixPageService implements OnDestroy {
     });
   }
 
+  // 29.12.2026 FIX "Page Unresponsive" / "Aw, Snap! RESULT_CODE_HUNG" for dealer logins on a page without a prefix
+  // (e.g. /job-card): the observer watched attributes and its own callback set title / aria-disabled on every Add / Save
+  // button each time, which queued new attribute mutations -> endless loop. Now it watches only added / removed
+  // elements, runs at most once per frame outside Angular, and changes a button only when it is not already right.
+  private applyFrame?: number;
+
   private startActionObserver(): void {
     if (typeof MutationObserver === 'undefined' || this.actionObserver) return;
-    this.actionObserver = new MutationObserver(() => this.applyMissingPrefixToActions());
-    this.actionObserver.observe(document.body, { childList: true, subtree: true, attributes: true });
+    this.zone.runOutsideAngular(() => {
+      this.actionObserver = new MutationObserver(() => this.scheduleApply());
+      this.actionObserver.observe(document.body, { childList: true, subtree: true });
+    });
+  }
+
+  private scheduleApply(): void {
+    if (this.applyFrame !== undefined) return;
+    this.applyFrame = requestAnimationFrame(() => {
+      this.applyFrame = undefined;
+      this.applyMissingPrefixToActions();
+    });
   }
 
   private applyMissingPrefixToActions(): void {
@@ -154,13 +172,16 @@ export class PrefixPageService implements OnDestroy {
       if (!isAddOrSaveAction) return;
 
       if (this.missingPageName) {
-        this.managedActionButtons.add(button);
-        if (!this.originalActionTitles.has(button)) {
-          this.originalActionTitles.set(button, button.title);
+        const title = `Configure prefix for ${this.missingPageName} before using this action`;
+        if (!this.managedActionButtons.has(button)) {
+          this.managedActionButtons.add(button);
+          if (!this.originalActionTitles.has(button)) {
+            this.originalActionTitles.set(button, button.title);
+          }
         }
-        button.disabled = true;
-        button.setAttribute('aria-disabled', 'true');
-        button.title = `Configure prefix for ${this.missingPageName} before using this action`;
+        if (!button.disabled) button.disabled = true;
+        if (button.getAttribute('aria-disabled') !== 'true') button.setAttribute('aria-disabled', 'true');
+        if (button.title !== title) button.title = title;
       } else if (this.managedActionButtons.has(button)) {
         button.disabled = false;
         button.removeAttribute('aria-disabled');

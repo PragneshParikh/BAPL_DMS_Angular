@@ -101,23 +101,38 @@
 
                 <!-- Padding -->
                 <div class="col-md-3">
-                    <label class="form-label">Number Length (Padding)</label>
-                    <input type="number" class="form-control form-control-sm bg-light" [(ngModel)]="sequence.padding"
-                        name="numberLength" #numberLength="ngModel" readonly>
+                    <!-- 29.12.2026 editable (Add and Edit): Number Length, Next Number, Separator -->
+                    <label class="form-label">Number Length (Padding) <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control form-control-sm" [(ngModel)]="sequence.padding"
+                        name="numberLength" #numberLength="ngModel" min="1" max="10" required
+                        [class.is-invalid]="numberLength.touched && !paddingOk()">
+                    @if (numberLength.touched && !paddingOk()) {
+                    <small class="text-danger">Enter 1 to 10 digits</small>
+                    }
                 </div>
 
                 <!-- Next Number -->
                 <div class="col-md-3">
-                    <label class="form-label">Next Number</label>
-                    <input type="number" class="form-control form-control-sm bg-light" [(ngModel)]="sequence.nextNo"
-                        name="nextNo" #nextNo="ngModel" readonly>
+                    <label class="form-label">Next Number <span class="text-danger">*</span></label>
+                    <input type="number" class="form-control form-control-sm" [(ngModel)]="sequence.nextNo"
+                        name="nextNo" #nextNo="ngModel" min="1" required
+                        [class.is-invalid]="nextNo.touched && !nextNoOk()">
+                    @if (nextNo.touched && !nextNoOk()) {
+                    <small class="text-danger">Enter a number of 1 or more</small>
+                    } @else if (isEditMode && originalNextNo && (sequence.nextNo || 0) < originalNextNo) {
+                    <small class="text-warning">Lower than before ({{ originalNextNo }}) - numbers already used can repeat.</small>
+                    }
                 </div>
 
                 <!-- Separator -->
                 <div class="col-md-3">
-                    <label class="form-label">Separator</label>
-                    <input type="text" class="form-control form-control-sm bg-light" [(ngModel)]="sequence.separator"
-                        name="separator" #separator="ngModel" readonly>
+                    <label class="form-label">Separator <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control form-control-sm" [(ngModel)]="sequence.separator"
+                        name="separator" #separator="ngModel" maxlength="1" required placeholder="/ or -"
+                        [class.is-invalid]="separator.touched && !separatorOk()">
+                    @if (separator.touched && !separatorOk()) {
+                    <small class="text-danger">One sign, e.g. / or -</small>
+                    }
                 </div>
 
                 <!-- Status -->
@@ -162,7 +177,7 @@
                 <!-- Save button — CHANGED to also disable on isDuplicate -->
                 <button type="submit" class="btn btn-primary btn-sm"
                     *ngIf="(!isEditMode && canCreate) || (isEditMode && canEdit)"
-                    [disabled]="prefixMasterForm.invalid || isDuplicate || isAdminModule() || isSequenceTooLong">
+                    [disabled]="prefixMasterForm.invalid || isDuplicate || isAdminModule() || isSequenceTooLong || !paddingOk() || !nextNoOk() || !separatorOk()">
                     {{ isEditMode ? 'Update' : 'Save' }}
                 </button>
                 <button type="button" class="btn btn-danger btn-sm ms-2" (click)="backToList()">Cancel</button>

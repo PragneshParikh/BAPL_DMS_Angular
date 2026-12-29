@@ -398,6 +398,11 @@ export class CustomerLedger {
     });
   }
 
+  /** 29.12.2026 e-mail is required for customer ledgers: Party and Job (job card "Job" popup) */
+  isEmailRequired(): boolean {
+    return this.formData.ledgerType === 'Party' || this.formData.ledgerType === 'Job';
+  }
+
   isLedgerCodeOptional(): boolean {
     return this.optionalLedgerTypes.includes(this.formData.ledgerType);
   }

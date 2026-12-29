@@ -45,6 +45,12 @@ export class PrefixMasterDetails implements OnInit {
   dealerCode: string = '';
   isEditMode = false;
   editId: number = 0;
+  /** 29.12.2026 Next Number when the record was opened (warning if it is lowered) */
+  originalNextNo = 0;
+
+  paddingOk(): boolean { const n = Number(this.sequence.padding); return Number.isInteger(n) && n >= 1 && n <= 10; }
+  nextNoOk(): boolean { const n = Number(this.sequence.nextNo); return Number.isInteger(n) && n >= 1; }
+  separatorOk(): boolean { const s = this.sequence.separator || ''; return s.length === 1 && !/[A-Za-z0-9#\s]/.test(s); }
 
   // FIXED — correct name value confirmed from constant.ts's ModuleTypes array
   readonly VEHICLE_SALE_BILL_MODULE = 'sale_bill';
@@ -103,11 +109,16 @@ export class PrefixMasterDetails implements OnInit {
 
         // Extract prefix text back out of the stored sequenceCode
         // (format: PREFIX/DEALER/YEAR/#####)
-        const parts = (res.sequenceCode || '').split(this.sequence.separator);
+        // 29.12.2026 the separator can now be changed: read it back from the stored code (first sign that is not a
+        // letter, digit or #), "/" if none
+        const code: string = res.sequenceCode || '';
+        const sep = (code.match(/[^A-Za-z0-9#\s]/) || ['/'])[0];
+        const parts = code.split(sep);
+        this.originalNextNo = Number(res.nextNo) || 0;
 
         this.sequence = {
           moduleName: res.sequenceName,
-          separator: this.sequence.separator,
+          separator: sep,
           financialYear: res.year,
           prefix: parts[0] || '',
           padding: (res.sequenceCode.match(/#/g) || []).length || 3,
@@ -229,6 +240,12 @@ export class PrefixMasterDetails implements OnInit {
 
     if (form.invalid) return;
     if (this.isDuplicate) return;
+    if (!this.paddingOk() || !this.nextNoOk() || !this.separatorOk()) {
+      this.toast.show('Check Number Length (1-10), Next Number (1 or more) and Separator (one sign).', { classname: 'bg-warning text-white', delay: 4000 });
+      return;
+    }
+    this.sequence.padding = Number(this.sequence.padding);
+    this.sequence.nextNo = Number(this.sequence.nextNo);
 
     if (this.isVehicleSaleBillModule && !this.sequence.billingType) {
       this.toast.show('Please select a Billing Type.', { classname: 'bg-warning text-white', delay: 4000 });
