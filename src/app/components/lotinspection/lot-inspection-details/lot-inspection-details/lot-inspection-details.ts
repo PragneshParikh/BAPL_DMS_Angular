@@ -34,7 +34,8 @@ export class LotInspectionDetails implements OnInit {
   selectedlotPartyId: any;
 
   readonly SUBMENU_ID = 18;
-  canEdit = false;
+  /** 29.12.2026 /lot-inspection-details/:invoiceNo Save has its own right "Save inspection (details page)" - read live */
+  get canEdit(): boolean { return this.menuAccess.can(this.SUBMENU_ID, 8192); }
 
   isLotInspected: any;
   isSuperAdmin: boolean;
@@ -54,7 +55,6 @@ export class LotInspectionDetails implements OnInit {
     private storageService: StorageService,
     private menuAccess: MenuAccessService
   ) {
-    this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
    }
 
   ngOnInit(): void {

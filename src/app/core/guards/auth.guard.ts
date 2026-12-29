@@ -6,8 +6,8 @@ import { AuthenticationService } from '../services/auth.service';
 import { RolewiseMenuService } from '../services/rolewisemenu-service';
 import { StorageService } from '../services/storage';
 import { MenuAccessService } from '../services/menu-access.service';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { Observable, of } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 
 @Injectable({ providedIn: 'root' })
 export class AuthGuard {
@@ -31,11 +31,12 @@ export class AuthGuard {
 
     canActivateChild(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean | Observable<boolean> {
         // 25.12.2026 a restricted user whose rights are not loaded yet (first page after login): load them, then decide
-        if (this.authService.currentUserValue && this.menuAccess.isRestrictedRole()
-            && !(this.storageService.getMenuRights() || []).length) {
-            return this.menuAccess.refreshMenuRights().pipe(map(() => this.check(route, state)));
-        }
-        return this.check(route, state);
+        if (!this.authService.currentUserValue) return this.check(route, state);
+        // 29.12.2026 the action catalog names the sub-screens with their own rights row - load it before deciding
+        return this.menuAccess.loadCatalog().pipe(switchMap(() =>
+            this.menuAccess.isRestrictedRole() && !(this.storageService.getMenuRights() || []).length
+                ? this.menuAccess.refreshMenuRights().pipe(map(() => this.check(route, state)))
+                : of(this.check(route, state))));
     }
 
     private check(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): boolean {
@@ -110,7 +111,8 @@ export class AuthGuard {
             return false;
         }
 
-        const subMenuId = route.data[0];
+        // 29.12.2026 a sub-screen (add / edit / detail ...) is checked on its own rights row when it has one
+        const subMenuId = route.data[0] === 0 ? 0 : (this.menuAccess.menuIdOf(route) || route.data[0]);
 
         if (subMenuId === 0) {
             return true;

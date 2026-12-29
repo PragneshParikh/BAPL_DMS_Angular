@@ -45,7 +45,7 @@ export class HSRPOrder implements OnInit {
   page = 1;
   pageSize = 10;
 
-  filter = {
+  filter: { fromDate: Date | string | null; toDate: Date | string | null } = {
     fromDate: null,
     toDate: null
   };
@@ -160,26 +160,46 @@ export class HSRPOrder implements OnInit {
       dealerCode = this.storageService.getDealerCode();
     }
 
+    // 29.12.2026 search fixed: after a date was picked the model holds a "yyyy-MM-dd" string (not a Date), formatDate()
+    // failed on it and no search was sent. Also: back to page 1 and the search box text kept after every load.
+    this.loaderService.show();
     this.hsrpService.getPendingHSRPOrders(dealerCode, this.formatDate(this.filter.fromDate), this.formatDate(this.filter.toDate)).subscribe({
       next: (res: any) => {
-        
+        this.loaderService.hide();
         this.orders = (res || []).map(item => ({
           ...item,
           isFrontPlate: item.isFrontPlate ?? true,
           isRearPlate: item.isRearPlate ?? true
         }));
 
-        this.filteredOrders = [...this.orders];
-        this.updatePagination();
+        this.page = 1;
+        this.selectAll = false;
+        this.isIndeterminate = false;
+        if (this.searchTerm?.trim()) this.onSearchChange();
+        else { this.filteredOrders = [...this.orders]; this.updatePagination(); }
       },
       error: (err) => {
+        this.loaderService.hide();
         console.error(err);
+        this.toasterService.show(err?.error?.message || 'Could not load pending HSRP orders.', { classname: 'bg-danger text-white', delay: 5000 });
       }
     });
   }
 
-  formatDate(date: Date | null): string | undefined {
-    if (!date) return undefined;
+  formatDate(value: Date | string | null): string | undefined {
+    if (!value) return undefined;
+    // flatpickr gives a "yyyy-MM-dd" string once a date is picked (dateFormat Y-m-d), a Date before that
+    if (typeof value === 'string') {
+      const s = value.trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.substring(0, 10);
+      const m = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);   // d-m-Y
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      const parsed = new Date(s);
+      if (isNaN(parsed.getTime())) return undefined;
+      value = parsed;
+    }
+    const date = value as Date;
+    if (isNaN(date.getTime())) return undefined;
 
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; // yyyy-MM-dd
   }
@@ -369,6 +389,7 @@ export class HSRPOrder implements OnInit {
           this.getPendingHSRPOrder();
         },
         error: () => {
+          this.loaderService.hide();   // 29.12.2026 the loader stayed on after a failed save
           this.toasterService.show('Error saving order', {
             classname: 'bg-danger text-white',
             delay: 5000

@@ -142,6 +142,12 @@ export class CounterBill implements OnInit {
     );
   }
 
+  /** 29.12.2026 Print from the list (same print page as the Counter Bill form) */
+  printCounterBill(item: any): void {
+    const id = item?.header?.id;
+    if (id) this.router.navigate(['/print-counter-bill', id]);
+  }
+
   loadData(): void {
     this.loader.show();
     const fromDate = this.filter.fromDate ? new Date(`${this.filter.fromDate}T00:00:00`) : undefined;

@@ -14,6 +14,7 @@ import {
 } from '../../core/services/role-menu-rights.service';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { LoaderService } from '../../core/services/loader';
+import { MenuAccessService } from '../../core/services/menu-access.service';
 import { MenuMasterPanel } from './menu-master-panel/menu-master-panel';
 import { DesignationModel } from '../../ViewModels/models/DesignationModel';
 
@@ -117,8 +118,12 @@ export class RoleMenuRights implements OnInit {
     private roleService: RoleService,
     private rightsService: RoleMenuRightsService,
     private toast: ToastService,
-    private loader: LoaderService
+    private loader: LoaderService,
+    private menuAccess: MenuAccessService
   ) {}
+
+  /** 29.12.2026 other screens of this page (add / edit / detail) - the same rights row applies to them */
+  otherScreens(s: RoleSubMenuRight): string[] { return s?.pathName ? this.menuAccess.pathsOf(s.subMenuId, s.pathName) : []; }
 
   ngOnInit(): void {
     // 25.12.2026 which actions each page really has

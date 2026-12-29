@@ -199,7 +199,7 @@
 
                     <div class="row g-1">
 
-                        <div class="col-md-4 position-relative">
+                        <div class="col-md-4 position-relative" #partContainer>
 
                             <label class="form-label mb-1">
                                 Part Name
@@ -210,12 +210,14 @@
 
                             <input type="text" name="itemSearch" class="form-control form-control-sm"
                                 [(ngModel)]="itemSearch" (input)="filterItems()" (focus)="showDropdown = true"
+                                (keydown.escape)="showDropdown = false" (keydown.tab)="showDropdown = false"
                                 [disabled]="!model.locationCode || !model.cashAccount || !model.partyName">
 
                             <div *ngIf="showDropdown" class="dropdown-menu show w-100"
                                 style="max-height:250px;overflow-y:auto">
 
                                 <button type="button" class="dropdown-item" *ngFor="let item of filteredItems"
+                                    [class.text-muted]="!(item.itemStock > 0)"
                                     [disabled]="isItemAlreadyAdded(item.itemCode)" (click)="selectItem(item)">
 
                                     <div>
@@ -223,7 +225,9 @@
                                     </div>
 
                                     <small>
-                                        {{ item.itemCode }} | Stock : {{ item.itemStock }}
+                                        {{ item.itemCode }} |
+                                        <span [class.text-success]="item.itemStock > 0" [class.fw-semibold]="item.itemStock > 0"
+                                            [class.text-danger]="!(item.itemStock > 0)">Stock : {{ item.itemStock }}</span>
                                     </small>
 
                                 </button>
@@ -256,8 +260,10 @@
 
                         <div class="col-md-1">
                             <label class="form-label mb-1">Qty</label>
-                            <input type="number" class="form-control form-control-sm" [(ngModel)]="model.qty" name="qty"
-                                (ngModelChange)="calculateAmounts()">
+                            <input type="number" class="form-control form-control-sm" [(ngModel)]="model.qty" name="qty" min="1"
+                                [max]="selectedItem ? availableQty(selectedItem.itemCode) : null"
+                                (ngModelChange)="calculateAmounts()" (change)="onQtyChange()" (blur)="onQtyChange()">
+                            <small class="text-muted" *ngIf="selectedItem">Available: {{ availableQty(selectedItem.itemCode) }}</small>
                         </div>
 
                         <div class="col-md-1">
@@ -339,7 +345,7 @@
                         <label class="form-label mb-1">Valid Kms</label>
                         <input type="number" class="form-control form-control-sm">
                     </div> -->
-                        <div class="col-md-auto ms-auto d-flex align-items-end">
+                        <div class="col-md-auto ms-auto d-flex align-items-end" *ngIf="!viewOnly">
                             <button type="button" class="btn btn-primary btn-sm" (click)="addItem()">
                                 Add
                             </button>
@@ -353,7 +359,7 @@
                     <table class="table table-bordered table-sm" style="font-size: 12px;">
                         <thead>
                             <tr>
-                                <th width="60">Action</th>
+                                <th width="60" *ngIf="!viewOnly">Action</th>
                                 <th>Item Name /Item Code</th>
                                 <th width="80">Qty</th>
                                 <th width="80">Sale Type</th>
@@ -375,7 +381,7 @@
 
                             <tr *ngFor="let item of counterBillItems; let i = index">
 
-                                <td>
+                                <td *ngIf="!viewOnly">
                                     <button type="button" class="btn btn-sm btn-soft-info py-0 px-1 me-1"
                                         (click)="editItem(i)"> <i class="ri-pencil-line"></i>
                                     </button>
@@ -455,7 +461,7 @@
                             <input type="number" class="form-control form-control-sm" [(ngModel)]="model.netAmount"
                                 name="netAmount" readonly>
                         </div>
-                        <div class="col-md-1">
+                        <div class="col-md-1" *ngIf="!viewOnly">
                             <button type="button" class="btn btn-primary btn-sm w-100" (click)="openDiscountPopup()">
                                 +Discount
                             </button>
@@ -470,18 +476,18 @@
                     </div>
                 </div>
 
-                <!-- Footer Buttons -->
+            </fieldset>
+            <!-- Footer Buttons (29.12.2026 outside the fieldset: Delete / Close work on a view-only bill) -->
                 <div class="d-flex justify-content-end gap-1">
-                    <button class="btn btn-sm btn-primary" (click)="save()" gap-1>
+                    <button *ngIf="!viewOnly" class="btn btn-sm btn-primary" (click)="save()">
                         {{ isEditMode ? 'Update' : 'Save' }}
                     </button>
-                    <button *ngIf="isEditMode && editPermission" type="button" class="btn btn-danger btn-sm"
+                    <button *ngIf="isEditMode && deletePermission" type="button" class="btn btn-danger btn-sm"
                         (click)="deleteCounterBill()">
                         <i class="ri-delete-bin-line"></i>Delete
                     </button>
                     <button type="button" class="btn btn-light btn-sm" (click)="navigateToListPage()"> Close </button>
                 </div>
-            </fieldset>
         </form>
     </div>
 </div>

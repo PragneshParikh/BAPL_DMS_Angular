@@ -66,3 +66,62 @@
         width: 125%;
     }
 }
+
+/* 29.12.2026 invoice layout fix: the app's global table styles (upper-case headers, wide padding, no wrapping)
+   pushed the 14-column item table past the A4 page and shifted its cells. Everything below is scoped to this page. */
+#reportContent {
+    font-size: 11px;
+    color: #000;
+
+    table {
+        width: 100% !important;
+        max-width: 100%;
+        margin-bottom: 4px;
+        border-collapse: collapse;
+    }
+
+    th,
+    td {
+        padding: 3px 4px !important;
+        white-space: normal !important;
+        word-break: break-word;
+        vertical-align: middle;
+        border-color: #000 !important;
+        color: #000;
+    }
+
+    th {
+        text-transform: none !important;
+        letter-spacing: normal !important;
+        font-weight: 600;
+        background: #f3f3f3 !important;
+        text-align: center;
+        font-size: 10px;
+    }
+
+    .item-table {
+        table-layout: fixed;
+        font-size: 10px;
+
+        td small {
+            font-size: 9px;
+            color: #333;
+        }
+    }
+
+    .summary-table {
+        table-layout: fixed;
+    }
+
+    .table-bordered > :not(caption) > * > * {
+        border-width: 1px;
+    }
+}
+
+@media print {
+    #reportContent th {
+        background: #f3f3f3 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

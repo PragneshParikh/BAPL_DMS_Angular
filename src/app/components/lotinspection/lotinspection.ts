@@ -29,7 +29,8 @@ export class Lotinspection implements OnInit {
   pagedData: any[] = [];
 
   readonly SUBMENU_ID = 18;
-  canEdit = false;
+  /** 29.12.2026 own right "Open inspection details" (Role Menu Rights, Lot Inspection row) - read live */
+  get canEdit(): boolean { return this.menuAccess.can(this.SUBMENU_ID, 4096); }
   canDownload = false;
 
   //  PAGINATION
@@ -58,7 +59,6 @@ export class Lotinspection implements OnInit {
     private storageService: StorageService,
     private menuAccess: MenuAccessService
   ) {
-    this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
   }
 

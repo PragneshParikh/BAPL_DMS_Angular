@@ -82,6 +82,7 @@ export class MenuAccessService {
   /** true when the user may do ANY ONE of the given bits on the page */
   can(subMenuId: number, anyOf: number): boolean {
     if (!this.isRestrictedRole()) return true;
+    subMenuId = this.effectiveId(subMenuId);   // 29.12.2026 on a sub-screen, the page's checks use the screen's own row
     const perm = this.permissionOf(subMenuId);
     if ((perm & MenuPermissionBit.View) === 0) return false;
     const avail = this.available(subMenuId);
@@ -106,29 +107,97 @@ export class MenuAccessService {
   canApprove(subMenuId: number): boolean { return this.can(subMenuId, MenuPermissionBit.Approve); }
   canReject(subMenuId: number): boolean { return this.can(subMenuId, MenuPermissionBit.Reject); }
 
-  /** MenuMaster SubMenuId of the page on screen (route data[0]); 0 outside Role Menu Rights */
-  currentMenuId(): number {
-    let r: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
-    let id = 0;
-    while (r) {
+  /**
+   * 29.12.2026 sub-screens with their own rights row (MenuMaster.IsScreen, from the action catalog): an add / edit /
+   * detail / print route of a page is matched by page id (route data[0]) + its route path. Not matched = the page's row.
+   */
+  private screens: { id: number; parentId: number; path: string }[] = [];
+  private normPath(p: string | null | undefined): string { return '/' + String(p ?? '').trim().replace(/^\/+|\/+$/g, '').toLowerCase(); }
+  screenIdFor(parentId: number, routePath: string): number {
+    const p = this.normPath(routePath);
+    return this.screens.find(s => s.parentId === Number(parentId) && s.path === p)?.id || 0;
+  }
+  /** page id (data[0]) and full route path of a chain of route snapshots (root .. leaf) */
+  private infoOf(chain: ActivatedRouteSnapshot[]): { id: number; path: string } {
+    let id = 0; const parts: string[] = [];
+    for (const r of chain) {
       const d = r.data as any;
       const v = Number(d?.[0] ?? d?.['0']);
       if (!isNaN(v) && v > 0) id = v;
-      r = r.firstChild;
+      const p = r.routeConfig?.path;
+      if (p) parts.push(p);
     }
-    return id;
+    return { id, path: parts.join('/') };
+  }
+  private currentChain(): ActivatedRouteSnapshot[] {
+    const chain: ActivatedRouteSnapshot[] = [];
+    let r: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+    while (r) { chain.push(r); r = r.firstChild; }
+    return chain;
+  }
+  /** page + screen on display now (screenId 0 = the page itself) */
+  currentScreen(): { parentId: number; screenId: number } {
+    const i = this.infoOf(this.currentChain());
+    return { parentId: i.id, screenId: i.id ? this.screenIdFor(i.id, i.path) : 0 };
+  }
+  /** a check written for the page (e.g. canEdit(77)) uses the screen's row when that screen of the page is open */
+  effectiveId(subMenuId: number): number {
+    const c = this.currentScreen();
+    return c.screenId && c.parentId === Number(subMenuId) ? c.screenId : Number(subMenuId);
+  }
+  /** rights row of a route being opened (guard): the screen's own row, else the page's */
+  menuIdOf(route: ActivatedRouteSnapshot): number {
+    const i = this.infoOf(route.pathFromRoot);
+    return (i.id && this.screenIdFor(i.id, i.path)) || i.id;
+  }
+
+  /** MenuMaster SubMenuId of the page on screen (route data[0], or its sub-screen); 0 outside Role Menu Rights */
+  currentMenuId(): number {
+    const c = this.currentScreen();
+    return c.screenId || c.parentId;
   }
 
   canHere(anyOf: number): boolean { return this.can(this.currentMenuId(), anyOf); }
+
+  /**
+   * 29.12.2026 every screen of a page: routes with the same page id (route data[0]) - list, add, edit, detail pages
+   * such as /parts-inward/:invoiceNo. They all use this page's row in Role Menu Rights / Employee Rights.
+   */
+  private routeMap?: Map<number, string[]>;
+  pathsOf(subMenuId: number, exceptPath?: string | null): string[] {
+    if (!this.routeMap) {
+      const map = new Map<number, string[]>();
+      const walk = (routes: any[] | undefined, prefix: string) => (routes || []).forEach(r => {
+        const full = [prefix, r.path].filter(x => x).join('/');
+        const v = Number(r.data?.[0] ?? r.data?.['0']);
+        if (!isNaN(v) && v > 0 && r.path !== undefined && !r.redirectTo) {
+          const list = map.get(v) || [];
+          if (!list.includes('/' + full)) list.push('/' + full);
+          map.set(v, list);
+        }
+        walk(r.children, full);
+      });
+      walk(this.router.config as any[], '');
+      this.routeMap = map;
+    }
+    const norm = (p: string) => '/' + String(p || '').replace(/^\/+/, '').toLowerCase();
+    const skip = exceptPath ? norm(exceptPath) : '';
+    // screens with their own row are listed as rows, not here
+    return (this.routeMap.get(Number(subMenuId)) || []).filter(p => norm(p) !== skip && !this.screens.some(x => x.path === this.normPath(p)));
+  }
 
   /** the per-page action catalog, loaded once per session */
   loadCatalog(): Observable<void> {
     if (!this.catalog$) {
       this.catalog$ = this.http.get<any>(`${this.baseUrl}/menu-rights/action-catalog`).pipe(
-        tap(c => (c?.pages || []).forEach((p: any) => {
-          this.pageMasks.set(Number(p.subMenuId), Number(p.mask) || 0);
-          if (p.extras?.length) this.pageExtras.set(Number(p.subMenuId), p.extras.map((e: any) => ({ bit: Number(e.bit), label: String(e.label) })));
-        })),
+        tap(c => {
+          (c?.pages || []).forEach((p: any) => {
+            this.pageMasks.set(Number(p.subMenuId), Number(p.mask) || 0);
+            if (p.extras?.length) this.pageExtras.set(Number(p.subMenuId), p.extras.map((e: any) => ({ bit: Number(e.bit), label: String(e.label) })));
+          });
+          // 29.12.2026 sub-screens with their own rights row
+          this.screens = (c?.screens || []).map((x: any) => ({ id: Number(x.subMenuId), parentId: Number(x.parentId), path: this.normPath(x.path) }));
+        }),
         map(() => void 0),
         catchError(() => of(void 0)),
         shareReplay(1)

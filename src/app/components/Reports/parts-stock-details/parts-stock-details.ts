@@ -1,7 +1,7 @@
 import { SearchSelect } from '../../../shared/search-select/search-select';
 // src\app\components\Reports\parts-stock-details\parts-stock-details.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule, NgForm, ReactiveFormsModule } from '@angular/forms';
 import { StorageService } from '../../../core/services/storage';
 import { LoaderService } from '../../../core/services/loader';
@@ -11,7 +11,8 @@ import { DealerService } from '../../../core/services/dealer-service';
 import { LocationMasterService } from '../../../core/services/location-master-service';
 import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 import * as XLSX from 'xlsx';
 import {
   PartsStockDetailsReportRow,
@@ -25,13 +26,14 @@ import { getDefaultDateRange } from '../../../shared/date-range';
   templateUrl: './parts-stock-details.html',
   styleUrl: './parts-stock-details.scss',
 })
-export class PartsStockDetails implements OnInit {
+export class PartsStockDetails implements OnInit, OnDestroy {
   @ViewChild('stockReportFilterForm') stockReportFilterForm!: NgForm
   dealerCode: string = '';
   isSuperAdmin: boolean = false;
   isDealer: boolean = false;
   readonly SUBMENU_ID = 93;
-  canDownload = false; 
+  /** 29.12.2026 read live: rights load after the page opens (sidebar refresh) and the page stays alive in its tab */
+  get canDownload(): boolean { return this.menuAccess.canDownload(this.SUBMENU_ID); }
 
   partsStockData: PartsStockDetailsReportRow[] = [];
   dealerList: ReportDealerOption[] = [];
@@ -62,7 +64,6 @@ export class PartsStockDetails implements OnInit {
     const role = (this.storageService.getRole() || '').trim().toLowerCase();
     this.isSuperAdmin = role === 'superadmin';
     this.isDealer = role === 'dealer';
-    this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
 
     if (!this.isSuperAdmin) {
       this.dealerCode = this.storageService.getDealerCode();
@@ -74,9 +75,24 @@ export class PartsStockDetails implements OnInit {
   /** 26.11.2026 BG employee mapped to several dealers (dealer code is a comma list) */
   get isMultiDealer(): boolean { return (this.dealerCode || '').includes(','); }
 
+  // 29.12.2026 the page stays open in its tab (page tabs keep it alive): coming back to it after a Counter Bill /
+  // Material Transfer / Stock Adjustment showed the old figures until Search was clicked. Now it reloads on return,
+  // with the same filters.
+  private navSub?: Subscription;
+  private loadedOnce = false;
+
   ngOnInit(): void {
     this.initDefaultDates();
     this.getDealerList();
+    this.navSub = this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe(e => {
+      const path = (e.urlAfterRedirects || '').split('?')[0].replace(/\/+$/, '').toLowerCase();
+      if (!this.loadedOnce || !path.endsWith('/parts-stock-details')) return;
+      this.getPartsStockDetails();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.navSub?.unsubscribe();
   }
 
   initDefaultDates() {
@@ -163,6 +179,7 @@ export class PartsStockDetails implements OnInit {
     ).subscribe({
       next: (res) => {
         this.loader.hide();
+        this.loadedOnce = true;
         this.partsStockData = res;
       },
       error: (err) => {

@@ -1,124 +1,95 @@
 <!-- src\app\components\counter-bill\counter-bill.html -->
-<div class="page-title-box d-sm-flex align-items-center justify-content-between bg-galaxy-transparent">
-    <h4 class="mb-sm-0">Counter Bill</h4>
+<!-- 29.12.2026 same layout as the B2C Job Card list: title, filter card with the buttons, table with an Action column -->
+<div class="page-title-box d-sm-flex align-items-center justify-content-between mb-2">
+    <h5 class="mb-0">Counter Bill List</h5>
 </div>
 
-<div class="row">
-    <div class="col-lg-12">
-        <!-- FILTER SECTION -->
-        <div class="card">
-            <div class="card-body">
-                <div class="row g-2 align-items-end">
-                    <!-- From Date -->
-                    <div class="col-md-2">
-                        <label class="form-label mb-0 small"> Date From </label>
-                        <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.fromDate">
-                    </div>
-                    <!-- To Date -->
-                    <div class="col-md-2">
-                        <label class="form-label mb-0 small"> Date To </label>
-                        <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.toDate">
-                    </div>
-                    <div *ngIf="isSuperAdmin" class="form-group col-md-2">
-                        <label class="form-label mb-0 small">Dealer Code</label>
-                        <app-search-select [options]="dealers" [(ngModel)]="selectedDealer"
-                            allLabel="All Dealers" [allowAll]="true" placeholder="Dealer code or name..."
-                            (valueChange)="onDealerSelect($event)"></app-search-select>
-                    </div>
-                    <!-- Search Button -->
-                    <div class="col-md-auto ms-auto d-flex align-items-end gap-1">
-                        <button class="btn btn-primary btn-sm" (click)="onSearch()"> Search </button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetFilters()">Reset</button>
-                    </div>
-                </div>
+<!-- Filter Card -->
+<div class="card">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label">Date From</label>
+                <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.fromDate" (change)="onSearch()">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Date To</label>
+                <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.toDate" (change)="onSearch()">
+            </div>
+            <div *ngIf="isSuperAdmin" class="col-md-3">
+                <label class="form-label">Dealer</label>
+                <app-search-select [options]="dealers" [(ngModel)]="selectedDealer" allLabel="All Dealers" [allowAll]="true"
+                    placeholder="Dealer code or name..." (valueChange)="onDealerSelect($event)"></app-search-select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Search</label>
+                <input type="text" class="form-control form-control-sm" placeholder="Bill no., party, mobile..."
+                    [(ngModel)]="searchTerm" (input)="onSearchChange()">
+            </div>
+
+            <div class="col-12 d-flex flex-wrap justify-content-end gap-2">
+                <button type="button" class="btn btn-sm btn-primary" (click)="onSearch()">Search</button>
+                <button type="button" class="btn btn-sm btn-primary" (click)="resetFilters()">Reset</button>
+                <button type="button" class="btn btn-sm btn-success" [ngbTooltip]="'Export to Excel'" (click)="downloadExcel()">
+                    <i class="ri-file-excel-2-line"></i>
+                </button>
+                <button type="button" class="btn btn-sm btn-primary" (click)="addCounterBill()">Add</button>
             </div>
         </div>
+    </div>
+</div>
 
-        <!-- TABLE CARD -->
-        <div class="card">
-            <!-- HEADER -->
-            <div class="card-header">
-                <div class="d-flex justify-content-end align-items-center">
-                    <div class="d-flex align-items-center gap-3">
-                        <!-- Buttons -->
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-primary btn-sm" (click)="addCounterBill()"> Add </button>
-                            <button class="btn btn-success btn-sm" [ngbTooltip]="'Export to Excel'" (click)="downloadExcel()">
-                                <i class="ri-file-excel-2-line"></i>
+<!-- Table Card -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive table-responsive-sm" style="max-height: 460px; overflow: auto;">
+            <table class="table table-sm table-hover table-bordered mb-0 text-nowrap">
+                <thead class="table-light">
+                    <tr>
+                        <th>SR.No.</th>
+                        <th>Action</th>
+                        <th>Bill No / Date</th>
+                        @if (isSuperAdmin) {
+                        <th>Dealer</th>
+                        }
+                        <th>Party Name / Mobile</th>
+                        <th>Location</th>
+                        <th>Mode</th>
+                        <th class="text-end">Bill Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let item of paginatedCounterBills; let i = index" (dblclick)="editCounterBill(item)">
+                        <td>{{ ((page - 1) * pageSize) + i + 1 }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-soft-primary" title="View / Edit" (click)="editCounterBill(item)">
+                                <i class="ri-pencil-fill fs-12"></i>
                             </button>
-                        </div>
+                            <button class="btn btn-sm btn-soft-success ms-1" title="Print" (click)="printCounterBill(item)">
+                                <i class="ri-printer-line fs-12"></i>
+                            </button>
+                        </td>
+                        <td>{{ item.header?.billNo }}<br>{{ item.header?.billDate | date:'dd-MM-yyyy' }}</td>
+                        @if (isSuperAdmin) {
+                        <td>{{ item.header?.dealerCode }}<br><small class="text-muted">{{ item.header?.dealerName }}</small></td>
+                        }
+                        <td>{{ item.header?.partyName || '-' }}<br>{{ item.header?.mobileNo || '-' }}</td>
+                        <td>{{ item.header?.locName || '-' }}</td>
+                        <td>{{ item.header?.billType || '-' }}</td>
+                        <td class="text-end">{{ item.header?.billAmount | number:'1.2-2' }}</td>
+                    </tr>
+                    <tr *ngIf="paginatedCounterBills.length === 0">
+                        <td [attr.colspan]="isSuperAdmin ? 8 : 7" class="text-center text-muted py-3">No Data Available</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
-                        <!-- Search Box -->
-                        <div class="search-box">
-                            <input type="text" class="form-control search" placeholder="Search..."
-                                [(ngModel)]="searchTerm" (input)="onSearchChange()">
-                            <i class="ri-search-line search-icon"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- BODY -->
-            <div class="card-body">
-                <div class="table-responsive fixed-table">
-                    <table class="table table-bordered table-sm  table-striped" style="font-size: 12px;">
-                        <thead>
-                            <tr>
-                                <th>Sl No</th>
-                                <th>Bill No</th>
-                                <th>Date</th>
-                                @if (isSuperAdmin)
-                                {
-                                <th>Dealer Code</th>
-                                <th>Dealer Name</th>
-                                }
-                                <th>Party Name</th>
-                                <th>Mobile</th>
-                                <th>Location</th>
-                                <th>Mode</th>
-                                <th>Bill Amount</th>
-
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr *ngFor="let item of paginatedCounterBills; let i = index"
-                                (dblclick)="editCounterBill(item)">
-                                <td>{{ ((page - 1) * pageSize) + i + 1 }}</td>
-                                <td>{{ item.header?.billNo }}</td>
-                                <td>{{ item.header?.billDate | date:'dd/MM/yyyy' }}</td>
-                                @if (isSuperAdmin)
-                                {
-                                <td>{{ item.header?.dealerCode }}</td>
-                                <td>{{ item.header?.dealerName }}</td>
-                                }
-                                <td>{{ item.header?.partyName }}</td>
-                                <td>{{ item.header?.mobileNo || '-' }}</td>
-                                <td>{{ item.header?.locName }}</td>
-                                <td>{{ item.header?.billType }}</td>
-                                <td class="text-end">
-                                    {{ item.header?.billAmount | number:'1.2-2' }}
-                                </td>
-                            </tr>
-                            <tr *ngIf="paginatedCounterBills.length === 0">
-                                <td colspan="9" class="text-center">
-                                    No records found
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- PAGINATION -->
-                <div class="row mt-3">
-                    <div class="col-md-12">
-                        <div class="float-md-end gridjs-pagination">
-                            <ngb-pagination [collectionSize]="filteredCounterBills.length" [(page)]="page"
-                                [pageSize]="pageSize" [boundaryLinks]="true" (pageChange)="onPageChange($event)">
-                            </ngb-pagination>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center p-2 gap-2">
+            <small class="text-muted">{{ filteredCounterBills.length }} bill(s)</small>
+            <ngb-pagination [collectionSize]="filteredCounterBills.length" [(page)]="page" [pageSize]="pageSize" [maxSize]="5"
+                [boundaryLinks]="true" (pageChange)="onPageChange($event)" size="sm">
+            </ngb-pagination>
         </div>
     </div>
 </div>

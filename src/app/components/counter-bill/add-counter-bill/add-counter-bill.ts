@@ -1,5 +1,6 @@
 // src\app\components\counter-bill\add-counter-bill\add-counter-bill.ts
-import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { CashTypeOptions } from '../../../constant';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -99,6 +100,11 @@ export class AddCounterBill implements OnInit {
   isChassisCustomerOutsideDealer: boolean;
   userRole: string;
   editPermission: boolean;
+  /** 29.12.2026 Delete of a saved bill: SuperAdmin, or the role / employee given Delete on Counter Bill (menu 77) */
+  deletePermission = false;
+  /** saved bill opened without Edit right: view only, no edit / delete / add / discount / update buttons */
+  get viewOnly(): boolean { return this.isEditMode && !this.editPermission; }
+  private readonly menuAccess = inject(MenuAccessService);
 
   constructor(private prefixService: PrefixService, private storageService: StorageService,
     private locationMasterService: LocationMasterService, private ledgerService: LedgerMasterService,
@@ -109,20 +115,30 @@ export class AddCounterBill implements OnInit {
   ) { }
   @ViewChild('dealerContainer')
   dealerContainer!: ElementRef;
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent) {
+  // 29.12.2026 the Part Name list closes when you click or move focus anywhere outside it (it used to check a
+  // 'dealerContainer' that is not on the page, so the list never closed, e.g. after an out-of-stock part)
+  @ViewChild('partContainer')
+  partContainer?: ElementRef<HTMLElement>;
 
-    if (
-      this.dealerContainer &&
-      !this.dealerContainer.nativeElement.contains(event.target)
-    ) {
-      this.showDropdown = false;
-    }
+  @HostListener('document:mousedown', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    if (!this.showDropdown) return;
+    const box = this.partContainer?.nativeElement ?? this.dealerContainer?.nativeElement;
+    if (!box || !box.contains(event.target as Node)) this.showDropdown = false;
+  }
+
+  @HostListener('document:focusin', ['$event'])
+  onDocumentFocus(event: FocusEvent) {
+    if (!this.showDropdown) return;
+    const box = this.partContainer?.nativeElement;
+    if (box && !box.contains(event.target as Node)) this.showDropdown = false;
   }
   ngOnInit(): void {
     this.loader.show();
     this.userRole = this.storageService.getRole().toLowerCase();
-    this.editPermission = this.userRole === 'superadmin';
+    // 29.12.2026 rights from Role Menu Rights / Employee Rights (Counter Bill, menu 77) - SuperAdmin always
+    this.editPermission = this.userRole === 'superadmin' || this.menuAccess.canEdit(77);
+    this.deletePermission = this.userRole === 'superadmin' || this.menuAccess.canDelete(77);
     this.getLocations();
     this.getParties();
     this.getStateList();
@@ -201,6 +217,13 @@ export class AddCounterBill implements OnInit {
 
           };
 
+        });
+
+        // 29.12.2026 qty already on this saved bill was taken from stock: it may be used again when the bill is changed
+        this.savedQtyByPart = {};
+        this.counterBillItems.forEach((it: any) => {
+          const code = String(it.itemCode || '');
+          this.savedQtyByPart[code] = (this.savedQtyByPart[code] || 0) + (Number(it.qty) || 0);
         });
 
         this.showTable = this.counterBillItems.length > 0;
@@ -414,13 +437,20 @@ export class AddCounterBill implements OnInit {
     this.itemService
       .getItemsByLocation(this.model.locationCode, this.model.partyState)
       .subscribe((res: any[]) => {
-        this.items = res;
-        this.filteredItems = res;
+        // 29.12.2026 parts in stock at this location first (most stock on top), out-of-stock parts after them
+        this.items = this.sortByStock(res || []);
+        this.filteredItems = this.items;
       });
+  }
+  private sortByStock(list: any[]): any[] {
+    return [...list].sort((a, b) =>
+      (Number(b.itemStock) > 0 ? 1 : 0) - (Number(a.itemStock) > 0 ? 1 : 0)
+      || Number(b.itemStock || 0) - Number(a.itemStock || 0)
+      || String(a.itemName || '').localeCompare(String(b.itemName || '')));
   }
   filterItems() {
     const search = this.itemSearch?.toLowerCase() || '';
-    this.filteredItems = this.items.filter(x => x.itemName.toLowerCase().includes(search) || x.itemCode.toLowerCase().includes(search));
+    this.filteredItems = this.items.filter(x => (x.itemName || '').toLowerCase().includes(search) || (x.itemCode || '').toLowerCase().includes(search));
     this.showDropdown = true;
   }
 
@@ -468,7 +498,54 @@ export class AddCounterBill implements OnInit {
   }
 
 
+  // 29.12.2026 Qty is checked against the stock of the part at the bill's location while it is typed and on Add,
+  // not only by the API on Save ("Insufficient stock ...")
+  private savedQtyByPart: Record<string, number> = {};
+
+  /** how many of this part can still go on this bill (location stock + qty of this saved bill - qty on other lines) */
+  availableQty(itemCode: string | null | undefined): number {
+    const code = String(itemCode || '');
+    if (!code) return 0;
+    const fromList = this.items?.find((x: any) => x.itemCode === code)?.itemStock;
+    const stock = Number(fromList ?? (this.selectedItem?.itemCode === code ? this.selectedItem?.itemStock : 0)) || 0;
+    const onOtherLines = (this.counterBillItems || [])
+      .filter((x: any, i: number) => x.itemCode === code && i !== this.editIndex)
+      .reduce((s: number, x: any) => s + (Number(x.qty) || 0), 0);
+    return Math.max(0, stock + (this.savedQtyByPart[code] || 0) - onOtherLines);
+  }
+
+  /** Qty box: more than the stock -> message and the qty is set to what is available */
+  onQtyChange(): void {
+    const code = this.selectedItem?.itemCode;
+    const qty = Number(this.model.qty) || 0;
+    if (code && qty > 0) {
+      const available = this.availableQty(code);
+      if (qty > available) {
+        this.toaster.show(`Only ${available} in stock for ${this.selectedItem?.itemName || code}. You cannot add ${qty}.`,
+          { classname: 'bg-warning text-dark', delay: 4000 });
+        this.model.qty = available > 0 ? available : 1;
+      }
+    }
+    this.calculateAmounts();
+  }
+
   addItem() {
+    // 29.12.2026 a part must be chosen and the qty must be 1 .. stock available
+    if (!this.selectedItem?.itemCode) {
+      this.toaster.show('Please select a part.', { classname: 'bg-warning text-dark', delay: 4000 });
+      return;
+    }
+    const qtyWanted = Number(this.model.qty) || 0;
+    if (qtyWanted < 1 || !Number.isInteger(qtyWanted)) {
+      this.toaster.show('Qty must be a whole number of 1 or more.', { classname: 'bg-warning text-dark', delay: 4000 });
+      return;
+    }
+    const available = this.availableQty(this.selectedItem.itemCode);
+    if (qtyWanted > available) {
+      this.toaster.show(`Only ${available} in stock for ${this.selectedItem.itemName || this.selectedItem.itemCode}. You cannot add ${qtyWanted}.`,
+        { classname: 'bg-danger text-white', delay: 5000 });
+      return;
+    }
 
     let discountAmount = Number(this.model.itemDiscount) || 0;
 
@@ -747,6 +824,27 @@ export class AddCounterBill implements OnInit {
         classname: 'bg-danger text-white',
         delay: 5000
       });
+      return;
+    }
+
+    // 29.12.2026 stock check of every part before saving (same rule as the API)
+    const qtyByPart: Record<string, { name: string; qty: number }> = {};
+    this.counterBillItems.forEach((it: any) => {
+      const code = String(it.itemCode || '');
+      qtyByPart[code] = { name: it.itemName || code, qty: (qtyByPart[code]?.qty || 0) + (Number(it.qty) || 0) };
+    });
+    const short = Object.entries(qtyByPart).filter(([code, v]) => {
+      const fromList = this.items?.find((x: any) => x.itemCode === code)?.itemStock;
+      if (fromList === undefined || fromList === null) return false;   // stock list not loaded: the API checks it
+      return v.qty > (Number(fromList) || 0) + (this.savedQtyByPart[code] || 0);
+    });
+    if (short.length) {
+      this.loader.hide();
+      const lines = short.map(([code, v]) => {
+        const avail = (Number(this.items.find((x: any) => x.itemCode === code)?.itemStock) || 0) + (this.savedQtyByPart[code] || 0);
+        return `${v.name} (${code}): only ${avail} in stock, bill has ${v.qty}`;
+      });
+      Swal.fire({ icon: 'warning', title: 'Not enough stock', html: lines.join('<br>') });
       return;
     }
 

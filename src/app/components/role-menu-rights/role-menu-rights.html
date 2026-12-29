@@ -304,6 +304,11 @@
                         }
                         @if (s.pathName) { · {{ s.pathName }} } @else if (isSubMenu(s)) { · Sub-menu }
                       </span>
+                      @if (otherScreens(s).length) {
+                        <span class="rmr-page-sub d-block" title="These screens use the rights of this row (buttons on them follow the ticks here)">
+                          <i class="ri-corner-down-right-line"></i> Also: {{ otherScreens(s).join(', ') }}
+                        </span>
+                      }
                     </td>
                     @if (isGroupOnly(s)) {
                       <td [attr.colspan]="visibleBits.length + (anyExtras ? 1 : 0)" class="rmr-sub-note">Rights are given on its sub-pages below</td>

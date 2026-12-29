@@ -30,7 +30,7 @@ export class PrefixMasterDetails implements OnInit {
     separator: '/',
     financialYear: '',
     prefix: '',
-    padding: 3,
+    padding: 1,   // 29.12.2026 always 1: the number is added after the prefix as it is (JC/288/26-27/4), no zero-padding
     nextNo: 1,
     increment: 1,
     isActive: true,
@@ -48,8 +48,10 @@ export class PrefixMasterDetails implements OnInit {
   /** 29.12.2026 Next Number when the record was opened (warning if it is lowered) */
   originalNextNo = 0;
 
-  paddingOk(): boolean { const n = Number(this.sequence.padding); return Number.isInteger(n) && n >= 1 && n <= 10; }
-  nextNoOk(): boolean { const n = Number(this.sequence.nextNo); return Number.isInteger(n) && n >= 1; }
+  paddingOk(): boolean { return true; }   // 29.12.2026 Number Length removed from the page (always 1)
+  /** 29.12.2026 Next Number is optional (empty = 1); when filled it must be a whole number of 1 or more */
+  nextNoOk(): boolean { return true; }   // 29.12.2026 no check: saved as 1 when empty / 0 / not a whole number
+  private nextNoToSave(): number { const n = Math.floor(Number(this.sequence.nextNo)); return Number.isFinite(n) && n >= 1 ? n : 1; }
   separatorOk(): boolean { const s = this.sequence.separator || ''; return s.length === 1 && !/[A-Za-z0-9#\s]/.test(s); }
 
   // FIXED — correct name value confirmed from constant.ts's ModuleTypes array
@@ -59,8 +61,9 @@ export class PrefixMasterDetails implements OnInit {
     return this.sequence.moduleName === this.VEHICLE_SALE_BILL_MODULE;
   }
 
+  /** 29.12.2026 length of the full number as the API checks it (prefix + one digit) */
   get sequenceLength(): number {
-    return this.generatePreview().length;
+    return (this.generatePreview() + (this.sequence.separator || '') + '#').length;
   }
 
   get isSequenceTooLong(): boolean {
@@ -121,7 +124,7 @@ export class PrefixMasterDetails implements OnInit {
           separator: sep,
           financialYear: res.year,
           prefix: parts[0] || '',
-          padding: (res.sequenceCode.match(/#/g) || []).length || 3,
+          padding: 1,   // 29.12.2026 saved again without zero-padding
           nextNo: res.nextNo,
           increment: res.increment,
           isActive: res.isActive,
@@ -185,12 +188,12 @@ export class PrefixMasterDetails implements OnInit {
     return years;
   }
 
+  /** 29.12.2026 Prefix / Dealer (last 3 digits) / Financial Year only, e.g. JC/288/26-27. Each document adds its own
+   *  number after it (job card: JC/288/26-27/<Job No.>, other pages: /<Next Number>), without zero-padding. */
   generatePreview() {
-    const length = this.sequence.padding || 3;
-    const masked = '#'.repeat(length);
     const dealerCode = this.dealerCode === '' ? '001' : this.dealerCode.slice(-3);
-
-    return `${this.sequence.prefix || ''}${this.sequence.separator || ''}${dealerCode}${this.sequence.separator || ''}${this.sequence.financialYear || ''}${this.sequence.separator || ''}${masked}`;
+    const sep = this.sequence.separator || '';
+    return `${this.sequence.prefix || ''}${sep}${dealerCode}${sep}${this.sequence.financialYear || ''}`;
   }
 
   previewCount() {
@@ -241,19 +244,21 @@ export class PrefixMasterDetails implements OnInit {
     if (form.invalid) return;
     if (this.isDuplicate) return;
     if (!this.paddingOk() || !this.nextNoOk() || !this.separatorOk()) {
-      this.toast.show('Check Number Length (1-10), Next Number (1 or more) and Separator (one sign).', { classname: 'bg-warning text-white', delay: 4000 });
+      this.toast.show('Check Separator (one sign, e.g. / or -).', { classname: 'bg-warning text-white', delay: 4000 });
       return;
     }
     this.sequence.padding = Number(this.sequence.padding);
-    this.sequence.nextNo = Number(this.sequence.nextNo);
+    this.sequence.nextNo = this.nextNoToSave();
 
     if (this.isVehicleSaleBillModule && !this.sequence.billingType) {
       this.toast.show('Please select a Billing Type.', { classname: 'bg-warning text-white', delay: 4000 });
       return;
     }
 
-    const length = this.sequence.padding || 4;
-    const masked = '#'.repeat(length);
+    // 29.12.2026 one '#' = the document number as it is (no zero-padding); the pages and the API that build the number
+    // still find their number place, so Repair Bill / Counter Bill / Sale Bill ... keep working
+    const masked = '#';
+    this.sequence.padding = 1;
     const numberSequence: any = {
       id: this.isEditMode ? this.editId : 0,
       sequenceCode: `${this.sequence.prefix || ''}${this.sequence.separator || ''}${'DealerCode'}${this.sequence.separator || ''}${this.sequence.financialYear || ''}${this.sequence.separator || ''}${masked}`,
@@ -337,7 +342,7 @@ export class PrefixMasterDetails implements OnInit {
           <br>
           <strong>${this.sequence.financialYear || ''}</strong> = Financial Year
           <br>
-          <strong>###</strong> = Number sequence with padding (3 characters)
+          then each document adds <strong>${this.sequence.separator || '/'}</strong> + its own number (e.g. Job No.) without zero-padding
         </p>`;
   }
 

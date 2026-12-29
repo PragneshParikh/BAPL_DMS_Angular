@@ -134,6 +134,9 @@
                             @if (p.moduleName) { <span class="er-mod" [ngClass]="'er-mod-' + modKey(p.moduleName)">{{ modLabel(p.moduleName) }}</span> }
                           </span>
                           <span class="er-page-sub">{{ p.pathName }}</span>
+                          @if (otherScreens(p).length) {
+                            <span class="er-page-sub d-block" title="These screens use the rights of this row"><i class="ri-corner-down-right-line"></i> Also: {{ otherScreens(p).join(', ') }}</span>
+                          }
                         </td>
                         @for (c of columns; track c.bit) {
                           <td class="text-center">

@@ -23,8 +23,13 @@ import { Injectable, NgZone } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { StorageService } from './storage';
+import { MenuAccessService } from './menu-access.service';
 
-const BIT = { add: 2, edit: 4, delete: 8, print: 16 } as const;
+// 29.12.2026 Excel / Export / Download need the Export right (32) - before, they needed Print (16), so a role given
+// Export (and not Print) never saw the Excel button. Print / PDF still need Print. A role with only the old Print right
+// keeps Excel (Print used to cover it).
+const BIT = { add: 2, edit: 4, delete: 8, print: 16, export: 32 | 16 } as const;
+const FULL = 0x7fffffff;
 type Action = keyof typeof BIT;
 
 @Injectable({ providedIn: 'root' })
@@ -37,7 +42,7 @@ export class ActionPermissionService {
   private static readonly LAYOUT = '#page-topbar, app-topbar, app-sidebar, app-horizontal-topbar, app-two-column-sidebar, .app-menu, .navbar-menu, app-footer, .footer';
   private static readonly CANDIDATES = 'button, a.btn, a.dropdown-item, [role="button"]';
 
-  constructor(private router: Router, private storage: StorageService, private zone: NgZone) { }
+  constructor(private router: Router, private storage: StorageService, private zone: NgZone, private menuAccess: MenuAccessService) { }
 
   /** call once (App component) */
   start(): void {
@@ -63,6 +68,9 @@ export class ActionPermissionService {
 
   /** route data[0] of the deepest active route, like AuthGuard */
   private currentSubMenuId(): number | null {
+    // 29.12.2026 a sub-screen with its own rights row (add / edit / detail ...) uses that row
+    const own = this.menuAccess.currentMenuId();
+    if (own > 0) return own;
     let r: any = this.router.routerState.snapshot.root;
     let id: number | null = null;
     while (r) {
@@ -75,10 +83,10 @@ export class ActionPermissionService {
 
   private permission(): number {
     const role = (this.storage.getRole() || '').toLowerCase().trim();
-    if (this.storage.hasFullAccessRole()) return 31;
+    if (this.storage.hasFullAccessRole()) return FULL;
     if (!role) return 0;
     const id = this.currentSubMenuId();
-    if (!id) return 31;                       // dashboard / pages without a SubMenuId
+    if (!id) return FULL;                     // dashboard / pages without a SubMenuId
     const rights = this.storage.getMenuRights() || [];
     return rights
       .filter((r: any) => Number(r?.subMenuId) === id)
@@ -100,9 +108,14 @@ export class ActionPermissionService {
       .map(i => (i as HTMLElement).className).join(' ')).toLowerCase();
     const link = (el.getAttribute('routerlink') || el.getAttribute('ng-reflect-router-link') || el.getAttribute('href') || '').toLowerCase();
 
-    // Print / Export / Download - every page
-    if (/\b(export|excel|download|print|pdf|csv)\b/.test(text) || /\b(export|excel|download|print|pdf)\b/.test(hint)
-      || /(ri-file-excel|ri-printer|ri-download|mdi-printer|mdi-download|ri-file-pdf|bx-printer|bx-download|mdi-file-excel|mdi-file-pdf)/.test(icons)) {
+    // Excel / Export / Download - every page (29.12.2026 Export right, see BIT)
+    if (/\b(export|excel|download|csv)\b/.test(text) || /\b(export|excel|download)\b/.test(hint)
+      || /(ri-file-excel|ri-download|mdi-download|bx-download|mdi-file-excel)/.test(icons)) {
+      return 'export';
+    }
+    // Print / PDF - every page
+    if (/\b(print|pdf)\b/.test(text) || /\b(print|pdf)\b/.test(hint)
+      || /(ri-printer|mdi-printer|ri-file-pdf|bx-printer|mdi-file-pdf)/.test(icons)) {
       return 'print';
     }
     if (entryPage) return null;
@@ -126,8 +139,9 @@ export class ActionPermissionService {
     const nodes = document.querySelectorAll<HTMLElement>(ActionPermissionService.CANDIDATES);
     nodes.forEach(el => {
       if (el.closest(ActionPermissionService.LAYOUT)) return;
-      const action = perm === 31 ? null : this.classify(el, entryPage);
-      const allowed = !action || (perm & BIT[action]) === BIT[action];
+      const action = perm === FULL ? null : this.classify(el, entryPage);
+      // any one of the action's bits is enough (Export: Export or the old Print)
+      const allowed = !action || (perm & BIT[action]) !== 0;
       if (!allowed) {
         if (!el.hasAttribute('data-perm-hidden')) {
           el.setAttribute('data-perm-hidden', el.style.display || '');

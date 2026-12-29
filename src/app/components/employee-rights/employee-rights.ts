@@ -2,7 +2,8 @@
 // 25.12.2026 Employee Rights: SuperAdmin (any dealer) or the dealer himself picks a location and one or more of the dealer's
 // employees (Employee Master), then ticks the pages and buttons they may use. Only pages / actions the dealer himself has
 // (given by SuperAdmin in Role Menu Rights) can be given. An employee without own rights keeps his location role.
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { MenuAccessService } from '../../core/services/menu-access.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgSelectModule } from '@ng-select/ng-select';
@@ -46,6 +47,10 @@ export class EmployeeRights implements OnInit {
   loading = false;
   saving = false;
   error = '';
+
+  /** 29.12.2026 other screens of this page (add / edit / detail) - the same rights row applies to them */
+  otherScreens(p: DePage): string[] { return p?.pathName ? this.menuAccess.pathsOf(p.subMenuId, p.pathName) : []; }
+  private readonly menuAccess = inject(MenuAccessService);
 
   constructor(private api: DealerEmployeeRightsService, private storage: StorageService) {
     this.isSuperAdmin = (this.storage.getRole() || '').toLowerCase().replace(/[^a-z]/g, '') === 'superadmin';

@@ -99,8 +99,8 @@
 
             <div class="row g-3">
 
-                <!-- Padding -->
-                <div class="col-md-3">
+                <!-- Padding: 29.12.2026 removed from the page (always 1, no zero-padding) -->
+                <div class="col-md-3 d-none">
                     <!-- 29.12.2026 editable (Add and Edit): Number Length, Next Number, Separator -->
                     <label class="form-label">Number Length (Padding) <span class="text-danger">*</span></label>
                     <input type="number" class="form-control form-control-sm" [(ngModel)]="sequence.padding"
@@ -113,13 +113,11 @@
 
                 <!-- Next Number -->
                 <div class="col-md-3">
-                    <label class="form-label">Next Number <span class="text-danger">*</span></label>
+                    <!-- 29.12.2026 optional, no check: empty / 0 / not a whole number is saved as 1 -->
+                    <label class="form-label">Next Number</label>
                     <input type="number" class="form-control form-control-sm" [(ngModel)]="sequence.nextNo"
-                        name="nextNo" #nextNo="ngModel" min="1" required
-                        [class.is-invalid]="nextNo.touched && !nextNoOk()">
-                    @if (nextNo.touched && !nextNoOk()) {
-                    <small class="text-danger">Enter a number of 1 or more</small>
-                    } @else if (isEditMode && originalNextNo && (sequence.nextNo || 0) < originalNextNo) {
+                        name="nextNo" #nextNo="ngModel" placeholder="1">
+                    @if (isEditMode && originalNextNo && (sequence.nextNo || 0) < originalNextNo) {
                     <small class="text-warning">Lower than before ({{ originalNextNo }}) - numbers already used can repeat.</small>
                     }
                 </div>
