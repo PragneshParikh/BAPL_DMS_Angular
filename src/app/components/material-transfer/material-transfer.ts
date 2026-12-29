@@ -278,7 +278,9 @@ export class MaterialTransfer implements OnInit, OnDestroy {
     this.locationMasterService.getLocationByDealerCodeAndAreaId(this.dealerCode, 2).subscribe({
       next: (res: any) => {
         const workingDealerCode = (this.dealerCode || '').trim().toLowerCase();
-        const loginLocationCode = this.storageService.getLoginLocationCode().trim().toLowerCase();
+        const loginLocationCode = this.isSuperAdmin
+          ? ''
+          : this.storageService.getLoginLocationCode().trim().toLowerCase();
         this.lstLocations = (res?.data || res?.Data || res || [])
           .map((location: any) => ({
             ...location,

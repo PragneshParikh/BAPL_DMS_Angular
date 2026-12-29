@@ -93,6 +93,14 @@ describe('PageRouteReuseStrategy', () => {
     expect(strategy.routeKey(repeatedValues)).not.toBe(strategy.routeKey(commaValue));
   });
 
+  it('does not cache list routes so they reload when revisited', () => {
+    const jobCardList = pageSnapshot({}, 'job-card');
+    const jobCardForm = pageSnapshot({}, 'job-card-addForm/test');
+
+    expect(strategy.shouldDetach(jobCardList)).toBeFalse();
+    expect(strategy.shouldDetach(jobCardForm)).toBeTrue();
+  });
+
   it('groups sibling routes under their shared menu id', () => {
     const listing = pageSnapshot({}, 'ffirlisting');
     const form = pageSnapshot({}, 'ffir');
