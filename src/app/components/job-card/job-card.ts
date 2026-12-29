@@ -150,7 +150,7 @@ export class JobCard {
     this.locationService.getLocationList(this.dealerCode).subscribe({
       next: (data: LocationName[]) => {
         // only Workshop (id = 2)
-        this.locations = data.filter(x => x.locareadidNo === 2);
+        this.locations = data.filter(x => Number(x.locareadidNo) === 2);
       },
       error: (err) => {
         console.error('Error fetching locations', err);

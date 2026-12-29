@@ -185,8 +185,9 @@ export class LocalPartsService {
 
   constructor(private readonly http: HttpClient) {}
 
-  getWorkshopLocations(): Observable<LocalPartsLocation[]> {
-    return this.http.get<LocalPartsLocation[]>(`${this.baseUrl}/LocalParts/locations`);
+  getWorkshopLocations(dealerCode?: string | null): Observable<LocalPartsLocation[]> {
+    const params = dealerCode ? new HttpParams().set('dealerCode', dealerCode) : undefined;
+    return this.http.get<LocalPartsLocation[]>(`${this.baseUrl}/LocalParts/locations`, { params });
   }
 
   getD2DWorkshopLocations(): Observable<LocalPartsLocation[]> {

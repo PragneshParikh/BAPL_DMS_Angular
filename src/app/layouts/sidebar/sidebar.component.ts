@@ -356,15 +356,17 @@ export class SidebarComponent implements OnInit {
       const activeTab = this.pageTabs.tabs().find(tab => tab.id === activeTabId);
       const menuId = activeTab?.menuId;
       const normalizedPath = this.normalizeMenuPath(pathName);
-      const matchingMenuItem = items.find((item: HTMLAnchorElement) =>
-        menuId !== null && menuId !== undefined && Number(item.dataset['menuId']) === menuId
-      ) ?? items
+      const exactOrLongestMatch = items
         .map((item: HTMLAnchorElement) => ({
           item,
           path: this.normalizeMenuPath(item.pathname)
         }))
         .filter(({ path }) => normalizedPath === path || normalizedPath.startsWith(`${path}/`))
         .sort((left, right) => right.path.length - left.path.length)[0]?.item;
+      const matchingMenuItem = exactOrLongestMatch
+        ?? (menuId !== null && menuId !== undefined
+          ? items.find((item: HTMLAnchorElement) => Number(item.dataset['menuId']) === menuId)
+          : undefined);
 
       if (matchingMenuItem) {
         const matchingMenuId = Number(matchingMenuItem.dataset['menuId']);

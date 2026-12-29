@@ -15,6 +15,7 @@ import {
 import { ToastService } from '../../shared/toaster/toast-service';
 import { LoaderService } from '../../core/services/loader';
 import { MenuMasterPanel } from './menu-master-panel/menu-master-panel';
+import { DesignationModel } from '../../ViewModels/models/DesignationModel';
 
 export const PERM = {
   View: 1, Create: 2, Edit: 4, Delete: 8, Print: 16,
@@ -65,8 +66,14 @@ export class RoleMenuRights implements OnInit {
   /** 27.11.2026 several employees can be ticked - the same rights are saved for all of them */
   selectedEmployeeIds: number[] = [];
   employeeHasOwnRights = false;
+  employeeUsesDesignationRights = false;
   employeeTableReady = true;
   employeeSearch = '';
+
+  bgDesignations: DesignationModel[] = [];
+  selectedDesignationId: number | null = null;
+  designationHasOwnRights = false;
+  designationTableReady = true;
 
   groups: ViewGroup[] = [];              // full tree for the selected role
   private original = new Map<number, number>(); // subMenuId -> permission as loaded
@@ -138,6 +145,18 @@ export class RoleMenuRights implements OnInit {
         this.toastError('Failed to load roles.');
       }
     });
+    this.rightsService.getDesignations().subscribe({
+      next: designations => {
+        this.bgDesignations = (designations || [])
+          .filter(d => d.isActive)
+          .slice()
+          .sort((a, b) => (a.designationName || '').localeCompare(b.designationName || ''));
+      },
+      error: err => {
+        console.error(err);
+        this.toastError('Failed to load BG employee designations.');
+      }
+    });
   }
 
   // ---------------------------------------------------------------- loading
@@ -147,34 +166,100 @@ export class RoleMenuRights implements OnInit {
     }
     this.copyFromRoleId = '';
     this.selectedEmployeeIds = [];
+    this.selectedDesignationId = null;
+    this.designationHasOwnRights = false;
     this.employeeHasOwnRights = false;
+    this.employeeUsesDesignationRights = false;
     this.roleEmployees = [];
     if (!this.selectedRoleId) {
       this.groups = [];
       this.original.clear();
       return;
     }
+
     this.loadMatrix(this.selectedRoleId, true);
     this.loadRoleEmployees();
+  }
+
+  onDesignationChange(): void {
+    if (this.isDirty && !confirm('You have unsaved changes. Discard them?')) return;
+    this.selectedEmployeeIds = [];
+    this.employeeSearch = '';
+    this.designationHasOwnRights = false;
+    this.employeeHasOwnRights = false;
+    this.employeeUsesDesignationRights = false;
+    this.loadRoleEmployees();
+    if (this.selectedDesignationId == null) {
+      this.loadMatrix(this.selectedRoleId, true);
+      return;
+    }
+    this.loadDesignationMatrix(this.selectedDesignationId);
+  }
+
+  private loadDesignationMatrix(designationId: number): void {
+    this.loader.show();
+    this.rightsService.getDesignationMatrix(designationId, this.selectedRoleId).subscribe({
+      next: res => {
+        this.groups = this.normalise(res?.groups || []);
+        this.original = new Map(this.allSubs().map(s => [s.subMenuId, s.permission]));
+        this.designationHasOwnRights = !!res?.hasOwnRights;
+        this.designationTableReady = res?.tableReady !== false;
+        this.employeeHasOwnRights = false;
+        this.employeeUsesDesignationRights = false;
+        this.applyFilters();
+        this.loader.hide();
+      },
+      error: err => {
+        this.loader.hide();
+        console.error(err);
+        this.toastError(err?.error?.message || 'Failed to load designation rights.');
+      }
+    });
+  }
+
+  resetDesignationToRole(): void {
+    if (this.selectedDesignationId == null) return;
+    const name = this.selectedDesignationName;
+    if (!confirm(`Remove the own rights of "${name}"? It will use the BgEmployee role rights again.`)) return;
+    this.loader.show();
+    this.rightsService.resetDesignationToRole(this.selectedDesignationId).subscribe({
+      next: () => {
+        this.loader.hide();
+        this.toast.show('Designation now uses the role rights.', { classname: 'bg-success text-white', delay: 3000 });
+        this.loadDesignationMatrix(this.selectedDesignationId!);
+      },
+      error: err => {
+        this.loader.hide();
+        this.toastError(err?.error?.message || 'Failed to reset designation rights.');
+      }
+    });
   }
 
   // ---------------------------------------------------------------- employees (27.11.2026)
   private loadRoleEmployees(): void {
     const roleId = this.selectedRoleId;
-    this.rightsService.getRoleEmployees(roleId).subscribe({
+    const designationId = this.selectedDesignationId;
+    this.rightsService.getRoleEmployees(roleId, designationId).subscribe({
       next: res => {
-        if (roleId !== this.selectedRoleId) return;
+        if (roleId !== this.selectedRoleId || designationId !== this.selectedDesignationId) return;
         this.roleEmployees = res?.data || [];
         this.employeeTableReady = res?.tableReady !== false;
       },
-      error: () => (this.roleEmployees = [])
+      error: err => {
+        if (roleId !== this.selectedRoleId || designationId !== this.selectedDesignationId) return;
+        this.roleEmployees = [];
+        console.error(err);
+        this.toastError('Failed to load employees for the selected role/designation.');
+      }
     });
   }
 
   get filteredEmployees(): RoleEmployee[] {
     const q = this.employeeSearch.trim().toLowerCase();
     return !q ? this.roleEmployees
-      : this.roleEmployees.filter(e => `${e.name} ${e.employeeCode || ''} ${e.email || ''}`.toLowerCase().includes(q));
+      : this.roleEmployees.filter(e =>
+        `${e.name} ${e.employeeCode || ''} ${e.designationName || ''} ${e.departmentName || ''} ${e.email || ''}`
+          .toLowerCase().includes(q));
   }
 
   get selectedEmployees(): RoleEmployee[] {
@@ -190,8 +275,14 @@ export class RoleMenuRights implements OnInit {
 
   get employeePickerLabel(): string {
     const list = this.selectedEmployees;
-    if (!list.length) return 'Role rights (all employees)';
-    if (list.length === 1) return `${list[0].name} (${list[0].employeeCode || ''})`;
+    if (!list.length) return this.selectedDesignationId != null
+      ? `Rights for all ${this.selectedDesignationName}`
+      : 'Role rights (all employees)';
+    if (list.length === 1) {
+      const employee = list[0];
+      const title = [employee.designationName, employee.departmentName].filter(Boolean).join(' — ');
+      return `${employee.name} (${employee.employeeCode || ''})${title ? ` · ${title}` : ''}`;
+    }
     return `${list.length} employees selected`;
   }
 
@@ -231,7 +322,10 @@ export class RoleMenuRights implements OnInit {
     this.selectedEmployeeIds = next;
     if (firstBefore === firstAfter) return;          // same rights shown - keep the grid (and any ticks)
     this.employeeHasOwnRights = false;
-    if (firstAfter == null) this.loadMatrix(this.selectedRoleId, true);
+    this.employeeUsesDesignationRights = false;
+    if (firstAfter == null && this.selectedDesignationId != null)
+      this.loadDesignationMatrix(this.selectedDesignationId);
+    else if (firstAfter == null) this.loadMatrix(this.selectedRoleId, true);
     else this.loadEmployeeMatrix(firstAfter);
   }
 
@@ -242,6 +336,7 @@ export class RoleMenuRights implements OnInit {
         this.groups = this.normalise(res?.groups || []);
         this.original = new Map(this.allSubs().map(s => [s.subMenuId, s.permission]));
         this.employeeHasOwnRights = !!res?.hasOwnRights;
+        this.employeeUsesDesignationRights = !!res?.hasDesignationRights;
         this.employeeTableReady = res?.tableReady !== false;
         this.applyFilters();
         this.loader.hide();
@@ -259,13 +354,13 @@ export class RoleMenuRights implements OnInit {
     const emps = this.selectedEmployees.filter(e => e.hasOwnRights);
     if (!emps.length) return;
     const names = emps.length === 1 ? emps[0].name : `${emps.length} employees`;
-    if (!confirm(`Remove the own rights of ${names}? They will get the rights of role "${this.selectedRoleName}" again.`)) return;
+    if (!confirm(`Remove the own rights of ${names}? They will use their designation/role defaults again.`)) return;
     this.loader.show();
     forkJoin(emps.map(e => this.rightsService.resetEmployeeToRole(e.employeeId))).subscribe({
       next: () => {
         this.loader.hide();
         emps.forEach(e => (e.hasOwnRights = false));
-        this.toast.show(`${names} now use the role rights.`, { classname: 'bg-success text-white', delay: 3000 });
+        this.toast.show(`${names} now use their designation/role defaults.`, { classname: 'bg-success text-white', delay: 3000 });
         if (this.selectedEmployee) this.loadEmployeeMatrix(this.selectedEmployee.employeeId);
       },
       error: err => {
@@ -480,9 +575,11 @@ export class RoleMenuRights implements OnInit {
     if (!this.actionCatalogLoaded || !this.selectedRoleId || this.totalPages === 0) return;
     if (this.isGenericEmployeeRole && !this.selectedEmployeeIds.length) return;
 
-    const target = this.selectedEmployeeIds.length
-      ? `${this.selectedEmployeeIds.length} selected employee(s)`
-      : `role "${this.selectedRoleName}"`;
+    const target = this.selectedDesignationId != null
+      ? `designation "${this.selectedDesignationName}"`
+      : this.selectedEmployeeIds.length
+        ? `${this.selectedEmployeeIds.length} selected employee(s)`
+        : `role "${this.selectedRoleName}"`;
     if (!confirm(`Grant all available page actions to ${target}? Click Save to apply these rights.`)) return;
 
     this.pageSubs().forEach(s => (s.permission = this.avail(s)));
@@ -530,6 +627,18 @@ export class RoleMenuRights implements OnInit {
     return this.roles.find(r => r.id === this.selectedRoleId)?.name ?? '';
   }
 
+  get isBgEmployeeRole(): boolean {
+    return this.selectedRoleName.trim().toLowerCase() === 'bgemployee';
+  }
+
+  get selectedDesignationName(): string {
+    const designation = this.bgDesignations.find(d => d.designationId === this.selectedDesignationId);
+    if (!designation) return '';
+    return designation.departmentName
+      ? `${designation.designationName} (${designation.departmentName})`
+      : designation.designationName;
+  }
+
   get isGenericEmployeeRole(): boolean {
     return this.selectedRoleName.trim().toLowerCase() === 'employee';
   }
@@ -558,7 +667,7 @@ export class RoleMenuRights implements OnInit {
       g.subMenus.map(s => ({ menuId: g.menuId, subMenuId: s.subMenuId, permission: s.permission & this.avail(s) }))
     );
 
-    // 27.11.2026 employee(s) ticked -> save the same own rights for each of them (role rights stay unchanged)
+    // Selected employees get individual overrides; otherwise save the designation defaults.
     if (this.selectedEmployeeIds.length) {
       const emps = this.selectedEmployees;
       if (emps.length > 1 && !confirm(`Save these rights for all ${emps.length} selected employees?`)) return;
@@ -578,6 +687,26 @@ export class RoleMenuRights implements OnInit {
           this.loader.hide();
           console.error(err);
           this.toastError(err?.error?.message || 'Failed to save the employee rights.');
+        }
+      });
+      return;
+    }
+
+    if (this.selectedDesignationId != null) {
+      this.loader.show();
+      this.rightsService.saveDesignation(this.selectedDesignationId, rights).subscribe({
+        next: res => {
+          this.loader.hide();
+          if (res?.success) {
+            this.toast.show(res.message || 'Designation rights saved.', { classname: 'bg-success text-white', delay: 3500 });
+            this.loadDesignationMatrix(this.selectedDesignationId!);
+          } else {
+            this.toast.show(res?.message || 'Save failed.', { classname: 'bg-warning text-dark', delay: 5000 });
+          }
+        },
+        error: err => {
+          this.loader.hide();
+          this.toastError(err?.error?.message || 'Failed to save designation rights.');
         }
       });
       return;

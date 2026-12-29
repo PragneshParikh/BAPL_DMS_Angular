@@ -89,9 +89,11 @@ export class DesignationMaster {
       return;
     }
     const name = this.formData.designationName.trim().toLowerCase();
+    const departmentId = this.formData.departmentId == null ? null : Number(this.formData.departmentId);
     this.designationExists = this.designationList.some(d =>
       d.designationId !== this.formData.designationId &&
-      d.designationName?.trim().toLowerCase() === name
+      d.designationName?.trim().toLowerCase() === name &&
+      (d.departmentId == null ? null : Number(d.departmentId)) === departmentId
     );
   }
 
@@ -99,6 +101,7 @@ export class DesignationMaster {
     if (this.formData.applicableTo === DesignationApplicability.DealerEmployee) {
       this.formData.departmentId = null;
     }
+    this.checkDuplicateDesignation();
   }
 
   onSubmit(form: any) {

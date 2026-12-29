@@ -153,6 +153,7 @@ export interface B2BJobCardFilter {
   statusGroup?: string | null;
   /** 24.12.2026 dashboard "Job Cards by Service Head" */
   serviceHead?: string | null;
+  excludeMaterialTransferred?: boolean;
   pageIndex: number;
   pageSize: number;
 }

@@ -2,14 +2,14 @@ import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NgbActiveModal, NgbPaginationModule } from '@ng-bootstrap/ng-bootstrap';
-import { forkJoin } from 'rxjs';
+import { catchError, forkJoin, of } from 'rxjs';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { JobCardService } from '../../core/services/job-card-service';
 import { SharedModule } from '../../shared/shared.module';
 import { StorageService } from '../../core/services/storage';
 import { B2BJobcardService } from '../../components/b2b-jobcard/services/b2b-jobcard.service';
-import { B2BJobCardFilter, B2BJobCardListRow } from '../../components/b2b-jobcard/models/b2b-jobcard.model';
+import { B2BJobCardFilter, B2BJobCardListRow, B2BPaged } from '../../components/b2b-jobcard/models/b2b-jobcard.model';
 import { getDefaultDateRange } from '../../shared/date-range';
 
 @Component({
@@ -19,7 +19,21 @@ import { getDefaultDateRange } from '../../shared/date-range';
   styleUrl: './job-search.scss',
 })
 export class JobSearch {
-  @Input() sourceType: string;
+  private _sourceType = '';
+  private initialSearchStarted = false;
+
+  @Input()
+  set sourceType(value: string) {
+    this._sourceType = value;
+    if (value === 'material-transfer' && !this.initialSearchStarted) {
+      this.initialSearchStarted = true;
+      this.onSearchJob();
+    }
+  }
+
+  get sourceType(): string {
+    return this._sourceType;
+  }
 
   jobList: any[] = [];
 
@@ -118,7 +132,8 @@ export class JobSearch {
       toDate,
       jobNo: jobNo === null || jobNo === '' ? null : String(jobNo),
       regNo: this.formData.registerNo || null,
-      chassisNo: this.formData.chassisNo || null
+      chassisNo: this.formData.chassisNo || null,
+      excludeMaterialTransferred: true
     };
     const b2bPages = Array.from({ length: b2bPageCount }, (_, index) =>
       this.b2bJobcardService.getList({
@@ -137,12 +152,29 @@ export class JobSearch {
         jobNo: numericJobNo,
         registerNo: this.formData.registerNo || null,
         chassisNo: this.formData.chassisNo || null
-      }),
-      b2b: forkJoin(b2bPages)
+      }).pipe(catchError((err) => {
+        console.error('Could not load B2C job cards for material transfer', err);
+        this.toast.show('B2C job cards could not be loaded. B2B results are shown if available.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+        return of([] as any[]);
+      })),
+      b2b: forkJoin(b2bPages).pipe(catchError((err) => {
+        console.error('Could not load B2B job cards for material transfer', err);
+        this.toast.show('B2B job cards could not be loaded. B2C results are shown if available.', {
+          classname: 'bg-danger text-white',
+          delay: 5000
+        });
+        return of([] as B2BPaged<B2BJobCardListRow>[]);
+      }))
     }).subscribe({
       next: ({ b2c, b2b }) => {
         const b2cRecords = Array.isArray(b2c) ? b2c : b2c?.data || [];
-        const b2cRows = b2cRecords.map((row: any) => {
+        const b2cRows = b2cRecords.filter((row: any) => {
+          const transferred = row.isMaterialTransfer ?? row.jobCardHeader?.isMaterialTransfer;
+          return transferred !== true && String(transferred).toLowerCase() !== 'true';
+        }).map((row: any) => {
           const header = row.jobCardHeader || {};
           const customer = row.jobCardCustomer || {};
           const repairBillStatus = String(row.repairBillStatus ?? '').trim().toLowerCase();

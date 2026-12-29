@@ -9,13 +9,12 @@ import { LoaderService } from '../../core/services/loader';
 import { StorageService } from '../../core/services/storage';
 import { PrefixService } from '../../core/services/prefix';
 import { LedgerMasterService } from '../../core/services/ledger-master';
-import { LocationMasterService } from '../../core/services/location-master-service';
+import { LocalPartsService, LocalPartsLocation } from '../../core/services/local-parts.service';
 import { JobCardService } from '../../core/services/job-card-service';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { WarrantyJCClaimService } from '../../core/services/warranty-jcclaim-service';
 import { WarrantyOrderService } from '../../core/services/warranty-order-service';
 import { DealerService } from '../../core/services/dealer-service';
-import { LocalPartsLocation, LocalPartsService } from '../../core/services/local-parts.service';
 import { locationAreaMaster } from '../../constant';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { getDefaultDateRange } from '../../shared/date-range';
@@ -60,6 +59,7 @@ export class WarrantyJobCardClaim implements OnInit {
   viewClaimId: number | null = null;
   isViewMode: boolean = false;
   isDealerUser: boolean = false;
+  isLocationScopedUser: boolean = false;
   failureDate: string = '';
 
   jobSearch: any = {
@@ -82,14 +82,13 @@ export class WarrantyJobCardClaim implements OnInit {
     private modalService: NgbModal,
     private storageService: StorageService,
     private ledgerService: LedgerMasterService,
-    private locationService: LocationMasterService,
+    private localPartsService: LocalPartsService,
     private jobcardService: JobCardService,
     private prefixService: PrefixService,
     private toaster: ToastService,
     private warrantyJCClaimService: WarrantyJCClaimService,
     private warrantyOrderService: WarrantyOrderService,
     private dealerService: DealerService,
-    private localPartsService: LocalPartsService,
     private router: Router,
     private menuAccess: MenuAccessService
   ) {
@@ -131,29 +130,33 @@ export class WarrantyJobCardClaim implements OnInit {
     this.loadSuplier();
   }
 
-  private get workshopAreaId(): number | null {
-    const match = locationAreaMaster.find(
-      (a: any) => (a.name || '').toString().trim().toLowerCase() === 'workshop'
-    );
-    return match ? match.id : null;
-  }
-
   loadDealers(): void {
+    const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
+    const isAdminRole = role === 'admin' || role === 'superadmin';
+    this.isDealerUser = !isAdminRole;
+    const currentDealerCode = (this.storageService.getDealerCode() || '').trim();
+    this.isLocationScopedUser = this.isDealerUser
+      && !!this.storageService.getLoginLocationCode().trim();
+
+    if (this.isDealerUser && !currentDealerCode) {
+      this.dealerList = [];
+      this.selectedDealerCode = null;
+      this.toaster.show('No dealer is assigned to this login.', { classname: 'bg-danger text-white', delay: 3000 });
+      return;
+    }
+
     this.loader.show();
-    this.dealerService.getDealerDropdown(null).subscribe({
+    this.dealerService.getDealerDropdown(this.isDealerUser ? currentDealerCode : null).subscribe({
       next: (res: any) => {
         this.loader.hide();
-        this.dealerList = res?.data || [];
-
-        const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
-        const isAdminRole = role === 'admin' || role === 'superadmin';
-        this.isDealerUser = !isAdminRole;
+        const dealers = res?.data || [];
+        this.dealerList = this.isDealerUser
+          ? dealers.filter((dealer: any) =>
+              String(dealer.dealerCode ?? dealer.dealercode ?? '').trim().toLowerCase() === currentDealerCode.toLowerCase())
+          : dealers;
 
         if (this.isDealerUser) {
-          const currentDealerCode = this.storageService.getDealerCode();
-          if (currentDealerCode) {
-            this.selectedDealerCode = currentDealerCode;
-          }
+          this.selectedDealerCode = currentDealerCode;
         }
 
         if (this.isViewMode) {
@@ -229,7 +232,7 @@ export class WarrantyJobCardClaim implements OnInit {
           vehiclekms: res.kms,
           customerName: undefined,
           registrationNo: undefined,
-          saleDate: undefined,
+          saleDate: res.saleDate ?? res.SaleDate ?? null,
           failureDate: undefined,
 
           repairBillDetails: (res.details || []).map((d: any) => ({
@@ -323,7 +326,8 @@ export class WarrantyJobCardClaim implements OnInit {
   }
 
   private getAreaName(locareaidno: number): string {
-    const match = locationAreaMaster.find((a: any) => a.id === locareaidno);
+    const areaId = Number(locareaidno);
+    const match = locationAreaMaster.find((a: any) => a.id === areaId);
     return match?.name || '';
   }
 
@@ -333,23 +337,36 @@ export class WarrantyJobCardClaim implements OnInit {
     const tokenDealerCode = (this.storageService.getDealerCode() || '').trim();
     const dealerCode = isAdminRole ? this.selectedDealerCode : tokenDealerCode;
 
-    if (!isAdminRole && !dealerCode) {
+    if (!dealerCode) {
       this.allLocations = [];
       this.locationList = [];
+      this.selectedLocationId = null;
       return;
     }
 
     this.locationList = [];
-    this.locationService.getLocationDropdownByDealerCode(dealerCode).subscribe({
-      next: (res: any) => {
-        const locations = res?.data || res?.Data || res || [];
-        this.allLocations = locations.map((loc: any) => ({
-          ...loc,
-          loccode: loc.loccode ?? loc.Loccode ?? null,
-          locname: loc.locname ?? loc.Locname ?? '',
-          dealercode: loc.dealercode ?? loc.Dealercode ?? null,
-          locareaidno: loc.locareaidno ?? loc.Locareaidno ?? null
+    this.localPartsService.getWorkshopLocations(dealerCode).subscribe({
+      next: (locations: LocalPartsLocation[]) => {
+        this.allLocations = (locations || []).map((loc: LocalPartsLocation) => ({
+          loccode: loc.locationCode,
+          locname: loc.locationName,
+          dealercode: loc.dealerCode,
+          locareaidno: 2
         }));
+        const loginLocationCode = this.isLocationScopedUser
+          ? this.storageService.getLoginLocationCode().trim().toLowerCase()
+          : '';
+        const scopedLocation = loginLocationCode
+          ? this.allLocations.find((location: any) =>
+              String(location.loccode ?? '').trim().toLowerCase() === loginLocationCode)
+          : null;
+        this.updateLocationList();
+        if (loginLocationCode) {
+          this.selectedLocationId = scopedLocation
+            && this.locationList.some(location => location.loccode === scopedLocation.loccode)
+            ? scopedLocation.loccode
+            : null;
+        }
         if (this.selectedJob?.jobLocation) {
           this.resolveWorkshopLocation(this.selectedJob.jobLocation);
         }
@@ -357,31 +374,43 @@ export class WarrantyJobCardClaim implements OnInit {
       error: (err) => {
         console.error('Failed to load location catalog:', err);
         this.allLocations = [];
-      }
-    });
-
-    this.localPartsService.getWorkshopLocations().subscribe({
-      next: (locations: LocalPartsLocation[]) => {
-        const selectedDealerCode = (dealerCode || '').trim().toLowerCase();
-        this.locationList = (locations || [])
-          .filter((location: LocalPartsLocation) => !selectedDealerCode
-            || (location.dealerCode || '').trim().toLowerCase() === selectedDealerCode)
-          .map((location: LocalPartsLocation) => ({
-            locname: location.locationName || location.locationCode,
-            loccode: location.locationCode,
-            areaName: this.getAreaName(this.workshopAreaId ?? 2)
-          }))
-          .sort((a, b) => a.locname.localeCompare(b.locname));
-      },
-      error: (err) => {
-        console.error('Failed to load dealer warehouse locations:', err);
         this.locationList = [];
-        this.toaster.show('Failed to load workshop locations.', {
+        this.toaster.show('Failed to load dealer locations.', {
           classname: 'bg-danger text-white',
           delay: 3000
         });
       }
     });
+  }
+
+  private updateLocationList(): void {
+    const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
+    const isAdminRole = role === 'admin' || role === 'superadmin';
+    const dealerCode = (isAdminRole
+      ? this.selectedDealerCode
+      : this.storageService.getDealerCode())?.trim().toLowerCase();
+    const loginLocationCode = this.isLocationScopedUser
+      ? this.storageService.getLoginLocationCode().trim().toLowerCase()
+      : '';
+
+    this.locationList = this.allLocations
+      .filter((location: any) => {
+        const locationCode = String(location.loccode ?? '').trim();
+        return Number(location.locareaidno) === 2
+          && (!dealerCode || String(location.dealercode ?? '').trim().toLowerCase() === dealerCode)
+          && (!loginLocationCode || locationCode.toLowerCase() === loginLocationCode);
+      })
+      .map((location: any) => ({
+        locname: location.locname,
+        loccode: location.loccode,
+        areaName: this.getAreaName(location.locareaidno)
+      }))
+      .sort((a, b) => a.locname.localeCompare(b.locname));
+
+    if (this.selectedLocationId
+      && !this.locationList.some(location => location.loccode === this.selectedLocationId)) {
+      this.selectedLocationId = null;
+    }
   }
 
   private resolveLocationByCode(loccode: string | null | undefined): { locname: string | null; loccode: string | null; areaName: string | null; dealerCode: string | null } {
@@ -447,6 +476,14 @@ loadJobCarDetails(): void {
       this.toaster.show('Please select a Dealer first.', { classname: 'bg-warning text-white', delay: 3000 });
       return;
     }
+
+  if (this.isLocationScopedUser && !this.selectedLocationId) {
+    this.toaster.show('The assigned dealer location is not available for job search.', {
+      classname: 'bg-warning text-dark',
+      delay: 3000
+    });
+    return;
+  }
 
     this.loader.show();
     const dealerCode = this.selectedDealerCode || null;
@@ -535,7 +572,9 @@ loadJobCarDetails(): void {
       rBilltoDate: dateRange.toDate,
       locationId: ''
     };
-    this.selectedLocationId = null;
+    this.selectedLocationId = this.isLocationScopedUser
+      ? this.storageService.getLoginLocationCode()
+      : null;
     this.loadJobCarDetails();
   }
 
@@ -545,7 +584,9 @@ loadJobCarDetails(): void {
       return;
     }
 
-    this.selectedLocationId = null;
+    if (!this.isLocationScopedUser) {
+      this.selectedLocationId = null;
+    }
     this.jobSearch.jobNo = null;
     const dateRange = getDefaultDateRange();
     this.jobSearch.rBillfromDate = dateRange.fromDate;
@@ -586,7 +627,10 @@ loadJobCarDetails(): void {
   }
 
   selectJob(item: any, modal: any) {
-    this.selectedJob = { ...item };
+    this.selectedJob = {
+      ...item,
+      saleDate: item.saleDate ?? item.SaleDate ?? null
+    };
     this.selectedJob.failureDate = this.formatDate(new Date());
 
     this.selectedJob.repairBillDetails?.forEach((x: any) => {
@@ -685,7 +729,9 @@ loadJobCarDetails(): void {
         : this.selectedJob?.jobcardId || this.selectedJob?.jobcardHeaderId,
       customerLedgerId: this.selectedJob?.recordType === 'B2B'
         ? null
-        : this.selectedJob?.customerLedgerId,
+        : (Number(this.selectedJob?.customerLedgerId) > 0
+          ? Number(this.selectedJob.customerLedgerId)
+          : null),
       repairBillHeaderId: this.selectedJob?.repairBillHeaderId,
       ffirId: this.selectedJob?.ffirId,
       claimAccount: this.claimAccount,
@@ -705,7 +751,7 @@ loadJobCarDetails(): void {
         if (res?.claimId > 0) {
           this.toaster.show('Warranty Claim Saved Successfully.', { classname: 'bg-success text-white', delay: 3000 });
           this.resetForm();
-          this.router.navigate(['/uw-line-item']);
+          this.router.navigate(['/warranty-claim-list']);
         } else {
           this.toaster.show('Failed to save Warranty Claim.', { classname: 'bg-danger text-white', delay: 3000 });
         }
@@ -713,7 +759,8 @@ loadJobCarDetails(): void {
       error: (err) => {
         this.loader.hide();
         console.error('Validation errors:', err?.error);
-        const serverMsg = err?.error?.title || 'Something went wrong. Check console for details.';
+        const serverMsg = (typeof err?.error === 'string' ? err.error : err?.error?.title)
+          || 'Something went wrong. Check console for details.';
         this.toaster.show(serverMsg, { classname: 'bg-danger text-white', delay: 3000 });
       }
     });
@@ -744,6 +791,7 @@ loadJobCarDetails(): void {
           classname: 'bg-success text-white',
           delay: 3000
         });
+        this.router.navigate(['/warranty-claim-list']);
       },
       error: (err) => {
         this.loader.hide();

@@ -481,7 +481,7 @@ export class FFIR implements OnInit, OnDestroy {
 
           // only Workshop
           this.locations = data.filter(
-            x => x.locareadidNo === 2
+            x => Number(x.locareadidNo) === 2
           );
 
           // EDIT MODE

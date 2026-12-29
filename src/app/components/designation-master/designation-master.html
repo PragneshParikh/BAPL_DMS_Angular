@@ -17,7 +17,7 @@
                 [(ngModel)]="formData.designationName" name="designationName"
                 (input)="checkDuplicateDesignation()" required>
               <div *ngIf="designationExists" class="text-danger mt-1">
-                Designation already exists
+                Designation already exists in this department
               </div>
             </div>
 
@@ -44,7 +44,8 @@
             <div class="col-md-3" *ngIf="formData.applicableTo !== 'DealerEmployee'">
               <label>Department</label>
               <select class="form-select form-select-sm"
-                [(ngModel)]="formData.departmentId" name="departmentId">
+                [(ngModel)]="formData.departmentId" name="departmentId"
+                (ngModelChange)="checkDuplicateDesignation()">
                 <option [ngValue]="null">--Select Department--</option>
                 <option *ngFor="let dept of departmentList" [ngValue]="dept.departmentId">
                   {{ dept.departmentName }}

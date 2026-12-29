@@ -96,8 +96,27 @@ export class B2BJobcard implements OnInit {
         error: (e) => (this.dealerMessage = B2BJobcardService.errorText(e, 'Could not load JobCardScanner dealers.'))
       });
     }
-    this.loadWorkshops();
-    this.load();
+    this.initializeDealerAndLoad();
+  }
+
+  private initializeDealerAndLoad(): void {
+    if (this.isAdmin) {
+      this.loadWorkshops();
+      this.load();
+      return;
+    }
+
+    this.loading = true;
+    this.api.ensureDealerMapped(this.filter.dealerCode).subscribe({
+      next: () => {
+        this.loadWorkshops();
+        this.load();
+      },
+      error: () => {
+        this.loadWorkshops();
+        this.load();
+      }
+    });
   }
 
   loadWorkshops(): void {

@@ -31,12 +31,8 @@ export class WarrantyRegister implements OnInit {
 
   filterForm: FormGroup;
 
-  // Kept but unused in the template for now (matches the reference, which
-  // comments this block out rather than deleting it) - the dealer dropdown
-  // is always shown to everyone; the backend already enforces dealer
-  // scoping server-side for non-admin logins regardless of what's selected
-  // here, so this is safe to leave inactive.
   isDealer = false;
+  isAdminUser = false;
   loggedInDealerCode = '';
 
   dealerList: DealerDropdownItemLite[] = [];
@@ -87,9 +83,16 @@ export class WarrantyRegister implements OnInit {
 
   ngOnInit(): void {
     this.setDefaultDates();
-    const dealerCode = this.storageService.getDealerCode();
-    this.isDealer = !!dealerCode;
-    this.loggedInDealerCode = dealerCode || '';
+    const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
+    this.isAdminUser = role === 'admin' || role === 'superadmin';
+    const assignedDealerCodes = this.storageService.getAllDealerCodes();
+    this.loggedInDealerCode = assignedDealerCodes.length > 0
+      ? this.storageService.getDealerCode().trim()
+      : '';
+    this.isDealer = !!this.loggedInDealerCode;
+    if (this.isDealer) {
+      this.filterForm.patchValue({ dealerCode: this.loggedInDealerCode }, { emitEvent: false });
+    }
 
     this.loadDealers();
     this.loadChassisList();
@@ -98,7 +101,28 @@ export class WarrantyRegister implements OnInit {
 
   private loadDealers(): void {
     this.reportService.getDealerList().subscribe({
-      next: (list) => this.dealerList = list ?? [],
+      next: (list) => {
+        const dealers = list ?? [];
+        if (this.loggedInDealerCode) {
+          const currentDealerCode = this.loggedInDealerCode.toLowerCase();
+          this.dealerList = dealers.filter(dealer =>
+            String(dealer?.dealerCode ?? '').trim().toLowerCase() === currentDealerCode);
+          return;
+        }
+
+        if (this.isAdminUser) {
+          this.dealerList = dealers;
+          return;
+        }
+
+        const allowedDealerCodes = this.storageService.getAllDealerCodes();
+        const scopedDealerCodes = allowedDealerCodes.length > 0
+          ? allowedDealerCodes
+          : (this.loggedInDealerCode ? [this.loggedInDealerCode] : []);
+        const allowed = new Set(scopedDealerCodes.map(code => code.trim().toLowerCase()));
+        this.dealerList = dealers.filter(dealer =>
+          allowed.has(String(dealer?.dealerCode ?? '').trim().toLowerCase()));
+      },
       error: () => this.dealerList = []
     });
   }
@@ -141,7 +165,9 @@ export class WarrantyRegister implements OnInit {
     const emptyToNull = (v: any) => (v === '' || v === undefined ? null : v);
 
     return {
-      dealerCode: emptyToNull(raw.dealerCode),
+      dealerCode: this.loggedInDealerCode
+        ? this.loggedInDealerCode
+        : emptyToNull(raw.dealerCode),
       locationCode: null,
       fromDate: emptyToNull(raw.fromDate),
       toDate: emptyToNull(raw.toDate),
@@ -186,7 +212,7 @@ export class WarrantyRegister implements OnInit {
 
   onReset(): void {
     this.filterForm.reset({
-      dealerCode: '',
+      dealerCode: this.loggedInDealerCode || '',
       fromDate: '',
       toDate: '',
       chassisNo: '',

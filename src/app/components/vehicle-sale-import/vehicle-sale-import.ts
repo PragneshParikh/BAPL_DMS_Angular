@@ -174,7 +174,12 @@ export class VehicleSaleImport implements OnInit {
     this.locations = [];
     if (!this.defaultDealerCode) return;
     this.locationService.getLocationDropdownByDealerCode(this.defaultDealerCode).subscribe({
-      next: (res: any[]) => this.locations = (res ?? []).map(l => ({ loccode: l.loccode ?? l.locCode, locname: l.locname ?? l.locName }))
+      next: (res: any[]) => this.locations = (res ?? [])
+        .filter(location => Number(location.locareaidno ?? location.Locareaidno ?? location.locareadidNo) === 1)
+        .map(location => ({
+          loccode: location.loccode ?? location.locCode,
+          locname: location.locname ?? location.locName
+        }))
     });
   }
 

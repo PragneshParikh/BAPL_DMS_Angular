@@ -14,7 +14,8 @@
       }
       @if (canCreateTicket) {
         <button type="button" class="btn btn-primary" (click)="toggleCreateForm()">
-          {{ showCreateForm ? 'Back to tickets' : 'Add ticket' }}
+          <i [class.ri-arrow-left-line]="showCreateForm" [class.ri-add-line]="!showCreateForm" class="me-1"></i>
+          {{ showCreateForm ? 'Back to tickets' : 'Create Ticket' }}
         </button>
       }
     </div>
@@ -367,10 +368,12 @@
           }
           <div class="col-12 d-flex justify-content-end gap-2">
             <button type="button" class="btn btn-primary" [disabled]="isLoading" (click)="applyFilters()">Search</button>
-            <button type="button" class="btn btn-outline-secondary" [disabled]="isLoading" (click)="resetFilters()">Reset</button>
-            <button type="button" class="btn btn-outline-success" [disabled]="isLoading || exporting"
-              (click)="exportExcel()">
-              {{ exporting ? 'Exporting...' : 'Download Excel' }}
+            <button type="button" class="btn btn-outline-primary" [disabled]="isLoading" (click)="resetFilters()">Reset</button>
+            <button type="button" class="btn btn-outline-success support-ticket-export-btn"
+              [disabled]="isLoading || exporting" (click)="exportExcel()"
+              [title]="exporting ? 'Exporting…' : 'Download Excel'"
+              [attr.aria-label]="exporting ? 'Exporting tickets' : 'Download tickets as Excel'">
+              <i class="ri-file-excel-2-line" aria-hidden="true"></i>
             </button>
           </div>
         </div>
@@ -391,6 +394,7 @@
         @if (!detailTicketId) {
         <thead class="table-light">
           <tr>
+            <th class="support-ticket-serial">S.No.</th>
             <th>Ticket no.</th>
             @if (isAdmin || isSupportAgent) { <th>Dealer</th> }
             <th>Category</th>
@@ -412,10 +416,11 @@
               </td>
             </tr>
           }
-          @for (ticket of tickets; track ticket.id) {
+          @for (ticket of tickets; track ticket.id; let rowIndex = $index) {
             @if (!detailTicketId) {
             <tr [class.table-warning]="ticket.hasUnreadUpdates" (dblclick)="openTicketDetails(ticket)"
               [style.cursor]="'pointer'" title="Double-click to view ticket details">
+              <td class="support-ticket-serial">{{ (currentPage - 1) * pageSize + rowIndex + 1 }}</td>
               <td class="fw-semibold">
                 <div class="support-ticket-number-cell">
                   <span>{{ ticket.ticketNumber }}</span>

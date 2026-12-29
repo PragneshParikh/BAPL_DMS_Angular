@@ -122,7 +122,7 @@ export class PartsStockDetails implements OnInit {
       next: (locations: ReportLocationOption[]) => {
         this.loader.hide();
         this.locationList = (locations ?? [])
-         .filter(location => location.locareaidno === 2)
+         .filter(location => Number(location.locareaidno) === 2)
          .filter(location => !this.isMultiDealer || this.dealerList.some(d => d.dealerCode === location.dealercode)).map(location => ({
           ...location,
           dealerName: this.dealerList.find(dealer => dealer.dealerCode === location.dealercode)?.dealerName

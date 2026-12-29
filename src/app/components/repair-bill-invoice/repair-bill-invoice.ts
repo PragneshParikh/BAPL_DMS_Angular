@@ -17,7 +17,7 @@ export class RepairBillInvoiceComponent implements OnInit {
 
   repairBillId = 0;
 
-  data: any = {};
+  data: any = null;
 
   details: any[] = [];
 
@@ -42,6 +42,10 @@ export class RepairBillInvoiceComponent implements OnInit {
   }
 
   loadInvoice(): void {
+    if (!Number.isInteger(this.repairBillId) || this.repairBillId <= 0) {
+      this.errorMsg = 'A valid Repair Bill ID is required to load the invoice.';
+      return;
+    }
 
     const dealerCode =
       this.storageService.getDealerCode();
@@ -56,18 +60,13 @@ export class RepairBillInvoiceComponent implements OnInit {
       .subscribe({
 
         next: (res: any) => {
-
-          this.data = res;
-
-          this.details =
-            res.repairBillDetail || [];
-
-          this.taxSummary =
-            res.hsncoDeTaxSummary ||
-            res.hsnCodeTaxSummary ||
-            [];
-
+          this.data = res || null;
+          this.details = Array.isArray(res?.repairBillDetail) ? res.repairBillDetail : [];
+          this.taxSummary = Array.isArray(res?.hsncoDeTaxSummary)
+            ? res.hsncoDeTaxSummary
+            : Array.isArray(res?.hsnCodeTaxSummary) ? res.hsnCodeTaxSummary : [];
           this.loading = false;
+          if (!this.data) this.errorMsg = 'Invoice details were not found.';
         },
 
         error: (err) => {
@@ -101,57 +100,56 @@ export class RepairBillInvoiceComponent implements OnInit {
   }
 
   getCode(item: any) {
-
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partCode
       : item.labourCode;
   }
 
   getDesc(item: any) {
 
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partDesc
       : item.labourDescription;
   }
 
   getRate(item: any) {
 
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partRate
       : item.rate;
   }
 
   getQty(item: any) {
 
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partQty
       : item.qty;
   }
 
   getDiscount(item: any) {
 
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partDiscount
       : item.discount;
   }
 
   getTaxable(item: any) {
 
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partTaxbleAmount
       : item.taxableAmount;
   }
 
   getNet(item: any) {
 
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partNetAmount
       : item.netAmount;
   }
 
   getHsn(item: any) {
 
-    return item.itemType === 'Part'
+    return String(item?.itemType || '').toLowerCase() === 'part'
       ? item.partHSNCode
       : item.labourHSNCode;
   }

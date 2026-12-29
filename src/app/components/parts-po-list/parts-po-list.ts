@@ -105,7 +105,17 @@ export class PartsPoList implements OnInit {
     if (!this.isSuperAdmin) {
       this.dealerCode = this.storageService.getDealerCode();
     }
-    this.purchaseService.getPOList('Spares', this.dealerCode, this.page, this.pageSize, this.poFilterData).subscribe({
+    const locationCode = this.storageService.isDealerEmployeeLogin()
+      ? this.storageService.getLoginLocationCode()
+      : undefined;
+    this.purchaseService.getPOList(
+      'Spares',
+      this.dealerCode,
+      this.page,
+      this.pageSize,
+      this.poFilterData,
+      locationCode
+    ).subscribe({
       next: (res: any) => {
         this.loader.hide();
         // ADDED: ensure descending order by date, newest first

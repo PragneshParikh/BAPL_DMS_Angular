@@ -11,6 +11,7 @@ import { ActionPermissionService } from './core/services/action-permission.servi
 import { PageTabsService } from './core/services/page-tabs.service';
 import { MaintenanceService } from './core/services/maintenance.service';
 import { MaintenanceOverlay } from './shared/maintenance-overlay/maintenance-overlay';
+import { PrefixPageService } from './core/services/prefix-page.service';
 
 @Component({
   selector: 'app-root',
@@ -30,7 +31,8 @@ export class App implements OnInit {
     private storageService: StorageService,
     private actionPermissions: ActionPermissionService,
     private pageTabs: PageTabsService,
-    private maintenance: MaintenanceService
+    private maintenance: MaintenanceService,
+    private prefixPage: PrefixPageService
   ) { }
 
   ngOnInit(): void {
@@ -58,6 +60,9 @@ export class App implements OnInit {
 
     // 21.12.2026 "Site under maintenance" notice while the site or the API is being deployed
     this.maintenance.start();
+
+    // Dealer / dealer-employee page-specific prefix validation.
+    this.prefixPage.start();
 
     // this.authService.initAuth();
 

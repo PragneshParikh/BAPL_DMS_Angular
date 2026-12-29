@@ -8,6 +8,7 @@ import { ToastService } from '../../../shared/toaster/toast-service';
 import { WarrantyInvoiceService } from '../../../core/services/warranty-invoice-service';
 import { LedgerMasterService } from '../../../core/services/ledger-master';
 import { StorageService } from '../../../core/services/storage';
+import { LocalPartsLocation, LocalPartsService } from '../../../core/services/local-parts.service';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { firstValueFrom } from 'rxjs';
 import { exportExcelFile } from '../../../shared/excel-export';
@@ -87,6 +88,7 @@ export class WarrantyInvoiceList implements OnInit {
     private storageService: StorageService,
     private ledgerService: LedgerMasterService,
     private warrantyInvoiceService: WarrantyInvoiceService,
+    private localPartsService: LocalPartsService,
     private menuAccess: MenuAccessService
   ) {
     this.canDelete = this.menuAccess.canDelete(this.SUBMENU_ID);
@@ -108,15 +110,33 @@ export class WarrantyInvoiceList implements OnInit {
     });
   }
 
-  // Now loads only the locations actually used in this dealer's saved
-  // invoices (via WarrantyInvoiceGridDetail), per explicit request -
-  // replaces the earlier dealer-wide getLocationDropdownByDealerCode
-  // lookup, same fix already applied on warranty-order-list.ts.
   loadLocations(): void {
-    const dealerCode = this.storageService.getDealerCode();
-    this.warrantyInvoiceService.getDistinctInvoiceLocations(dealerCode).subscribe({
-      next: (res: any) => this.locationList = res || [],
-      error: (err) => console.error(err)
+    const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
+    const isAdminOrSuperAdmin = role === 'admin' || role === 'superadmin';
+    const hasDealerContext = this.storageService.getAllDealerCodes().length > 0;
+    const dealerCode = hasDealerContext
+      ? this.storageService.getDealerCode().trim().toLowerCase()
+      : '';
+    this.localPartsService.getWorkshopLocations(this.storageService.getDealerCode()).subscribe({
+      next: (locations: LocalPartsLocation[]) => {
+        this.locationList = (locations || [])
+          .filter(location => dealerCode
+            ? (location.dealerCode || '').trim().toLowerCase() === dealerCode
+            : isAdminOrSuperAdmin)
+          .map(location => ({
+            loccode: location.locationCode,
+            locname: location.locationName,
+            dealercode: location.dealerCode
+          }));
+      },
+      error: (err) => {
+        console.error('Failed to load Warranty Invoice locations:', err);
+        this.locationList = [];
+        this.toaster.show('Failed to load workshop locations.', {
+          classname: 'bg-danger text-white',
+          delay: 3000
+        });
+      }
     });
   }
 

@@ -18,7 +18,7 @@
         <div class="row g-2">
             <div class="col-md-3">
             <label class="form-label">Dealer</label>
-            <app-search-select [options]="dealerList" allLabel="-- All Dealers --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" (valueChange)="onDealerChange()"></app-search-select>
+            <app-search-select *ngIf="!isDealerUser" [options]="dealerList" allLabel="-- All Dealers --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="selectedDealerCode" (valueChange)="onDealerChange()"></app-search-select>
             <input *ngIf="isDealerUser" type="text" class="form-control form-control-sm bg-light text-muted"
                 [value]="loggedInDealerDisplay" readonly>
         </div>
@@ -380,12 +380,13 @@
 
             <div class="col-md-4">
                 <label class="form-label">Location</label>
-            <select class="form-select form-select-sm" [(ngModel)]="selectedLocationId">
-                <option [ngValue]="null">--Select--</option>
-                <option *ngFor="let location of locationList" [ngValue]="location.loccode">
-                    {{ location.locname }}{{ location.loccode ? ' (' + location.loccode + ')' : '' }}{{ location.areaName ? ' [' + location.areaName + ']' : '' }}
-                </option>
-            </select>
+                <select class="form-select form-select-sm" [(ngModel)]="selectedLocationId"
+                    [disabled]="isLocationScopedUser">
+                    <option [ngValue]="null">--Select--</option>
+                    <option *ngFor="let location of locationList" [ngValue]="location.loccode">
+                        {{ location.locname }}{{ location.loccode ? ' (' + location.loccode + ')' : '' }}
+                    </option>
+                </select>
             </div>
 
             <div class="col-md-2">

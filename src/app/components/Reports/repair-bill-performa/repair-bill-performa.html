@@ -1,5 +1,14 @@
 <div class="print-container" *ngIf="performaData">
 
+    <div class="no-print d-flex justify-content-end gap-2 mb-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="backToRepairBill()">
+            <i class="ri-arrow-left-line me-1"></i>Back
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" (click)="downloadPerforma()">
+            <i class="ri-download-line me-1"></i>Download / Print
+        </button>
+    </div>
+
     <!-- Header -->
     <div>
         <span>{{ currentDate | date:'dd/MM/yyyy hh:mm a' }}</span>
@@ -27,7 +36,7 @@
         <table class="table table-bordered mb-0">
             <tr>
                 <!-- Left Side -->
-                <td width="10%" valign="top">
+                <td width="55%" valign="top">
                     <div class="fw-bold border-bottom mb-1">
                         Bill To :-
                     </div>
@@ -67,14 +76,14 @@
 
                 <!-- Right Side -->
 
-                <td width="10%" valign="top">
+                <td width="45%" valign="top">
 
                     <table class="table table-borderless table-sm mb-0">
                         <tr>
                             <td><strong>Invoice Number</strong>: {{ performaData.invoiceNo }}</td>
                         </tr>
                         <tr>
-                            <td><strong>Invoice Date</strong>:{{ performaData.jobInDate }}</td>
+                            <td><strong>Invoice Date</strong>: {{ performaData.invoiceDate | date:'dd/MM/yyyy' }}</td>
                         </tr>
                         <tr>
                             <td><strong>Chassis Number</strong>: {{ performaData.chassisNo }}</td>
@@ -274,7 +283,7 @@
         <div class="col-7">
             <div class="border p-2">
                 <strong>On Account of:</strong><br>
-                {{performaData.customerName}} {{performaData.customerName}}
+                {{performaData.customerName}}
                 {{performaData.customerPhoneNo}}
                 {{performaData.customerAddress}}, PO.-{{performaData.customerCity}}({{performaData.customerPincode}})
                 GSTIN No. : {{performaData.customerGSTINNo}}
@@ -342,7 +351,7 @@
 
         <tbody>
 
-            <tr *ngFor="let item of performaData.hsncoDeTaxSummary; let i=index">
+            <tr *ngFor="let item of taxSummary; let i=index">
 
                 <td>{{i+1}}</td>
 
@@ -435,7 +444,7 @@
 
             <tr *ngFor="let item of taxSummary; let i=index">
                 <td>{{i+1}}</td>
-                <td></td>
+                <td>{{item.hsnCode}}</td>
                 <td class="text-end">
                     {{item.taxableValue | number:'1.3-3'}}
                 </td>

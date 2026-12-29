@@ -58,9 +58,10 @@ export class FreeServiceClaimList implements OnInit {
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
 
-    if (!this.isSuperAdmin) {
-      this.dealerCode = this.storageService.getDealerCode();
-    }
+    const hasDealerContext = this.storageService.getAllDealerCodes().length > 0;
+    this.dealerCode = hasDealerContext || !this.isSuperAdmin
+      ? this.storageService.getDealerCode()
+      : null;
   }
 
   ngOnInit(): void {
@@ -140,7 +141,9 @@ export class FreeServiceClaimList implements OnInit {
     this.loader.show();
     this.locationMasterService.getLocationByDealerCodeAndAreaId(this.dealerCode, 2).subscribe({
       next: (res: any) => {
-        this.locationList = res;
+        const dealerCode = (this.dealerCode || '').trim().toLowerCase();
+        this.locationList = (res || []).filter((location: any) => !dealerCode
+          || String(location?.dealerCode ?? location?.DealerCode ?? '').trim().toLowerCase() === dealerCode);
         this.loader.hide();
       },
       error: (err) => {

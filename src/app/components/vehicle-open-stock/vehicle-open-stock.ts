@@ -95,7 +95,7 @@ export class VehicleOpenStock {
     this.locationService.getLocationList(this.dealerCode).subscribe({
       next: (data: any[]) => {
         // only showroom (id = 1)
-        this.locations = data.filter(x => x.locareadidNo === 1);
+        this.locations = data.filter(x => Number(x.locareadidNo) === 1);
       },
       error: (err) => {
         console.error('Error fetching locations', err);

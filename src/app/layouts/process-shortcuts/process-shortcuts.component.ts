@@ -12,6 +12,7 @@ interface ProcessShortcut {
   link: string;
   listLink: string | null;
   module: string | null;
+  menuId: number | null;
 }
 
 @Component({
@@ -196,7 +197,8 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
             label,
             link: createLink,
             listLink: this.findListRoute(menuId, normalizedLink),
-            module
+            module,
+            menuId
           });
         }
       }
@@ -325,14 +327,34 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
   }
 
   isActiveLink(link: string): boolean {
+    const activeRoute = this.normalizeRoute(this.activePageUrl());
+    const shortcutRoute = this.normalizeRoute(link);
+    return activeRoute === shortcutRoute ||
+      activeRoute.startsWith(`${shortcutRoute}/`);
+  }
+
+  isActiveShortcut(shortcut: ProcessShortcut, listAction = false): boolean {
+    if (listAction) {
+      if (!shortcut.listLink) return false;
+      const activeRoute = this.normalizeRoute(this.activePageUrl());
+      const listRoute = this.normalizeRoute(shortcut.listLink);
+      return activeRoute === listRoute;
+    }
+
+    if (this.isActiveLink(shortcut.link)) {
+      return true;
+    }
+
     const activeTabId = this.pageTabs.activeTabId();
-    const activeUrl = this.pageTabs.tabs().find(tab => tab.id === activeTabId)?.url ?? this.router.url;
-    return this.normalizeRoute(activeUrl) === this.normalizeRoute(link);
+    const activeTab = this.pageTabs.tabs().find(tab => tab.id === activeTabId);
+    return shortcut.menuId !== null &&
+      activeTab?.menuId === shortcut.menuId &&
+      (!shortcut.listLink || !this.isActiveLink(shortcut.listLink));
   }
 
   hasActiveOverflowShortcut(): boolean {
     return this.overflowShortcuts.some(shortcut =>
-      this.isActiveLink(shortcut.link) || (!!shortcut.listLink && this.isActiveLink(shortcut.listLink))
+      this.isActiveShortcut(shortcut) || this.isActiveShortcut(shortcut, true)
     );
   }
 
@@ -343,6 +365,11 @@ export class ProcessShortcutsComponent implements OnInit, AfterViewInit, OnDestr
   private normalizeRoute(url: string): string {
     const route = url.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
     return route.toLowerCase();
+  }
+
+  private activePageUrl(): string {
+    const activeTabId = this.pageTabs.activeTabId();
+    return this.pageTabs.tabs().find(tab => tab.id === activeTabId)?.url ?? this.router.url;
   }
 
   private navigate(link: string, label: string, module: string | null): void {

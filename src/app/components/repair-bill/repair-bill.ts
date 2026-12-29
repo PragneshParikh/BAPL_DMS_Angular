@@ -25,7 +25,8 @@ import { JobCardSearchModel } from '../../ViewModels/JobCardViewModel';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { B2BJobcardService } from '../b2b-jobcard/services/b2b-jobcard.service';
 import { DealerService } from '../../core/services/dealer-service';
-import { forkJoin } from 'rxjs';
+import { MaterialTransferService } from '../../core/services/material-transfer';
+import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { getDefaultDateRange } from '../../shared/date-range';
 @Component({
   selector: 'app-repair-bill',
@@ -38,9 +39,10 @@ export class RepairBill implements OnInit {
   canCreate = false;
   canEdit = false;
 
-  currentDate: string = new Date().toISOString().split('T')[0];
+  currentDate: string = getDefaultDateRange().toDate;
   RepairBillprefix: string = '';
   billNo: number = 0;
+  billNumberReady = false;
   selectedLocation: string = '';
   locations: any[] = [];
   jobCardList: any[] = [];
@@ -207,17 +209,23 @@ export class RepairBill implements OnInit {
     private menuAccess: MenuAccessService,
     private freeServiceClaimService: FreeServiceClaimService,
     private b2bJobcardService: B2BJobcardService,
-    private dealerService: DealerService
+    private dealerService: DealerService,
+    private materialTransferService: MaterialTransferService
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
 
   }
   ngOnInit(): void {
-    const dateRange = getDefaultDateRange();
+    const today = new Date();
+    const dateRange = getDefaultDateRange(today);
+    const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
     this.searchModel.fromDate = dateRange.fromDate;
-    this.searchModel.toDate = dateRange.toDate;
-    this.loadPrefix();
+    this.searchModel.toDate = [
+      monthEnd.getFullYear(),
+      String(monthEnd.getMonth() + 1).padStart(2, '0'),
+      String(monthEnd.getDate()).padStart(2, '0')
+    ].join('-');
     this.fetchLocations();
     this.loadPartNo();
     this.loadInsuranceName();
@@ -229,13 +237,16 @@ export class RepairBill implements OnInit {
         this.isEditMode = true;
         this.showJobDetails = true;
         this.getRepairBillById(this.repairBillId);
+      } else {
+        this.isEditMode = false;
+        this.loadPrefix();
       }
     });
 
   }
 
   saveOrUpdateRepairBill() {
-    if (this.isEditMode || this.selectedJobCard?.jobCardHeader?.jobtype != 1) {
+    if (this.isEditMode) {
       this.updateRepairBill();
     } else {
       this.saveRepairBill();
@@ -251,19 +262,56 @@ export class RepairBill implements OnInit {
         next: (res: string) => {
           this.loader.hide();
 
-          const parts = res.split('/');
+          if (!this.isEditMode) {
+            const sequence = String(res || '').trim().replace(/\/+$/, '');
+            const match = sequence.match(/^(.*?)(\d+)$/);
+            const billNo = match ? Number(match[2]) : 0;
+            if (!Number.isSafeInteger(billNo) || billNo <= 0) {
+              this.billNo = 0;
+              this.billNumberReady = false;
+              this.toaster.show('A valid Repair Bill number was not returned. Check the Repair_bill sequence setup.', {
+                classname: 'bg-danger text-dark',
+                delay: 7000
+              });
+              return;
+            }
 
-          // Last part is the bill number
-          this.billNo = Number(parts.pop());
-
-          // Remaining part is the actual prefix
-          this.RepairBillprefix = parts.join('/') + '/';
+            this.RepairBillprefix = match[1];
+            this.billNo = billNo;
+            this.billNumberReady = true;
+          }
         },
         error: (err) => {
           this.loader.hide();
           console.error(err);
+          this.billNumberReady = false;
+          this.toaster.show('Could not load the Repair Bill number. Check the Repair_bill sequence and try again.', {
+            classname: 'bg-danger text-dark',
+            delay: 7000
+          });
         }
       });
+    }
+
+    private hasValidBillNumber(allowMissingForInvoice = false): boolean {
+      if (Number.isSafeInteger(this.billNo) && this.billNo > 0) {
+        return true;
+      }
+
+      if (allowMissingForInvoice && this.isEditMode) {
+        return true;
+      }
+
+      this.toaster.show(
+        this.isEditMode
+          ? 'This Repair Bill has no valid bill number. Correct its sequence number before creating an invoice.'
+          : 'A valid Repair Bill number has not loaded. Check the Repair_bill sequence and try again.',
+        {
+          classname: 'bg-danger text-dark',
+          delay: 7000
+        }
+      );
+      return false;
     }
 
   loadInsuranceName(): void {
@@ -342,23 +390,36 @@ export class RepairBill implements OnInit {
   fetchLocations(): void {
     this.loader.show();
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
+    this.dealerCode = this.storageService.getDealerCode().trim();
 
-    if (!this.isSuperAdmin) {
-      this.dealerCode = this.storageService.getDealerCode();
-    } else {
-      this.dealerCode = null;
+    if (!this.dealerCode) {
+      this.loader.hide();
+      this.locations = [];
+      this.toaster.show('Select an active dealer before loading Repair Bill locations.', {
+        classname: 'bg-warning text-dark',
+        delay: 5000
+      });
+      return;
     }
     this.locationService.getLocationList(this.dealerCode).subscribe({
       next: (data: any[]) => {
-        // only Workshop
         this.loader.hide();
-        this.locations = data.filter(x => x.locareadidNo === 2);
-        // auto select first workshop location
-        if (this.locations.length > 0) {
-          this.selectedLocation = this.locations[0].locname;
-         // this.selectedLocationCode = this.locations[0].locCode;
-          this.selectedLocationCode = this.locations[0].loccode ?? this.locations[0].locCode;
+        const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
+        const isDealerUser = role !== 'admin' && role !== 'superadmin';
+        const loginLocationCode = isDealerUser
+          ? this.storageService.getLoginLocationCode().trim().toLowerCase()
+          : '';
+        this.locations = (data || []).filter((x: any) =>
+          Number(x.locareadidNo ?? x.locAreaIdNo ?? x.locareaidno) === 2
+          && /W\d*$/i.test(String(x.locCode ?? x.loccode ?? '').trim())
+          && (!loginLocationCode
+            || String(x.locCode ?? x.loccode ?? '').trim().toLowerCase() === loginLocationCode)
+        );
 
+        if (this.isEditMode && this.selectedLocationCode) {
+          this.setLocationFromValue(this.selectedLocationCode);
+        } else if (!this.isEditMode && !this.applySelectedJobLocation(this.selectedJobCard)) {
+          this.selectFirstLocation();
         }
       },
       error: (err) => {
@@ -367,10 +428,45 @@ export class RepairBill implements OnInit {
       }
     });
   }
+
+  private setLocationFromValue(value: unknown): boolean {
+    const normalizedValue = String(value ?? '').trim().toLowerCase();
+    if (!normalizedValue) return false;
+
+    const location = this.locations.find((item: any) =>
+      [item.locCode, item.loccode, item.locname]
+        .some(candidate => String(candidate ?? '').trim().toLowerCase() === normalizedValue)
+    );
+    if (!location) return false;
+
+    this.selectedLocation = location.locname;
+    this.selectedLocationCode = location.locCode ?? location.loccode;
+    return true;
+  }
+
+  private selectFirstLocation(): void {
+    const location = this.locations[0];
+    if (!location) return;
+
+    this.selectedLocation = location.locname;
+    this.selectedLocationCode = location.locCode ?? location.loccode;
+  }
+
+  private applySelectedJobLocation(jobCard: any): boolean {
+    const header = jobCard?.jobCardHeader || {};
+    const values = [
+      header.serviceLocationCode,
+      header.serviceloc,
+      jobCard?.location
+    ];
+    return values.some(value => this.setLocationFromValue(value));
+  }
+
   showPopup = false;
 
   openPopup(): void {
     this.showPopup = true;
+    this.loadJobCardList();
   }
 
   closePopup(): void {
@@ -441,17 +537,29 @@ export class RepairBill implements OnInit {
   this.loader.show();
 
   forkJoin({
-    b2c: this.jobCardService.getJobCardListRepairBill(this.searchModel),
-    b2b: this.b2bJobcardService.getList({
+    b2c: this.jobCardService.getJobCardListRepairBill(this.searchModel).pipe(catchError((err) => {
+      console.error('Could not load B2C job cards for repair bill', err);
+      this.toaster.show('B2C job cards could not be loaded. B2B results are shown if available.', {
+        classname: 'bg-danger text-light',
+        delay: 5000
+      });
+      return of([] as any[]);
+    })),
+    b2b: this.getAllB2BJobCards({
       dealerCode,
       fromDate: this.searchModel.fromDate || null,
       toDate: this.searchModel.toDate || null,
       jobNo: this.jobNo || null,
       regNo: this.registerNo || null,
-      chassisNo: this.chassisNo || null,
-      pageIndex: 1,
-      pageSize: 500
-    })
+      chassisNo: this.chassisNo || null
+    }).pipe(catchError((err) => {
+      console.error('Could not load B2B job cards for repair bill', err);
+      this.toaster.show('B2B job cards could not be loaded. B2C results are shown if available.', {
+        classname: 'bg-danger text-light',
+        delay: 5000
+      });
+      return of([] as any[]);
+    }))
   }).subscribe({
       next: ({ b2c, b2b }) => {
 
@@ -483,12 +591,16 @@ export class RepairBill implements OnInit {
     jobCard.location || matchedLocation?.locname || savedLocation || '';
 
   if (!uniqueJobCards.has(jobNo)) {
-    uniqueJobCards.set(jobNo, { ...jobCard, location, recordType: 'B2C' });
+    uniqueJobCards.set(jobNo, this.withPartyDetails({
+      ...jobCard,
+      location,
+      recordType: 'B2C'
+    }));
   }
 
 });
 
-const b2bRows = (b2b?.data || []).map((row) => ({
+const b2bRows = (b2b || []).map((row) => ({
   recordType: 'B2B',
   b2bJobCardId: row.id,
   dealerCode: row.dealerCode,
@@ -528,6 +640,61 @@ this.jobCardList = [
     });
 }
 
+  private getAllB2BJobCards(filter: any): Observable<any[]> {
+    const pageSize = 500;
+    return this.b2bJobcardService.getList({ ...filter, pageIndex: 1, pageSize }).pipe(
+      switchMap(firstPage => {
+        const totalPages = Math.ceil(Number(firstPage?.totalRecords || 0) / pageSize);
+        if (totalPages <= 1) {
+          return of(firstPage?.data || []);
+        }
+
+        const remainingPages = Array.from({ length: totalPages - 1 }, (_, index) =>
+          this.b2bJobcardService.getList({ ...filter, pageIndex: index + 2, pageSize })
+        );
+        return forkJoin(remainingPages).pipe(
+          map(pages => [
+            ...(firstPage?.data || []),
+            ...pages.flatMap(page => page?.data || [])
+          ])
+        );
+      })
+    );
+  }
+
+  private withPartyDetails(jobCard: any): any {
+    const customer = jobCard?.jobCardCustomer ?? jobCard?.JobCardCustomer ?? {};
+    const customerDetails = jobCard?.customer ?? jobCard?.Customer ?? {};
+    const firstValue = (...values: any[]) =>
+      values.find(value => value != null && String(value).trim() !== '');
+
+    return {
+      ...jobCard,
+      partyName: String(firstValue(
+        jobCard?.partyName,
+        jobCard?.PartyName,
+        customer.customerName,
+        customer.CustomerName,
+        jobCard?.customerName,
+        jobCard?.CustomerName,
+        customerDetails.name,
+        customerDetails.Name
+      ) ?? '').trim(),
+      partyMobileNo: String(firstValue(
+        jobCard?.partyMobileNo,
+        jobCard?.PartyMobileNo,
+        customer.customerMobile,
+        customer.CustomerMobile,
+        jobCard?.customerMobile,
+        jobCard?.CustomerMobile,
+        jobCard?.mobileNo,
+        jobCard?.MobileNo,
+        customerDetails.mobile,
+        customerDetails.Mobile
+      ) ?? '').trim()
+    };
+  }
+
   //currently not to used
   showMaterialTransferWarning(item: any): void {
     if (item.isMaterialTransfer === false || item.isMaterialTransfer === null) {
@@ -558,6 +725,7 @@ this.jobCardList = [
               vehiclekms: detail.odometerAtCheckIn,
               technician: detail.technicianName,
               serviceloc: detail.serviceLocationName,
+              serviceLocationCode: detail.serviceLocationCode,
               dealerCode: detail.dealerCode
             },
             jobCardCustomer: {
@@ -618,7 +786,8 @@ this.jobCardList = [
   }
 
   private applySelectedJobCard(item: any): void {
-    this.selectedJobCard = item;
+    this.selectedJobCard = this.withPartyDetails(item);
+    this.applySelectedJobLocation(item);
     this.chassisNo = this.selectedJobCard.jobCardHeader.chassisno;
     this.insValidTill = this.selectedJobCard.jobCardCustomer?.insuranceExpDate;
    
@@ -638,9 +807,123 @@ this.jobCardList = [
       this.materialedJobCarDList = [];
       this.partItems = [];
       this.labourItems = [];
+      this.loadB2BMaterialTransferParts(item.b2bJobCardId);
     } else {
       this.loadMaterialedJobCardList();
     }
+  }
+
+  private loadB2BMaterialTransferParts(b2bJobCardId: string): void {
+    if (!b2bJobCardId) {
+      this.toaster.show('B2B job card ID is missing; material transfer parts cannot be loaded.', {
+        classname: 'bg-danger text-dark',
+        delay: 5000
+      });
+      return;
+    }
+
+    this.loader.show();
+    this.materialTransferService.getMaterialTransferByB2BJobCardId(b2bJobCardId).subscribe({
+      next: (rows: any[]) => {
+        this.loader.hide();
+
+        const dealerState = (this.dealerState || '').trim().toLowerCase();
+        const customerState = (this.selectedJobCard?.partyState || '').trim().toLowerCase();
+        const hasTaxStates = Boolean(dealerState && customerState);
+        const isSameState = hasTaxStates && dealerState === customerState;
+
+        this.partItems = (rows || []).map((row: any) => {
+          const itemId = Number(row.itemId ?? row.ItemId ?? 0);
+          const partCode = row.itemCode ?? row.ItemCode ?? '';
+          const itemMaster = this.partCodeList.find((item: any) =>
+            Number(item.id) === itemId
+            || (item.itemcode || '').trim().toLowerCase() === String(partCode).trim().toLowerCase()
+          );
+          const issueTypeId = Number(row.issueType ?? row.IssueType ?? 0);
+          const issueTypeName = this.IssueType.find(issue => issue.id === issueTypeId)?.name || '';
+          const isZeroAmount = this.isZeroAmountIssueType(issueTypeName);
+          const shouldCarryTransferAmount = issueTypeName.trim().toUpperCase() === 'U/W';
+          const qty = Number(row.quantity ?? row.Quantity ?? 0);
+          const rate = Number(row.itemRate ?? row.ItemRate ?? 0);
+          const discount = Number(row.discountValue ?? row.DiscountValue ?? 0);
+          const taxableAmount = isZeroAmount && !shouldCarryTransferAmount
+            ? 0
+            : Math.max(0, qty * rate - discount);
+          const cgst = Number(row.cgst ?? row.Cgst ?? itemMaster?.cgst ?? 0);
+          const sgst = Number(row.sgst ?? row.Sgst ?? itemMaster?.sgst ?? 0);
+          const igst = Number(row.igst ?? row.Igst ?? itemMaster?.igst ?? 0);
+          const storedIgstAmount = this.getStoredIgstAmount(row);
+          const isChargeableTransfer = !isZeroAmount || shouldCarryTransferAmount;
+          const cgstAmount = this.getStoredTaxAmount(row, 'Cgst')
+            ?? (isChargeableTransfer && hasTaxStates && isSameState
+              ? Number((taxableAmount * cgst / 100).toFixed(2))
+              : 0);
+          const sgstAmount = this.getStoredTaxAmount(row, 'Sgst')
+            ?? (isChargeableTransfer && hasTaxStates && isSameState
+              ? Number((taxableAmount * sgst / 100).toFixed(2))
+              : 0);
+          const igstAmount = storedIgstAmount
+            ?? (isChargeableTransfer && hasTaxStates && !isSameState
+              ? Number((qty * rate * igst / 100).toFixed(2))
+              : 0);
+          const taxAmount = cgstAmount + sgstAmount + igstAmount;
+          const materialTransferId = Number(row.id ?? row.Id ?? 0);
+
+          return {
+            id: 0,
+            materialTransferId,
+            materialId: materialTransferId,
+            itemId: itemId || Number(itemMaster?.id || 0),
+            partItemId: itemId || Number(itemMaster?.id || 0),
+            partCode,
+            partDesc: row.itemDesc ?? row.ItemDesc ?? itemMaster?.itemdesc ?? '',
+            partQty: qty,
+            partRate: rate,
+            partMRP: Number(row.mrp ?? row.Mrp ?? itemMaster?.custprice ?? rate),
+            fscRate: 0,
+            partHsnCode: this.getPartHsnCode(row) || this.getPartHsnCode(itemMaster),
+            discountValue: discount,
+            discount,
+            discountType: 'Value',
+            taxableAmount,
+            taxAmount,
+            netAmount: isChargeableTransfer ? taxableAmount + taxAmount : 0,
+            totalTaxPer: !hasTaxStates ? 0 : isSameState ? cgst + sgst : igst,
+            issuetypeId: issueTypeId,
+            issuetypeName: issueTypeName,
+            cgst: hasTaxStates && isSameState ? cgst : 0,
+            sgst: hasTaxStates && isSameState ? sgst : 0,
+            igst: hasTaxStates && !isSameState ? igst : 0,
+            cgstAmount,
+            sgstAmount,
+            igstAmount,
+            dealerState: this.dealerState,
+            custState: this.selectedJobCard?.partyState,
+            isAutoGenerated: true
+          } as PartItem;
+        });
+
+        this.materialedJobCarDList = [...this.partItems];
+        this.isPartSelected = this.partItems.length > 0;
+        this.isLabourSelected = this.labourItems.length > 0;
+        this.calculateTotals();
+
+        if (this.partItems.length === 0) {
+          this.toaster.show('No material transfer parts found for this B2B job card.', {
+            classname: 'bg-warning text-dark',
+            delay: 5000
+          });
+        }
+      },
+      error: (err) => {
+        this.loader.hide();
+        console.error('Error loading B2B Material Transfer items', err);
+        this.toaster.show('Failed to load B2B Material Transfer parts.', {
+          classname: 'bg-danger text-dark',
+          delay: 5000
+        });
+      }
+    });
   }
   toggleJobDetails() {
     this.showJobDetails = !this.showJobDetails;
@@ -848,47 +1131,44 @@ this.jobCardList = [
         const issueTypeName = issueType?.name || '';
 
         const discount = Number(x.discount || 0);
+        const isZeroAmount = this.isZeroAmountIssueType(issueTypeName);
+        const shouldCarryTransferAmount = issueTypeName.trim().toUpperCase() === 'U/W';
+        const isChargeableTransfer = !isZeroAmount || shouldCarryTransferAmount;
 
         const grossAmount =
           Number(x.partQty || 0) *
           Number(x.partRate || 0);
 
-        const isZeroAmount = this.isZeroAmountIssueType(issueTypeName);
-        const taxableAmount = isZeroAmount ? 0 : grossAmount - discount;
+        const taxableAmount = isChargeableTransfer
+          ? Math.max(0, grossAmount - discount)
+          : 0;
 
-        const cgstAmount =
-          isZeroAmount
+        const cgstAmount = this.getStoredTaxAmount(x, 'Cgst')
+          ?? (isChargeableTransfer
+            ? Number((taxableAmount * Number(x.cgst || 0) / 100).toFixed(2))
+            : 0);
+        const sgstAmount = this.getStoredTaxAmount(x, 'Sgst')
+          ?? (isChargeableTransfer
+            ? Number((taxableAmount * Number(x.sgst || 0) / 100).toFixed(2))
+            : 0);
+
+        const igstAmount = this.getStoredIgstAmount(x)
+          ?? (isZeroAmount
+            && !shouldCarryTransferAmount
             ? 0
-            : Number(x.cgstAmount || 0);
-
-        const sgstAmount =
-          isZeroAmount
-            ? 0
-            : Number(x.sgstAmount || 0);
-
-        // const igstAmount =
-        //   (issueTypeName === 'U/W' || issueTypeName === 'FSC')
-        //     ? 0
-        //     : Number(x.igstAmount || 0);
-
-        // const netAmount =
-        //   taxableAmount +
-        //   cgstAmount +
-        //   sgstAmount +
-        //   igstAmount;
-
-        const igstAmount =
-  isZeroAmount
-    ? 0
-    : Number(x.partRate || 0) * Number(x.igst || 0) / 100;
+            : Number((
+              Number(x.partQty || 0) *
+              Number(x.partRate || 0) *
+              Number(x.igst || 0) / 100
+            ).toFixed(2)));
 
 // const netAmount =
 //   Number(x.partRate || 0) + igstAmount;
   
 const netAmount =
-  isZeroAmount
-    ? 0
-    : Number(x.partRate || 0) + igstAmount;
+  isChargeableTransfer
+    ? taxableAmount + cgstAmount + sgstAmount + igstAmount
+    : 0;
 
     
         return {
@@ -907,10 +1187,7 @@ const netAmount =
           partRate: Number(x.partRate || 0),
           partMRP: Number(x.partMRP || x.mrp || 0),
 
-          partHsnCode:
-            x.partHsnCode ||
-            x.hsncode ||
-            '',
+          partHsnCode: this.getPartHsnCode(x),
 
           // Discount
           discountValue: Number(
@@ -1510,6 +1787,56 @@ const netAmount =
 
     this.showPartDropdown = false;
     this.filteredPartList = [];
+  }
+
+  private getPartHsnCode(item: any): string {
+    const candidates = [
+      item?.partHsnCode,
+      item?.PartHsnCode,
+      item?.partHSNCode,
+      item?.PartHSNCode,
+      item?.hsncode,
+      item?.Hsncode,
+      item?.hsnCode,
+      item?.HsnCode,
+      item?.HSNCode
+    ];
+    const value = candidates.find(candidate =>
+      candidate != null && String(candidate).trim() !== ''
+    );
+
+    return value == null ? '' : String(value).trim();
+  }
+
+  private getIgstAmount(item: any): number {
+    return this.getStoredIgstAmount(item) ?? 0;
+  }
+
+  private getStoredIgstAmount(item: any): number | undefined {
+    return this.getStoredTaxAmount(item, 'Igst');
+  }
+
+  private getStoredTaxAmount(
+    item: any,
+    taxType: 'Cgst' | 'Sgst' | 'Igst'
+  ): number | undefined {
+    const lower = taxType.toLowerCase();
+    const upper = taxType.toUpperCase();
+    const value = [
+      item?.[`${lower}Amount`],
+      item?.[`${taxType}Amount`],
+      item?.[`${upper}Amount`],
+      item?.[`${lower}amount`],
+      item?.[`${taxType}amount`]
+    ].find(candidate => candidate != null && candidate !== '');
+
+    if (value == null) {
+      return undefined;
+    }
+
+    const amount = Number(value);
+
+    return Number.isFinite(amount) ? amount : 0;
   }
 
   // addLabour(): void {
@@ -2335,6 +2662,10 @@ calculateTotals(): void {
       return;
     }
 
+    if (!this.hasValidBillNumber()) {
+      return;
+    }
+
     this.isSaveClicked = true;
     const dealerCode = this.storageService.getDealerCode();
     if (this.selectedCashAccount == null || this.selectedCashAccount == 0) {
@@ -2401,8 +2732,8 @@ calculateTotals(): void {
         amountRecived: this.amountReceived || 0,
 
         isActive: true,
-        isSavedPerforma: true,
-        isSavedInvoice: false,
+        isSavedPerforma: this.selectedJobCard?.jobCardHeader?.jobtype != 1,
+        isSavedInvoice: this.selectedJobCard?.jobCardHeader?.jobtype == 1,
         repairBillStatus: this.selectedJobCard?.jobCardHeader?.jobtype == 1
           ? 'Billed'
           : 'Performa created'
@@ -2712,19 +3043,17 @@ calculateTotals(): void {
             }
           );
 
-          // Open Invoice in New Tab
-          if (res?.repairBillId) {
-
-            window.open(
-              `/repair-bill-invoice/${res.repairBillId}`,
-              '_blank'
-            );
+          const repairBillId = Number(res?.repairBillId ?? res?.RepairBillId ?? 0);
+          if (repairBillId > 0) {
+            this.repairBillId = repairBillId;
+            void this.router.navigate(['/repair-bill-list']);
+          } else {
+            this.toaster.show('Repair Bill was saved, but its ID was not returned.', {
+              classname: 'bg-danger text-dark',
+              delay: 5000
+            });
+            void this.router.navigate(['/repair-bill-list']);
           }
-
-          // Navigate Back To List
-          this.router.navigate([
-            '/repair-bill-list'
-          ]);
         },
 
         // error: (err) => {
@@ -2786,19 +3115,21 @@ calculateTotals(): void {
         // =====================
 
         this.isEditMode = true;
-        this.repairBillId = header.id;
+        this.repairBillId = Number(header.id ?? header.Id ?? 0);
 
         // Header Details
+        this.selectedLocationCode = header.locationCode;
         this.selectedLocation = header.locationCode;
-        this.RepairBillprefix =this.normalizeRepairBillPrefix(header.prefix);
-        this.billNo = header.billNo;
-        this.billNo = header.billNo;
-        this.billType = header.billType;
-        this.selectedJobCard.jobCardCustomer.customerLedgerId = header.customerLedgerId;
-        this.selectedCashAccount = header.cashAccount;
-        this.selectedJobCard.partyName = header.partyName;
-        this.selectedJobCard.partyMobileNo = header.mobileNumber;
-        this.selectedJobCard.partyState = header.partyState;
+        this.setLocationFromValue(header.locationCode);
+        this.RepairBillprefix = this.normalizeRepairBillPrefix(String(header.prefix ?? header.Prefix ?? ''));
+        this.billNo = Number(header.billNo ?? header.BillNo ?? 0);
+        this.billNumberReady = Number.isSafeInteger(this.billNo) && this.billNo > 0;
+        this.billType = header.billType ?? header.BillType;
+        this.selectedJobCard.jobCardCustomer.customerLedgerId = header.customerLedgerId ?? header.CustomerLedgerId;
+        this.selectedCashAccount = header.cashAccount ?? header.CashAccount;
+        this.selectedJobCard.partyName = header.partyName ?? header.PartyName;
+        this.selectedJobCard.partyMobileNo = header.mobileNumber ?? header.MobileNumber;
+        this.selectedJobCard.partyState = header.partyState ?? header.PartyState;
         const b2bJobCardId = header.b2bJobCardId
           ?? header.b2BJobCardId
           ?? header.B2BJobCardId;
@@ -2817,6 +3148,7 @@ calculateTotals(): void {
         this.selectedJobCard.jobCardHeader.vehiclekms = header.vehicleKms;
         this.selectedJobCard.jobCardCustomer.chassisNo = header.chassisNo;
         this.selectedJobCard.jobCardHeader.technician = header.technician;
+        this.selectedJobCard = this.withPartyDetails(this.selectedJobCard);
         this.dealerState = header.dealerState;
         this.b2bTaxStateReady = this.selectedJobCard.recordType === 'B2B'
           && Boolean(String(header.dealerState || '').trim() && String(header.partyState || '').trim());
@@ -2854,10 +3186,10 @@ calculateTotals(): void {
             const partItem: PartItem = {
 
               id: d.id ?? d.Id,
-              materialId: d.materialId || d.materialTransferId,
-              partItemId: d.partItemId || d.itemId,
-              partCode: d.partCode || '',
-              partDesc: d.partDesc || '',
+              materialId: d.materialId || d.materialTransferId || d.MaterialId,
+              partItemId: d.partItemId || d.itemId || d.PartItemId,
+              partCode: d.partCode || d.PartCode || '',
+              partDesc: d.partDesc || d.PartDesc || '',
 
               partQty: Number(d.partQty || 0),
               partRate: Number(d.partRate || 0),
@@ -2889,7 +3221,7 @@ calculateTotals(): void {
               igst: Number(d.igst || d.totalTaxPer || 0),
               cgstAmount: Number(d.cgstAmount || 0),
               sgstAmount: Number(d.sgstAmount || 0),
-              igstAmount: Number(d.igstAmount || 0),
+              igstAmount: this.getIgstAmount(d),
               dealerState: header.dealerState,
               custState: header.partyState
             };
@@ -2966,6 +3298,9 @@ calculateTotals(): void {
         // }
 
         this.loadLabourCodelist();
+        if (!b2bJobCardId && Number(header.jobId) > 0) {
+          this.loadB2CJobCardDetailsForEdit(Number(header.jobId));
+        }
 
         if (!this.isEditMode) {
           this.applyLabourDiscount();
@@ -2992,6 +3327,39 @@ calculateTotals(): void {
 
   }
 
+  private loadB2CJobCardDetailsForEdit(jobCardId: number): void {
+    this.jobCardService.getJobCardById(jobCardId).subscribe({
+      next: (response: any) => {
+        const jobCard = response?.data ?? response;
+        const jobCardHeader = jobCard?.jobCardHeader ?? jobCard?.JobCardHeader ?? {};
+        const jobCardCustomer = jobCard?.jobCardCustomer ?? jobCard?.JobCardCustomer ?? {};
+        this.selectedJobCard = this.withPartyDetails({
+          ...this.selectedJobCard,
+          ...jobCard,
+          jobCardHeader: {
+            ...this.selectedJobCard.jobCardHeader,
+            ...jobCardHeader
+          },
+          jobCardCustomer: {
+            ...this.selectedJobCard.jobCardCustomer,
+            ...jobCardCustomer
+          }
+        });
+        this.chassisNo = this.selectedJobCard.jobCardCustomer?.chassisNo
+          || this.selectedJobCard.jobCardHeader?.chassisno
+          || this.chassisNo;
+        this.loadLabourCodelist();
+      },
+      error: (err) => {
+        console.error('Could not reload the linked B2C job card details for Repair Bill.', err);
+        this.toaster.show('Some job-card customer details could not be reloaded.', {
+          classname: 'bg-warning text-dark',
+          delay: 5000
+        });
+      }
+    });
+  }
+
   updateRepairBill(): void {
     if (this.selectedJobCard?.recordType === 'B2B'
       && (!this.b2bTaxStateReady || !this.dealerState?.trim() || !this.selectedJobCard?.partyState?.trim())) {
@@ -2999,6 +3367,10 @@ calculateTotals(): void {
         classname: 'bg-warning text-dark',
         delay: 7000
       });
+      return;
+    }
+
+    if (!this.hasValidBillNumber(true)) {
       return;
     }
 
@@ -3018,7 +3390,7 @@ calculateTotals(): void {
 
       repairBillheader: {
         id: this.repairBillId,
-        locationCode: this.selectedLocation,
+        locationCode: this.selectedLocationCode || this.selectedLocation,
         dealerCode: dealerCode,
         prefix: this.RepairBillprefix,
         billNo: this.billNo,
@@ -3030,7 +3402,7 @@ calculateTotals(): void {
         // mobileNumber: this.selectedJobCard?.partyMobileNo || '',
         customerLedgerId: this.selectedJobCard?.recordType === 'B2B'
           ? null
-          : this.customerLedgerId || 0,
+          : (Number(this.customerLedgerId) > 0 ? Number(this.customerLedgerId) : null),
 
         jobId: this.selectedJobCard?.recordType === 'B2B'
           ? null
@@ -3317,7 +3689,10 @@ calculateTotals(): void {
 
           console.error(err);
 
-          const message = err?.error?.message || err?.error?.Message || 'Failed to Update Repair Bill';
+          const message = err?.error?.message
+            || err?.error?.Message
+            || err?.error?.Details
+            || 'Failed to Update Repair Bill';
           this.toaster.show(message, {
             classname: 'bg-danger text-dark',
             icons: 'Danger',
@@ -3374,10 +3749,12 @@ calculateTotals(): void {
   }
 
   printPerforma() {
+    if (!this.repairBillId) {
+      Swal.fire('Warning', 'Please save the Performa first.', 'warning');
+      return;
+    }
 
-    this.router.navigate(
-      ['/repair-bill-performa', this.repairBillId]
-    )
+    void this.router.navigate(['/repair-bill-performa', this.repairBillId]);
   }
 
   printInvoice(): void {
@@ -3393,10 +3770,7 @@ calculateTotals(): void {
       return;
     }
 
-    window.open(
-      `/repair-bill-invoice/${this.repairBillId}`,
-      '_blank'
-    );
+    void this.router.navigate(['/repair-bill-invoice', this.repairBillId]);
   }
   formatDate(date: Date): string {
     const year = date.getFullYear();
@@ -3454,7 +3828,7 @@ calculateTotals(): void {
       partRate: this.selectedPartRate || 0,
       partMRP: selectedItem?.custprice || 0,
       fscRate: 0,
-      partHsnCode: selectedItem?.hsncode || '',
+      partHsnCode: this.getPartHsnCode(selectedItem),
       discountValue: this.partdiscount || 0,
       discount: this.partdiscount || 0,
       discountType: this.discountPartType,

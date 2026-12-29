@@ -332,7 +332,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
     if (!this.dealerCode) return;
     this.locationService.getLocationList(this.dealerCode).subscribe({
       next: (data: any[]) => {
-        this.workshops = (data || []).filter(x => x.locareadidNo === 2).map(x => ({ locCode: x.locCode, locName: x.locname || x.locCode }));
+        this.workshops = (data || []).filter(x => Number(x.locareadidNo) === 2).map(x => ({ locCode: x.locCode, locName: x.locname || x.locCode }));
         this.workshopSource = this.workshops.length ? 'DMS' : '';
         this.defaultWorkshop();
       },
@@ -1301,7 +1301,7 @@ export class AddB2BJobcard implements OnInit, OnDestroy {
         customerState: this.f.customerState.trim()
       }));
       this.toaster.show(res?.message || 'B2B Job Card updated.', { classname: 'bg-success text-white', delay: 4000 });
-      this.loadDetail();
+      this.router.navigate(['/b2bjobcards']);
     } catch (e: any) {
       const msg = e instanceof Error && !(e as any).status ? e.message : B2BJobcardService.errorText(e, 'Could not update the B2B job card.');
       this.toaster.show(msg, { classname: 'bg-danger text-white', delay: 6000 });
