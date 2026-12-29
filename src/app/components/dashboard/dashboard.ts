@@ -218,9 +218,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     ]
       .filter((role): role is string => typeof role === 'string')
       .map(role => role.toLowerCase().replace(/[^a-z]/g, ''));
-    const isDealer = roles.some(role => role === 'dealer');
 
-    if (!isDealer) return;
+    if (roles.some(role => role === 'admin' || role === 'superadmin')) return;
 
     const dealerCodes = this.storage.getAllDealerCodes();
     const dealerCode = this.storage.getDealerCode().trim();
@@ -270,11 +269,7 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
 
           return [{ sequenceName, isActive, billingType }];
         });
-        const dealerManagedModules = ModuleTypes.filter(module => {
-          const moduleName = module.moduleName.toLowerCase();
-          return !moduleName.includes('warranty') &&
-            !['free service claim', 'free service claim invoice', 'ffir'].includes(moduleName);
-        });
+        const dealerManagedModules = ModuleTypes.filter(module => !module.isAdmin);
         const missingPages = [...new Set(dealerManagedModules.flatMap(module => {
           const moduleSequences = sequences.filter(sequence =>
             sequence.sequenceName.toLowerCase() === module.name.toLowerCase() && sequence.isActive

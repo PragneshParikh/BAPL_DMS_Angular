@@ -25,7 +25,7 @@
         <input type="date" class="form-control form-control-sm" [(ngModel)]="filter.dateTo">
       </div>
 
-      <div class="col-md-3" style="position:relative">
+      <div class="col-md-3" style="position:relative" *ngIf="isAdmin">
         <label class="form-label">Dealer Name / Code</label>
         <input
           type="text"

@@ -66,12 +66,9 @@ export class PrefixMasterDetails implements OnInit {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
 
-    // if (!this.isSuperAdmin) {
-    //   this.lstModules = ModuleTypes.filter(x => x.isAdmin === false);
-    // }
-    // else {
-    //   this.lstModules = ModuleTypes.filter(x => x.isAdmin === true);
-    // }
+    this.lstModules = ModuleTypes.filter(module =>
+      this.isSuperAdmin ? module.isAdmin : !module.isAdmin
+    );
   }
 
   ngOnInit() {
@@ -220,7 +217,7 @@ export class PrefixMasterDetails implements OnInit {
 
     const module = this.lstModules.filter(x => x.name === this.sequence.moduleName);
 
-    if (module && module[0].isAdmin) return;
+    if (module && module.length > 0 && module[0].isAdmin && !this.isSuperAdmin) return;
 
     if (form.invalid) return;
     if (this.isDuplicate) return;
@@ -367,7 +364,7 @@ export class PrefixMasterDetails implements OnInit {
     const module = this.lstModules.filter(x => x.name === this.sequence.moduleName);
 
     if (module && module.length > 0 && module[0].isAdmin) {
-      return true;
+      return !this.isSuperAdmin;
     }
 
     return false;

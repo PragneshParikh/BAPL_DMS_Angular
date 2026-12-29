@@ -464,6 +464,7 @@ export class AuthenticationService {
         localStorage.removeItem('role');
         localStorage.removeItem('dealerCode');    // FIX: was never cleared on logout
         localStorage.removeItem('locationCode');  // same gap, for the location-login field
+        localStorage.removeItem('employeeLocationCode');
         localStorage.removeItem('locationRoleId'); // same gap, for the location-login role field
  
         this.menuService.resetMenu();

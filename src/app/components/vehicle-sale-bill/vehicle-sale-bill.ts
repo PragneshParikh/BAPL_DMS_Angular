@@ -108,6 +108,7 @@ export class VehicleSaleBill {
 
   onDealerChange(dealerCode: string | null): void {
     this.dealerCode = dealerCode ?? '';
+    this.fetchLocations();
     this.loadData();
   }
 
@@ -254,13 +255,12 @@ export class VehicleSaleBill {
 
   fetchLocations(): void {
     this.isSuperAdmin = this.storageService.getRole()?.toLowerCase() === 'superadmin';
-    let dealerCode: string | null = null;
-    if (!this.isSuperAdmin) {
-      dealerCode = this.storageService.getDealerCode();
-    }
+    const dealerCode = this.isSuperAdmin ? this.dealerCode || null : this.storageService.getDealerCode();
     this.locationService.getLocationDropdownByDealerCode(dealerCode).subscribe({
       next: (res: any[]) => {
-        this.locations = res;
+        this.locations = (res || []).filter((location: any) =>
+          Number(location.locareaidno ?? location.Locareaidno ?? location.locareadidNo) === 1
+        );
       },
       error: (err) => {
         console.error('Error fetching locations', err);

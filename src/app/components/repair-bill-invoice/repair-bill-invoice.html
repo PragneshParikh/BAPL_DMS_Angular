@@ -206,6 +206,16 @@
 
       <tr>
 
+        <th>Invoice Date</th>
+        <td>{{ data.invoiceDate | date:'dd/MM/yyyy' }}</td>
+
+        <th>Job Card Date</th>
+        <td>{{ data.jobInDate | date:'dd/MM/yyyy' }}</td>
+
+      </tr>
+
+      <tr>
+
         <th>Chassis No</th>
         <td>{{ data.chassisNo }}</td>
 
@@ -252,7 +262,7 @@
 
   <!-- Item Table -->
 
-  <table class="table table-bordered table-sm">
+  <table class="table table-bordered table-sm inv-items-table">
 
     <thead>
 
@@ -384,7 +394,7 @@
     HSN Summary
   </h5>
 
-  <table class="table table-bordered table-sm">
+  <table class="table table-bordered table-sm inv-tax-summary">
 
     <thead>
 

@@ -8,14 +8,14 @@
             @if (shortcut.listLink) {
               <div class="process-shortcut-pair" role="group" [attr.aria-label]="shortcut.label">
                 <button type="button" class="process-shortcut process-shortcut-half"
-                  [class.active]="isActiveLink(shortcut.link)"
+                  [class.active]="isActiveShortcut(shortcut)"
                   [attr.aria-label]="'Open ' + shortcut.label"
                   (click)="openShortcut(shortcut)">
                   <span>{{ shortcut.label }}</span>
                 </button>
                 <span class="process-shortcut-divider" aria-hidden="true"></span>
                 <button type="button" class="process-shortcut process-shortcut-half process-shortcut-list-half"
-                  [class.active]="isActiveLink(shortcut.listLink)"
+                  [class.active]="isActiveShortcut(shortcut, true)"
                   [attr.aria-label]="'Open ' + shortcut.label + ' list'"
                   (click)="openListShortcut(shortcut)">
                   <i class="ri-list-check-2" aria-hidden="true"></i>
@@ -24,7 +24,7 @@
               </div>
             } @else {
               <button type="button" class="process-shortcut"
-                [class.active]="isActiveLink(shortcut.link)"
+                [class.active]="isActiveShortcut(shortcut)"
                 [attr.aria-label]="'Open ' + shortcut.label"
                 (click)="openShortcut(shortcut)">
                 <span>{{ shortcut.label }}</span>
@@ -55,7 +55,7 @@
             <div class="process-shortcut-pair process-shortcut-menu-pair"
               role="group" [attr.aria-label]="shortcut.label">
               <button type="button" class="process-shortcut process-shortcut-half"
-                [class.active]="isActiveLink(shortcut.link)"
+                [class.active]="isActiveShortcut(shortcut)"
                 [attr.aria-label]="'Open ' + shortcut.label"
                 (click)="openShortcut(shortcut)">
                 <span>{{ shortcut.label }}</span>
@@ -63,7 +63,7 @@
               <span class="process-shortcut-divider" aria-hidden="true"></span>
               <button type="button"
                 class="process-shortcut process-shortcut-half process-shortcut-list-half"
-                [class.active]="isActiveLink(shortcut.listLink)"
+                [class.active]="isActiveShortcut(shortcut, true)"
                 [attr.aria-label]="'Open ' + shortcut.label + ' list'"
                 (click)="openListShortcut(shortcut)">
                 <i class="ri-list-check-2" aria-hidden="true"></i>
@@ -72,7 +72,7 @@
             </div>
           } @else {
             <button type="button" class="process-shortcut process-shortcut-menu-item"
-              [class.active]="isActiveLink(shortcut.link)"
+              [class.active]="isActiveShortcut(shortcut)"
               [attr.aria-label]="'Open ' + shortcut.label"
               (click)="openShortcut(shortcut)">
               <span>{{ shortcut.label }}</span>

@@ -72,9 +72,10 @@ export class FreeServiceClaim implements OnInit {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
-    if (!this.isSuperAdmin) {
-      this.dealerCode = this.storageService.getDealerCode();
-    }
+    const hasDealerContext = this.storageService.getAllDealerCodes().length > 0;
+    this.dealerCode = hasDealerContext || !this.isSuperAdmin
+      ? this.storageService.getDealerCode()
+      : null;
   }
 
   ngOnInit(): void {
@@ -134,13 +135,16 @@ export class FreeServiceClaim implements OnInit {
     this.loader.show();
     this.locationMasterService.getLocationByDealerCodeAndAreaId(this.dealerCode, 2).subscribe({
       next: (res: any) => {
-        this.locationList = res;
+        const dealerCode = (this.dealerCode || '').trim().toLowerCase();
+        this.locationList = (res || []).filter((location: any) => !dealerCode
+          || String(location?.dealerCode ?? location?.DealerCode ?? '').trim().toLowerCase() === dealerCode);
         this.loader.hide();
 
-        if (!this.isEdit && res && res.length === 1) {
-          this.claimFormData.locationCode = res[0].loccode;
-          this.claimFormData.dealerCode = res[0].dealerCode;
-          this.generateNewClaimNo(res[0].dealerCode);
+        if (!this.isEdit && this.locationList.length === 1) {
+          const location = this.locationList[0];
+          this.claimFormData.locationCode = location.loccode;
+          this.claimFormData.dealerCode = location.dealerCode ?? location.DealerCode;
+          this.generateNewClaimNo(this.claimFormData.dealerCode);
         }
       },
       error: (err) => {

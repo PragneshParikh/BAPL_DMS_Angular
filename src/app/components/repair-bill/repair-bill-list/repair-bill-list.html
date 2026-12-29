@@ -125,7 +125,9 @@
                                 (click)="deleteRepairbill(item.id)" [disabled]="!this.isSuperAdmin">
                                 <i class="ri-delete-bin-fill fs-12"></i>
                             </button>
-                            <button *ngIf="canDownload" class="btn btn-sm btn-soft-success" [ngbTooltip]="'Download Invoice'"
+                            <button *ngIf="canDownload" class="btn btn-sm btn-soft-success"
+                                [ngbTooltip]="item.repairBillStatus === 'Billed' && item.billNo > 0 ? 'Download Invoice' : 'Invoice is available after a valid bill number is assigned and saved as invoice'"
+                                [disabled]="item.repairBillStatus !== 'Billed' || item.billNo <= 0"
                                 (click)="printInvoice(item); $event.stopPropagation()">
                                 <i class="ri-file-download-line fs-12"></i>
                             </button>
@@ -134,7 +136,7 @@
 
                         <td>{{ ((page - 1) * pageSize) + i + 1 }}</td>
                         <td>{{ item.billNo }}</td>
-                        <td>{{ item.createdDate | date:'dd-MM-yyyy' }}</td>
+                        <td>{{ item.createdDate | date:'dd-MM-yyyy':'UTC' }}</td>
                         <td>{{ item.partyName }}</td>
                         <td>{{ item.registrationNo }}</td>
                         <td>{{ item.chassisNumber }}</td>

@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LocationDetailModel, UpdateLocationDetail } from '../../ViewModels/models/LocationDetailModel';
 import { LocationMenuAccessResponse } from '../../ViewModels/models/LocationMenuAccessModel';
+import { StorageService } from './storage';
+import { map } from 'rxjs/operators';
 
 
 @Injectable({
@@ -12,7 +14,7 @@ import { LocationMenuAccessResponse } from '../../ViewModels/models/LocationMenu
 export class LocationMasterService {
   protected baseUrl = environment.apiUrl;
 
-  constructor(private httpClient: HttpClient) { }
+  constructor(private httpClient: HttpClient, private storage: StorageService) { }
 
   getAllLocationMaster(): Observable<any> {
     return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetAllLocationMaster`);
@@ -23,12 +25,14 @@ export class LocationMasterService {
   }
 
   getLocationByDealerCode(dealerCode: string): Observable<any> {
-    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationByDealerCode/${dealerCode}`);
+    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationByDealerCode/${dealerCode}`)
+      .pipe(map(response => this.scopeLocationResponse(response)));
   }
 
 
   getAllLocationByDealerCode(dealerCode: string): Observable<any> {
-    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetAllLocationByDealerCode/${dealerCode}`);
+    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetAllLocationByDealerCode/${dealerCode}`)
+      .pipe(map(response => this.scopeLocationResponse(response)));
   }
   
   getLocationDropdownByDealerCode(dealerCode: string | null): Observable<any> {
@@ -36,15 +40,18 @@ export class LocationMasterService {
     if (dealerCode) {
       params = params.set('dealerCode', dealerCode);
     }
-    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationDropdownByDealerCode`, { params });
+    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationDropdownByDealerCode`, { params })
+      .pipe(map(response => this.scopeLocationResponse(response)));
   }
 
   getLocationByDealerCodeAndAreaId(dealerCode: string, areaId: number): Observable<any> {
-    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationByDealerByAreaId?dealerCode=${dealerCode}&areaId=${areaId}`);
+    return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationByDealerByAreaId?dealerCode=${dealerCode}&areaId=${areaId}`)
+      .pipe(map(response => this.scopeLocationResponse(response)));
   }
 
   getLocationList(dealerCode: string): Observable<any> {
-    return this.httpClient.get(`${this.baseUrl}/LocationMaster/GetLocationTypeWiseNameByDealerCode?dealerCode=${dealerCode}`);
+    return this.httpClient.get(`${this.baseUrl}/LocationMaster/GetLocationTypeWiseNameByDealerCode?dealerCode=${dealerCode}`)
+      .pipe(map(response => this.scopeLocationResponse(response)));
   }
 
   GetDealerPrimaryLocationByAreaId(areaId: number, locCode: string, dealerCode?: string): Observable<any> {
@@ -98,5 +105,42 @@ getDetail(id: number): Observable<LocationDetailModel> {
   formData.append('file', file);
   return this.httpClient.post<any>(`${this.baseUrl}/LocationMaster/ImportLocationMasterExcel`, formData);
 }
+
+    private scopeLocationResponse(response: any): any {
+      const role = (this.storage.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
+      if (role === 'admin' || role === 'superadmin') {
+        return response;
+      }
+
+      const dealerCode = (this.storage.getDealerCode() || '').trim().toLowerCase();
+      const locationCode = (this.storage.getLoginLocationCode() || '').trim().toLowerCase();
+      if (!dealerCode && !locationCode) {
+        return response;
+      }
+
+      const filterRows = (rows: any[]): any[] => rows.filter((row: any) => {
+        const rowDealer = String(
+          row?.dealerCode ?? row?.DealerCode ?? row?.dealercode ?? row?.Dealercode ?? ''
+        ).trim().toLowerCase();
+        const rowLocation = String(
+          row?.loccode ?? row?.Loccode ?? row?.locCode ?? row?.locationCode ?? row?.LocationCode ?? ''
+        ).trim().toLowerCase();
+
+        const dealerMatches = !dealerCode || rowDealer === dealerCode;
+        const locationMatches = !locationCode || rowLocation === locationCode;
+        return dealerMatches && locationMatches;
+      });
+
+      if (Array.isArray(response)) {
+        return filterRows(response);
+      }
+      if (Array.isArray(response?.data)) {
+        return { ...response, data: filterRows(response.data) };
+      }
+      if (Array.isArray(response?.Data)) {
+        return { ...response, Data: filterRows(response.Data) };
+      }
+      return response;
+    }
 
 }

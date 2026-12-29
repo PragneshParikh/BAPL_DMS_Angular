@@ -75,7 +75,9 @@ let dealerCode = '';
     this.locationMasterService.getLocationList(dealerCode)
       .subscribe({
         next: (data) => {
-          this.locationList = data;
+          this.locationList = (data || []).filter((location: any) =>
+            Number(location.locareadidNo ?? location.locAreaIdNo ?? location.locareaidno) === 1
+          );
         }
       });
   }

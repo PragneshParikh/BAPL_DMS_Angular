@@ -156,7 +156,7 @@ export class AddVehicleStockTransfer implements OnInit {
     }
     this.locationMasterService.getLocationList(dealerCode).subscribe({
       next: (data) => {
-        this.locationList = data.filter(x => x.locareadidNo === 1);
+        this.locationList = data.filter(x => Number(x.locareadidNo) === 1);
         this.filteredIssuingLocationList = this.locationList;
         this.filteredReceivingLocationList = this.locationList;
       }

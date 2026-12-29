@@ -63,6 +63,11 @@
                     <label class="form-label">Bill No.</label>
                     <input type="text" class="form-control form-control-sm bg-light text-muted" [value]="billNo"
                         readonly>
+                    <small *ngIf="!billNumberReady" class="text-danger">
+                        {{ isEditMode
+                            ? 'No bill number is saved; Save As Invoice will assign the next configured number.'
+                            : 'Valid bill number not loaded; saving is unavailable.' }}
+                    </small>
                 </div>
 
                 <div class="col-md-2">
@@ -688,24 +693,8 @@
                                 </td>
                                 <td>{{item.cgstAmount | number:'1.2-2'}}</td>
                                 <td>{{item.sgstAmount | number:'1.2-2'}}</td>
-                                <td>
-                                    {{
-                                    item.issuetypeName === 'U/W'
-                                    ? 0.00
-                                    : item.issuetypeName === 'FSC'
-                                    ? 0.00
-                                    : item.issuetypeName === 'FOC'
-                                    ? 0.00
-                                    : item.igstAmount | number:'1.2-2'
-                                    }}
-                                </td>
-                                <td>{{item.issuetypeName === 'U/W'
-                                    ? 0.00
-                                    : item.issuetypeName === 'FSC'
-                                    ? 0.00
-                                    : item.issuetypeName === 'FOC'
-                                    ? 0.00
-                                    : item.netAmount | number:'1.2-2'}}</td>
+                                <td>{{item.igstAmount | number:'1.2-2'}}</td>
+                                <td>{{item.netAmount | number:'1.2-2'}}</td>
                                 <td>{{item.issuetypeName}}</td>
                                 <td>
                                     {{
@@ -850,12 +839,12 @@
                         Dealer and customer states are required before saving this B2B Repair Bill.
                     </span>
                     <button *ngIf="!isEditMode && selectedJobCard?.jobCardHeader?.jobtype != 1 && canCreate"
-                        class="btn btn-primary btn-sm" (click)="saveRepairBill()">
+                        class="btn btn-primary btn-sm" [disabled]="!billNumberReady" (click)="saveRepairBill()">
                         <i class="ri-save-line"></i> Save As Performa
                     </button>
                     <button class="btn btn-primary btn-sm"
                         *ngIf="(!isEditMode && canCreate) || (isEditMode && canEdit)"
-                        [disabled]="selectedJobCard?.jobCardHeader?.jobtype != 1 && (!isEditMode || repairBillStatus === 'Billed')"
+                        [disabled]="(!billNumberReady && !isEditMode) || (billNumberReady && selectedJobCard?.jobCardHeader?.jobtype != 1 && (!isEditMode || repairBillStatus === 'Billed'))"
                         (click)="saveOrUpdateRepairBill()">
                         <i class="ri-save-line"></i> Save As Invoice
                     </button>

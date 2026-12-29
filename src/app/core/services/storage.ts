@@ -54,16 +54,33 @@ export class StorageService {
         // the profile menu (default: the first mapped dealer). Report dealer dropdowns still offer every mapped dealer.
         const all = this.getAllDealerCodes();
         if (all.length > 1) return this.getWorkingDealer();
-        // Try explicit dealerCode first, fall back to userName
-        return localStorage.getItem('dealerCode')
-            ?? this.getUser()?.userName
-            ?? '';
+        const storedDealerCode = (localStorage.getItem('dealerCode') || '').trim();
+        if (storedDealerCode) return storedDealerCode;
+
+        const user = this.getUser();
+        return String(user?.dealerCode ?? user?.DealerCode ?? user?.userName ?? '').trim();
+    }
+
+    getLoginLocationCode(): string {
+        const user = this.getUser();
+        const userLocation = String(
+            user?.employeeLocationCode ??
+            user?.locationCode ??
+            user?.LocationCode ??
+            localStorage.getItem('employeeLocationCode') ??
+            ''
+        ).trim();
+        return userLocation || (localStorage.getItem('locationCode') || '').trim();
     }
 
     /** every dealer code this login is mapped to (one for a dealer, many for a BG employee) */
     getAllDealerCodes(): string[] {
-        const raw = localStorage.getItem('dealerCode') || '';
-        return raw.split(',').map(c => c.trim()).filter(c => !!c);
+        const user = this.getUser();
+        const raw = localStorage.getItem('dealerCode')
+            || user?.dealerCode
+            || user?.DealerCode
+            || '';
+        return String(raw).split(',').map(c => c.trim()).filter(c => !!c);
     }
 
     isMultiDealer(): boolean {
@@ -125,7 +142,11 @@ export class StorageService {
 
     isDealerEmployeeLogin(): boolean {
         const normalizedRole = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
-        return normalizedRole === 'employee' && !this.getUser()?.bgEmployeeCode;
+        const user = this.getUser();
+        return !user?.bgEmployeeCode &&
+            (normalizedRole === 'employee' ||
+             user?.isMagnemiteDealerEmployee === true ||
+             !!user?.employeeCode);
     }
 
     isMagnemiteDealerLogin(): boolean {

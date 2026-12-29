@@ -328,12 +328,16 @@ searchOrders(): void {
   }
 
   private loadLocations(): void {
-    const dealerCode = (this.storageService.getDealerCode() || '').trim().toLowerCase();
-    this.localPartsService.getWorkshopLocations().subscribe({
+    const hasDealerContext = this.storageService.getAllDealerCodes().length > 0;
+    const dealerCode = hasDealerContext
+      ? this.storageService.getDealerCode().trim().toLowerCase()
+      : '';
+    this.localPartsService.getWorkshopLocations(this.storageService.getDealerCode()).subscribe({
       next: (locations: LocalPartsLocation[]) => {
         this.locationList = (locations || [])
-          .filter(location => this.isAdminOrSuperAdmin
-            || (location.dealerCode || '').trim().toLowerCase() === dealerCode)
+          .filter(location => dealerCode
+            ? (location.dealerCode || '').trim().toLowerCase() === dealerCode
+            : this.isAdminOrSuperAdmin)
           .map(location => ({
             loccode: location.locationCode,
             locname: location.locationName,

@@ -23,6 +23,7 @@ import { MenuAccessService } from '../../../core/services/menu-access.service';
 import { Server } from 'http';
 import { B2BJobcardService } from '../../b2b-jobcard/services/b2b-jobcard.service';
 import { DealerService } from '../../../core/services/dealer-service';
+import { forkJoin } from 'rxjs';
 
 @Component({
   selector: 'app-material-transfer-detail',
@@ -157,7 +158,7 @@ export class MaterialTransferDetail implements OnInit {
     this.router.params.subscribe(params => {
 
       const encClaim = params['id'];
-      if (encClaim === 'add') {
+      if (!encClaim || encClaim === 'add') {
         this.jobId = 0;
         this.isEdit = false;
         return;
@@ -169,6 +170,7 @@ export class MaterialTransferDetail implements OnInit {
 
       if (this.jobId && this.jobId !== 0) {
         this.isEdit = true;
+        this.getMaterialTransferList(this.jobId, null);
         this.getJobCardById(this.jobId);
         this.getJobCardStatus(this.jobId);
       }
@@ -178,13 +180,13 @@ export class MaterialTransferDetail implements OnInit {
 
   ngOnInit() {
     this.getLocationList(this.dealerCode, 2);
-    this.getMaterialTransferList(this.jobId, null);
   }
 
   getItemList(jobDetails: any) {
     this.loader.show();
 
-    this.itemmasterService.fetchItemsByHsnTaxAndGroupId(1, jobDetails.dealerCode).subscribe({
+    const dealerLocation = jobDetails.serviceLocationCode || jobDetails.serviceloc || this.formData.location;
+    this.itemmasterService.fetchItemsByHsnTaxAndGroupId(1, jobDetails.dealerCode, dealerLocation).subscribe({
       next: (res) => {
         this.loader.hide();
         // Exclude EW (EBW) parts — they belong to the EBW Invoice flow, not Material Transfer
@@ -205,12 +207,13 @@ export class MaterialTransferDetail implements OnInit {
     this.loader.show();
     this.locationService.getLocationByDealerCodeAndAreaId(dealerCode, areaId).subscribe({
       next: (result) => {
-        this.lstLocation = result;
+        this.lstLocation = result || [];
+        this.loader.hide();
       },
       error: (err) => {
         this.loader.hide();
         console.error(err);
-        this.toast.show('Failed to load items. Please try again later.', { classname: 'bg-danger text-light' });
+        this.toast.show('Failed to load locations. Please try again later.', { classname: 'bg-danger text-light' });
       }
     })
   }
@@ -295,63 +298,40 @@ export class MaterialTransferDetail implements OnInit {
     const lstModified: any[] = this.items.filter(x => x.status === "Modified");
     const lstDeleted: number[] = this.items.filter(x => x.status === "Deleted").map(x => x.id);
 
-    if (lstAdded.length > 0) {
-      this.loader.show();
-      this.materialTransferService.insert(lstAdded).subscribe({
-        next: (result) => {
-          this.loader.hide();
-          this.toast.show("Record inserted sucessfully.", { classname: 'bg-success text-white', delay: 5000 });
-          this.route.navigate(['/material-transfer']);
-        },
-        error: (err) => {
-          this.loader.hide();
-          console.error(err);
-          const responseMessage = typeof err?.error === 'string'
-            ? err.error
-            : err?.error?.message || err?.error?.detail;
-          this.toast.show(responseMessage || 'Material Transfer could not be saved. Please try again later.', {
-            classname: 'bg-danger text-light',
-            delay: 7000
-          });
-        }
-      })
+    const requests = [];
+    if (lstAdded.length > 0) requests.push(this.materialTransferService.insert(lstAdded));
+    if (lstModified.length > 0) requests.push(this.materialTransferService.update(lstModified));
+    if (lstDeleted.length > 0) requests.push(this.materialTransferService.delete(lstDeleted));
+    if (requests.length === 0) {
+      this.toast.show('There are no Material Transfer changes to save.', {
+        classname: 'bg-info text-dark',
+        delay: 4000
+      });
+      return;
     }
 
-    if (lstModified.length > 0) {
-      this.loader.show();
-      this.materialTransferService.update(lstModified).subscribe({
-        next: (result) => {
-          this.loader.hide();
-          this.toast.show("Record inserted sucessfully.", {
-            classname: 'bg-success text-white',
-            delay: 5000
-          });
-        },
-        error: (err) => {
-          this.loader.hide();
-          console.error(err);
-          this.toast.show('Failed to load items. Please try again later.', {
-            classname: 'bg-danger text-light',
-            delay: 5000
-          });
-        }
-      })
-    }
-
-    if (lstDeleted.length > 0) {
-      this.loader.show();
-      this.materialTransferService.delete(lstDeleted).subscribe({
-        next: (result) => {
-          this.loader.hide();
-          this.toast.show("Record updated sucessfully.", { classname: 'bg-success text-white', delay: 5000 });
-        },
-        error: (err) => {
-          this.loader.hide();
-          console.error(err);
-          this.toast.show('Failed to load items. Please try again later.', { classname: 'bg-danger text-light', delay: 5000 });
-        }
-      })
-    }
+    this.loader.show();
+    forkJoin(requests).subscribe({
+      next: () => {
+        this.loader.hide();
+        this.toast.show('Material Transfer saved successfully.', {
+          classname: 'bg-success text-white',
+          delay: 5000
+        });
+        void this.route.navigate(['/material-transfer']);
+      },
+      error: (err) => {
+        this.loader.hide();
+        console.error('Failed to save Material Transfer changes.', err);
+        const responseMessage = typeof err?.error === 'string'
+          ? err.error
+          : err?.error?.message || err?.error?.detail;
+        this.toast.show(responseMessage || 'Material Transfer could not be saved. Please try again later.', {
+          classname: 'bg-danger text-light',
+          delay: 7000
+        });
+      }
+    });
   }
 
   backToList() {
@@ -606,7 +586,6 @@ export class MaterialTransferDetail implements OnInit {
             this.isEdit = false;
             this.getMaterialTransferList(0, result.jobDetail.dealerCode);
             this.getLocationList(result.jobDetail.dealerCode, 2);
-            this.getItemList(result.jobDetail);
             this.b2bJobcardService.getById(result.jobDetail.id).subscribe({
               next: (detail) => {
                 this.formData = {
@@ -618,6 +597,7 @@ export class MaterialTransferDetail implements OnInit {
                   location: detail.serviceLocationCode || '',
                   isSameLocation: false
                 };
+                this.getItemList(detail);
                 this.dealerService.getByDealerCode(detail.dealerCode || result.jobDetail.dealerCode).subscribe({
                   next: (dealerResult: any) => {
                     const dealerState = String(dealerResult?.data?.state || '').trim().toLowerCase();
@@ -655,7 +635,6 @@ export class MaterialTransferDetail implements OnInit {
             this.getJobCardById(this.jobId);
             this.getLocationList(result.jobDetail.dealerCode, 2);
             this.getJobCardStatus(this.jobId);
-            this.getItemList(result.jobDetail);
           }
         }
       },

@@ -12,6 +12,7 @@ export interface DesignationModel {
   abbreviation?: string | null;   // was designationCode
   designationName: string;
   departmentId?: number | null;
+  departmentName?: string | null;
   applicableTo: DesignationApplicability;
   isActive: boolean;
   createdBy?: string | null;

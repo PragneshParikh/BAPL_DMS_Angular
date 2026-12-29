@@ -217,10 +217,47 @@ export class PartsPo implements OnInit {
 }
   loadShowroomLocations() {
     this.loader.show();
-    this.locationService.getLocationByDealerCodeAndAreaId(this.dealerCode, 2).subscribe({
+    const selectedModule = (this.storageService.getSelectedModule() || '').toLowerCase();
+    const areaId = selectedModule.includes('workshop') ? 2 : 1;
+    this.locationService.getLocationByDealerCodeAndAreaId(this.dealerCode, areaId).subscribe({
       next: (res: any) => {
         this.loader.hide();
-        this.locationList = res;
+        this.locationList = (res?.data || res?.Data || res || [])
+          .map((location: any) => ({
+            ...location,
+            loccode: location.loccode ?? location.Loccode ?? location.locationCode ?? location.LocationCode,
+            locname: location.locname ?? location.Locname ?? location.locationName ?? location.LocationName,
+            dealercode: location.dealercode ?? location.Dealercode ?? location.dealerCode ?? location.DealerCode
+          }))
+          .filter((location: any) =>
+            areaId !== 2 || /W\d*$/i.test(String(location.loccode || '').trim())
+          );
+        if (this.storageService.isDealerEmployeeLogin()) {
+          const loginLocationCode = this.storageService.getLoginLocationCode();
+          if (!loginLocationCode) {
+            this.toaster.show('No location is assigned to this dealer employee login.', {
+              classname: 'bg-warning text-dark',
+              delay: 5000
+            });
+            return;
+          }
+          const assignedLocation = this.locationList.find(
+            (location: any) => String(location.loccode).trim().toLowerCase() ===
+              loginLocationCode.toLowerCase()
+          );
+          if (assignedLocation) {
+            this.locationList = [assignedLocation];
+            this.partsPOData.selectedLocation = assignedLocation.loccode;
+            const dealerCode = this.getDealerCodeFromLocation(assignedLocation);
+            this.generateNewOrderNo(dealerCode);
+            this.getItemList();
+          } else {
+            this.toaster.show('Assigned location was not found in the dealer location list.', {
+              classname: 'bg-warning text-dark',
+              delay: 5000
+            });
+          }
+        }
         if (this.approvalMode && this.partsPOData.selectedLocation) {
           const savedLocation = this.partsPOData.selectedLocation;
           const currentLocation = this.locationList.find(
@@ -821,7 +858,7 @@ export class PartsPo implements OnInit {
       const taxableAmount = Number(selectedItem.dlrprice || 0) * qty;
       const cgstRate = Number(this.currentItem.cgst || 0);
       const sgstRate = Number(this.currentItem.sgst || 0);
-      const igstRate = Number(this.currentItem.igst || cgstRate + sgstRate);
+      const igstRate = cgstRate + sgstRate;
       const sellerParty = this.ledgerList.find(l => l.ledgerCode === this.partsPOData.partyName);
       const buyerParty = this.locationList.find(l => l.loccode === this.partsPOData.selectedLocation);
 

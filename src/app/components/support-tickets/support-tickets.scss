@@ -54,7 +54,7 @@
 .support-ticket-admin-table {
   table-layout: auto;
   width: 100%;
-  min-width: 1370px;
+  min-width: 1430px;
   font-size: .85rem;
 
   th,
@@ -80,6 +80,19 @@
   td:nth-child(7) {
     overflow-wrap: anywhere;
   }
+}
+
+.support-ticket-serial {
+  width: 58px;
+  min-width: 58px;
+  text-align: center;
+}
+
+.support-ticket-export-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 1.1rem;
 }
 
 .support-ticket-number-cell {
