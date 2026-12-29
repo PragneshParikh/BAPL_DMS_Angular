@@ -35,6 +35,14 @@ import { JobcardServiceHistoryLookupService, ShHistoryCard, ShScope, ShSuggestio
 import { ModewiseServiceScheduleService } from '../../../../core/services/modewise-servicescheduleservice';
 import { Form22MasterService } from '../../../../core/services/form22masterservice';
 // import { VehicleOcrService, OcrCandidate, extractCandidates, editDistance, isConfident, VoteTracker } from '../../../../core/services/vehicle-ocr.service';   // 24.11.2026 OCR disabled
+
+function toLocalDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 @Component({
   selector: 'app-job-card-add-form',
   standalone: true,
@@ -83,11 +91,11 @@ export class JobCardAddForm {
   registerNo = '';
   vehicleKms: number = 0;
   jobPrefix: string = '';
-  jobInDate: any = new Date().toISOString().split('T')[0];
+  jobInDate: any = toLocalDateInputValue(new Date());
   jobInTime: any = this.getCurrentTime();
   jobNo: number = 0;
   manualJobNo: number = 0;
-  estDelDate: any = new Date().toISOString().split('T')[0];
+  estDelDate: any = toLocalDateInputValue(new Date());
   estDelTime: string = this.getCurrentTime();
   supervisor: '';
   technician: '';
@@ -275,7 +283,6 @@ export class JobCardAddForm {
     this.loadPrefix();
     this.fetchLocations();
     this.loadJobTypes();
-    this.loadChassisList();
     this.loadJobSorces();
     this.loadGroupMaster();
     this.loadComplaintMaster();
@@ -340,9 +347,26 @@ export class JobCardAddForm {
         } else {
           this.dealerCode = null;
         }
-        this.locations = data.filter(x => x.locareadidNo === 2);
         const codeOf = (location: any) =>
-          String(location.locCode ?? location.loccode ?? '');
+          String(location.locCode ?? location.loccode ?? location.LocationCode ?? '');
+        const loginLocationCode = this.storageService.getLoginLocationCode().trim().toLowerCase();
+        const workingDealerCode = (this.dealerCode || '').trim().toLowerCase();
+        this.locations = (data || [])
+          .map((location: any) => ({
+            ...location,
+            locCode: codeOf(location),
+            locname: location.locname ?? location.Locname ?? location.locationName ?? '',
+            dealerCode: location.dealerCode ?? location.DealerCode ?? location.dealercode ?? location.Dealercode ?? ''
+          }))
+          .filter((location: any) =>
+            Number(location.locareadidNo ?? location.locareaidno ?? location.Locareaidno) === 2 &&
+            /W\d*$/i.test(codeOf(location)) &&
+            (this.isSuperAdmin || !workingDealerCode ||
+              (location.dealerCode
+                ? String(location.dealerCode).trim().toLowerCase() === workingDealerCode
+                : codeOf(location).trim().toLowerCase().startsWith(workingDealerCode))) &&
+            (!loginLocationCode || codeOf(location).trim().toLowerCase() === loginLocationCode)
+          );
         const defaultLocationCode = this.locations[0] ? codeOf(this.locations[0]) : '';
 
         if (!this.isEditMode && !this.selectedLocation) {
@@ -1406,6 +1430,12 @@ async searchGlobalChassis() {
 
   const s: any = this.chassisList?.find(x => x.chassisNumber == chassis);
   if (s) {
+    this.customerObj.customerEmail = this.customerObj.customerEmail
+      || s.customerEmail
+      || s.CustomerEmail
+      || s.email
+      || s.Email
+      || '';
     this.odoReading = s.odoReading;
     this.duration = s.duration;
     this.durationType = s.durationType;
@@ -1606,14 +1636,21 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
     this.chassisLoading = false;
     this.filterChassis();
   } else {
+  const chassisLookup = isEdit
+    ? this.chassiseditData?.jobCardHeader?.chassisno
+    : this.fromEstimateData?.chassisNo;
   this.chassisLoading = true;
   this.jobCardService
-    .getAllInspectedChassis(this.dealerCode, this.selectedJobtype)
+    .getAllInspectedChassis(this.dealerCode, this.selectedJobtype, chassisLookup)
     .subscribe({
       next: res => {
         this.chassisList = res || [];
         this.chassisLoading = false;
         this.filterChassis();   
+
+        if (isEdit) {
+          this.fillEditModeDetails();
+        }
 
         if (!isEdit && isFromEstimate && this.fromEstimateData?.chassisNo) {
           const match = this.chassisList.find(
@@ -2194,7 +2231,7 @@ onChassisInputEnter(event: Event) {
     dateTime.setMinutes(dateTime.getMinutes() + 30);
 
     // Date
-    this.estDelDate = dateTime.toISOString().split('T')[0];
+    this.estDelDate = toLocalDateInputValue(dateTime);
 
     // Time
     this.estDelTime = dateTime.toTimeString().substring(0, 5);
@@ -2617,7 +2654,12 @@ onChassisInputEnter(event: Event) {
       customerName: data.jobCardCustomer?.customerName || '',
       customerMobile: data.jobCardCustomer?.customerMobile || '',
       customerAltMobile: data.jobCardCustomer?.customerAltMobile || '',
-      customerEmail: data.jobCardCustomer?.customerEmail || data.jobCardCustomer?.email || '',
+      customerEmail: data.jobCardCustomer?.customerEmail
+        || data.jobCardCustomer?.email
+        || data.jobCardCustomer?.Email
+        || data.customerEmail
+        || data.CustomerEmail
+        || '',
         address1: data.jobCardCustomer?.address1 || '',
         address2: data.jobCardCustomer?.address2 || '',
         city: data.jobCardCustomer?.city || '',

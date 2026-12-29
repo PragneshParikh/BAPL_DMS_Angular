@@ -512,6 +512,7 @@ export class AddReceiptEntry implements OnInit, OnDestroy {
           const dealerLocation = isAdmin
             ? data.filter(p => Number(p.locareaidno ?? p.Locareaidno ?? p.locareadidNo) === 1)
             : data.filter(p =>
+                Number(p.locareaidno ?? p.Locareaidno ?? p.locareadidNo) === 1 &&
                 String(p.dealercode ?? p.Dealercode ?? '').trim().toUpperCase() === dealerCode.toUpperCase() &&
                 normalize(p.locname ?? p.Locname) === normalize(dealerName)
               ).slice(0, 1);

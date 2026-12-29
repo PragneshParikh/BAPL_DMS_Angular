@@ -41,16 +41,12 @@ export class StockBillListComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-
-
     const role = this.storageService
       .getRole()
       .trim()
       .toLowerCase()
       .replace(/[\s_-]/g, '');
-
     this.isAdmin = role === 'admin' || role === 'superadmin';
-
     this.dealerCode = this.storageService.getDealerCode();
 
     const dateRange = getDefaultDateRange();
@@ -62,24 +58,65 @@ export class StockBillListComponent implements OnInit {
   }
 
   loadLocations(): void {
-
     this.loader.show();
 
-    const locationRequest = this.isAdmin
-      ? this.locationMasterService.getAllLocationMaster()
-      : this.locationMasterService.getLocationByDealerCode(this.dealerCode);
+    const allowedDealerCodes = this.dealerCode
+      .split(',')
+      .map(code => code.trim().toLowerCase())
+      .filter(Boolean);
+    const locationRequest = !this.isAdmin && allowedDealerCodes.length === 1
+      ? this.locationMasterService.getLocationByDealerCode(this.dealerCode.trim())
+      : this.locationMasterService.getAllLocationMaster();
 
     locationRequest.subscribe({
       next: (res: any) => {
-
         this.loader.hide();
 
         const responseLocations = Array.isArray(res)
           ? res
-          : res?.data;
+          : res?.data ?? res?.Data;
+        if (!Array.isArray(responseLocations)) {
+          console.error('Unexpected location response.', res);
+          this.toast.show('Unable to read the location list.', {
+            classname: 'bg-danger text-light',
+            delay: 5000
+          });
+          return;
+        }
 
-       this.locationList = (responseLocations || [])
-    .filter((location: any) => Number(location.locareaidno) === 2);
+        const loginLocationCode = this.storageService.getLoginLocationCode().trim().toLowerCase();
+        const mustFilterDealerCodes = !this.isAdmin && allowedDealerCodes.length > 1;
+
+        this.locationList = (responseLocations || [])
+          .map((location: any) => ({
+            ...location,
+            loccode: location.loccode ?? location.Loccode ?? location.locCode ?? location.LocationCode,
+            locname: location.locname ?? location.Locname ?? location.locationName ?? location.LocationName,
+            dealerCode: location.dealerCode ?? location.DealerCode ?? location.dealercode ?? location.Dealercode,
+            locareaidno: location.locareaidno ?? location.Locareaidno ?? location.locAreaIdNo
+          }))
+          .filter((location: any) => {
+            const locationCode = String(location.loccode || '').trim();
+            const locationDealerCode = String(location.dealerCode || '').trim().toLowerCase();
+            const dealerMatches = this.isAdmin || !allowedDealerCodes.length ||
+              (locationDealerCode
+                ? allowedDealerCodes.includes(locationDealerCode)
+                : !mustFilterDealerCodes);
+
+            return Number(location.locareaidno) === 2 &&
+              /W\d*$/i.test(locationCode) &&
+              dealerMatches &&
+            (this.isAdmin || !loginLocationCode || locationCode.toLowerCase() === loginLocationCode);
+          });
+
+        const defaultLocation = this.locationList.find(location =>
+          String(location.loccode).trim().toLowerCase() === loginLocationCode
+        ) ?? (!this.isAdmin || this.locationList.length === 1 ? this.locationList[0] : null);
+
+        if (defaultLocation) {
+          this.selectedLocation = defaultLocation.loccode;
+          this.search();
+        }
 
       },
       error: (err: any) => {
@@ -192,6 +229,10 @@ export class StockBillListComponent implements OnInit {
       }
     );
 
+  }
+
+  goToMainPage(): void {
+    this.router.navigate(['/stock-adjustment']);
   }
 
 

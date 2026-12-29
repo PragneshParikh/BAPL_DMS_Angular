@@ -21,6 +21,16 @@ describe('RepairBill', () => {
     expect(component).toBeTruthy();
   });
 
+  it('defaults job search dates to the first and last day of the current month', () => {
+    const today = new Date();
+    const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    const formatDate = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+    expect(component.searchModel.fromDate).toBe(formatDate(new Date(today.getFullYear(), today.getMonth(), 1)));
+    expect(component.searchModel.toDate).toBe(formatDate(monthEnd));
+  });
+
   it('searches, selects, and adds a part from the item master list', () => {
     const part = {
       id: 21,

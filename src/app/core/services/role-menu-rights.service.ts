@@ -18,6 +18,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { DesignationModel } from '../../ViewModels/models/DesignationModel';
 
 export interface RoleSubMenuRight {
   subMenuId: number;
@@ -48,12 +49,22 @@ export interface RoleEmployee {
   employeeCode?: string | null;
   name: string;
   email?: string | null;
+  designationName?: string | null;
+  departmentName?: string | null;
   isActive: boolean;
   hasOwnRights: boolean;
 }
 
 export interface EmployeeMatrix {
   employeeId: number;
+  hasOwnRights: boolean;
+  hasDesignationRights?: boolean;
+  tableReady: boolean;
+  groups: RoleMenuGroup[];
+}
+
+export interface DesignationMatrix {
+  designationId: number;
   hasOwnRights: boolean;
   tableReady: boolean;
   groups: RoleMenuGroup[];
@@ -94,8 +105,9 @@ export class RoleMenuRightsService {
   // ---- 27.11.2026 employee-wise rights (API: EmployeeMenuRightsController, table BgEmployeeMenuRight)
   private empUrl = `${environment.apiUrl}/menu-rights/employee`;
 
-  getRoleEmployees(roleId: string): Observable<{ tableReady: boolean; data: RoleEmployee[] }> {
-    return this.http.get<{ tableReady: boolean; data: RoleEmployee[] }>(`${this.empUrl}/list`, { params: { roleId } });
+  getRoleEmployees(roleId: string, designationId?: number | null): Observable<{ tableReady: boolean; data: RoleEmployee[] }> {
+    const params = designationId == null ? { roleId } : { roleId, designationId: String(designationId) };
+    return this.http.get<{ tableReady: boolean; data: RoleEmployee[] }>(`${this.empUrl}/list`, { params });
   }
 
   getEmployeeMatrix(employeeId: number, roleId: string): Observable<EmployeeMatrix> {
@@ -109,5 +121,27 @@ export class RoleMenuRightsService {
 
   resetEmployeeToRole(employeeId: number): Observable<ApiResult> {
     return this.http.delete<ApiResult>(`${this.empUrl}/${employeeId}`);
+  }
+
+  // ---- BG employee designation defaults
+  private designationUrl = `${environment.apiUrl}/menu-rights/designation`;
+
+  getDesignations(): Observable<DesignationModel[]> {
+    return this.http.get<DesignationModel[]>(`${this.designationUrl}/list`);
+  }
+
+  getDesignationMatrix(designationId: number, roleId: string): Observable<DesignationMatrix> {
+    return this.http.get<DesignationMatrix>(
+      `${this.designationUrl}/${designationId}`,
+      { params: { roleId } }
+    );
+  }
+
+  saveDesignation(designationId: number, rights: { menuId: number; subMenuId: number; permission: number }[]): Observable<ApiResult> {
+    return this.http.post<ApiResult>(`${this.designationUrl}/save`, { designationId, rights });
+  }
+
+  resetDesignationToRole(designationId: number): Observable<ApiResult> {
+    return this.http.delete<ApiResult>(`${this.designationUrl}/${designationId}`);
   }
 }

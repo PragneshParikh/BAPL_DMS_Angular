@@ -206,10 +206,15 @@ export class VehicleTransferReportComponent implements OnInit {
     locationRequest.subscribe({
       next: (response: any) => {
         const locations = Array.isArray(response) ? response : (response?.data ?? []);
-        this.locations = locations.map((location: any) => ({
-          locCode: location.locCode ?? location.loccode ?? location.Loccode ?? '',
-          locName: location.locName ?? location.locname ?? location.Locname ?? ''
-        })).filter((location: LocationOption) => location.locCode);
+        this.locations = locations
+          .filter((location: any) =>
+            Number(location.locareadidNo ?? location.locAreaIdNo ?? location.locareaidno) === 1
+          )
+          .map((location: any) => ({
+            locCode: location.locCode ?? location.loccode ?? location.Loccode ?? '',
+            locName: location.locName ?? location.locname ?? location.Locname ?? ''
+          }))
+          .filter((location: LocationOption) => location.locCode);
       },
       error: error => {
         console.error('Unable to load locations for vehicle transfer report.', error);

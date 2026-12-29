@@ -194,6 +194,12 @@ export class Login implements AfterViewInit, OnDestroy {
           localStorage.removeItem('locationCode');
         }
 
+        if (data.employeeLocationCode) {
+          localStorage.setItem('employeeLocationCode', data.employeeLocationCode);
+        } else {
+          localStorage.removeItem('employeeLocationCode');
+        }
+
         // Location Login's location-assigned role (LocationMaster.RoleId),
         // separate from the employee's own category roles. AuthController
         // returns this and embeds it as a "LocationRoleId" JWT claim;

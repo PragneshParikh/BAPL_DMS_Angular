@@ -249,7 +249,7 @@ export class AddCounterBill implements OnInit {
     }
     this.locationMasterService.getLocationDropdownByDealerCode(dealerCode).subscribe({
       next: (data) => {
-        this.locationList = data.filter(p => p.locareaidno == 2);
+        this.locationList = data.filter(p => Number(p.locareaidno) === 2);
         if (!this.isEditMode) {
           this.model.locationCode = this.locationList?.[0]?.loccode ?? null;
         }

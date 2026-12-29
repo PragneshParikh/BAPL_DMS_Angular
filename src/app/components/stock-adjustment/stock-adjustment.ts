@@ -50,12 +50,11 @@ export class StockAdjustment implements OnInit, OnDestroy {
 
   dealerCode = '';
   isAdmin = false;
-  isSuperAdmin = false;
   serialNo = 0;
 
   fromDate = '';
   prefixNo = '';
-  selectedLocation = 'ALL';
+  selectedLocation = '';
   lstLocations: any[] = [];
   isLoadingLocations = false;
   locationError = '';
@@ -112,7 +111,6 @@ export class StockAdjustment implements OnInit, OnDestroy {
       .toLowerCase()
       .replace(/[\s_-]/g, '');
     this.isAdmin = role === 'admin' || role === 'superadmin';
-    this.isSuperAdmin = role === 'superadmin';
     this.sessionDealerCode = this.storageService.getDealerCode();
     this.dealerCode = this.sessionDealerCode;
     //this.loadPrefixNumber();
@@ -138,14 +136,18 @@ export class StockAdjustment implements OnInit, OnDestroy {
     this.isLoadingLocations = true;
     this.locationError = '';
     this.loader.show();
-    const locationRequest = this.isAdmin
-      ? this.locationMasterService.getAllLocationMaster()
-      : this.locationMasterService.getLocationByDealerCode(this.dealerCode);
+    const allowedDealerCodes = this.dealerCode
+      .split(',')
+      .map(code => code.trim().toLowerCase())
+      .filter(Boolean);
+    const locationRequest = !this.isAdmin && allowedDealerCodes.length === 1
+      ? this.locationMasterService.getLocationByDealerCode(this.dealerCode.trim())
+      : this.locationMasterService.getAllLocationMaster();
 
     locationRequest
       .subscribe({
         next: (res: any) => {
-          const responseLocations = Array.isArray(res) ? res : res?.data;
+          const responseLocations = Array.isArray(res) ? res : res?.data ?? res?.Data;
           if (!Array.isArray(responseLocations)) {
             this.isLoadingLocations = false;
             this.loader.hide();
@@ -158,8 +160,13 @@ export class StockAdjustment implements OnInit, OnDestroy {
             return;
           }
           console.log('Location API Response', res);
-          this.lstLocations = this.getActiveLocations(responseLocations)
-          .filter(location => Number(location.locareaidno) === 2);
+          this.lstLocations = this.getActiveLocations(responseLocations);
+          if (this.isEditMode && this.selectedLocation) {
+            const selectedDealerCode = this.getPrefixDealerCode(this.selectedLocation);
+            if (selectedDealerCode) {
+              this.loadPartOptions(selectedDealerCode);
+            }
+          }
           this.isLoadingLocations = false;
           this.loader.hide();
         },
@@ -177,7 +184,14 @@ export class StockAdjustment implements OnInit, OnDestroy {
   }
 
   private getActiveLocations(locations: any[]): any[] {
-    const dealerCode = this.dealerCode.trim().toLowerCase();
+    const allowedDealerCodes = this.dealerCode
+      .split(',')
+      .map(code => code.trim().toLowerCase())
+      .filter(Boolean);
+    const loginLocationCode = this.isAdmin
+      ? ''
+      : this.storageService.getLoginLocationCode().trim().toLowerCase();
+    const mustFilterDealerCodes = !this.isAdmin && allowedDealerCodes.length > 1;
     const seenLocationIds = new Set<string>();
     const seenLocationCodes = new Set<string>();
     const seenUnidentifiedLocationNames = new Set<string>();
@@ -203,9 +217,15 @@ export class StockAdjustment implements OnInit, OnDestroy {
       }
 
       const locationDealerCode = String(
-        location?.dealerCode ?? location?.dealercode ?? location?.DealerCode ?? ''
+        location?.dealerCode ?? location?.dealercode ?? location?.DealerCode ?? location?.Dealercode ?? ''
       ).trim().toLowerCase();
-      if (!this.isAdmin && locationDealerCode && locationDealerCode !== dealerCode) {
+      if (
+        (!this.isAdmin && allowedDealerCodes.length > 0 &&
+          (locationDealerCode
+            ? !allowedDealerCodes.includes(locationDealerCode)
+            : mustFilterDealerCodes)) ||
+        Number(location?.locareaidno ?? location?.Locareaidno ?? location?.locAreaIdNo ?? location?.locareadidNo) !== 2
+      ) {
         return false;
       }
 
@@ -219,6 +239,10 @@ export class StockAdjustment implements OnInit, OnDestroy {
         ''
       ).trim().toLowerCase();
       const code = this.getLocationCode(location).toLowerCase();
+      if (!/W\d*$/i.test(code) || (loginLocationCode && code !== loginLocationCode)) {
+        return false;
+      }
+
       const hasReliableIdentifier = Boolean(locationId || code);
       if (
         (locationId && seenLocationIds.has(locationId)) ||
@@ -262,10 +286,11 @@ export class StockAdjustment implements OnInit, OnDestroy {
 
     this.partCache.clear();
 
-    this.loadPrefixNumber(this.getPrefixDealerCode(locCode));
+    const locationDealerCode = this.getPrefixDealerCode(locCode);
+    this.loadPrefixNumber(locationDealerCode);
 
-    if (this.dealerCode) {
-      this.loadPartOptions(this.dealerCode);
+    if (locationDealerCode) {
+      this.loadPartOptions(locationDealerCode);
     }
   }
 
@@ -302,6 +327,7 @@ export class StockAdjustment implements OnInit, OnDestroy {
       location?.dealerCode ??
       location?.dealercode ??
       location?.DealerCode ??
+      location?.Dealercode ??
       this.sessionDealerCode
     ).trim();
   }
@@ -769,7 +795,7 @@ export class StockAdjustment implements OnInit, OnDestroy {
     this.clearItemFields();
     this.remarks = '';
     this.stockAdjustmentList = [];
-    this.selectedLocation = 'ALL';
+    this.selectedLocation = '';
   }
 
   private loadPartOptions(dealerCode: string): void {
@@ -980,6 +1006,10 @@ export class StockAdjustment implements OnInit, OnDestroy {
           );
 
           this.selectedLocation = res.locationCode;
+          const locationDealerCode = this.getPrefixDealerCode(this.selectedLocation);
+          if (locationDealerCode) {
+            this.loadPartOptions(locationDealerCode);
+          }
           this.prefixNo = (res.prefixNo ?? '')
             .split('0')
             .slice(0, 1)

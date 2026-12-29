@@ -4,7 +4,7 @@
 // The token is added by the existing auth interceptor.
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { catchError, Observable, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import { JobcardPhotoService, PendingPhoto } from '../../../core/services/jobcard-photo.service';
 import {
@@ -33,6 +33,14 @@ export class B2BJobcardService {
   /** Admin / SuperAdmin: JobCardScanner dealers linked to a DMS dealer code */
   getDealers(): Observable<B2BDealer[]> {
     return this.http.get<B2BDealer[]>(`${this.baseUrl}/dealers`);
+  }
+
+  ensureDealerMapped(dealerCode?: string | null): Observable<any[]> {
+    return this.http.post<any[]>(
+      `${this.baseUrl}/dealers/ensure-mapped`,
+      {},
+      { params: this.params({ dealerCode }) }
+    );
   }
 
   /** Service Menu rows (Job Type / Service Head / Priority), complaints and the dealer's workshops in one call */
@@ -81,7 +89,21 @@ export class B2BJobcardService {
   }
 
   getList(filter: B2BJobCardFilter): Observable<B2BPaged<B2BJobCardListRow>> {
-    return this.http.get<B2BPaged<B2BJobCardListRow>>(this.baseUrl, { params: this.params(filter as any) });
+    const getList = () =>
+      this.http.get<B2BPaged<B2BJobCardListRow>>(this.baseUrl, { params: this.params(filter as any) });
+
+    return getList().pipe(catchError((error: HttpErrorResponse) => {
+      const message = typeof error.error === 'string' ? error.error : error.error?.message;
+      if (error.status !== 400 || !String(message || '').includes('not set up in JobCardScanner')) {
+        return throwError(() => error);
+      }
+
+      return this.http.post(
+        `${this.baseUrl}/dealers/ensure-mapped`,
+        {},
+        { params: this.params({ dealerCode: filter.dealerCode }) }
+      ).pipe(switchMap(() => getList()));
+    }));
   }
 
   getById(id: string): Observable<B2BJobCardDetail> {

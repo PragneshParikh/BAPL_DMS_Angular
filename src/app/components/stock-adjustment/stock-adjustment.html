@@ -6,8 +6,9 @@
 
         <h4>Stock Adjustment</h4>
 
-        <button class="btn btn-light btn-sm" (click)="openReportList()">
-          <i class="ri-menu-line"></i>
+        <button type="button" class="btn btn-primary btn-sm" (click)="openReportList()">
+          <i class="ri-list-check me-1"></i>
+          List
         </button>
       </div>
     </div>
@@ -38,9 +39,8 @@
           <select class="form-select form-select-sm" name="location" [(ngModel)]="selectedLocation"
             (change)="onChangeLocation($event)" [disabled]="isLoadingLocations">
 
-            <option value="ALL">All Locations</option>
-            <option *ngIf="isLoadingLocations" value="" disabled>
-              Loading locations...
+            <option value="" disabled>
+              {{ isLoadingLocations ? 'Loading locations...' : 'Select Location' }}
             </option>
 
             <option *ngFor="let location of lstLocations" [value]="getLocationCode(location)">

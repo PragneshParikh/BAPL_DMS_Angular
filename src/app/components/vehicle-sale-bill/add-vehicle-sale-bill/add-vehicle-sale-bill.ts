@@ -435,9 +435,18 @@ export class AddVehicleSaleBill implements OnInit {
   }
 
   fetchLocations(): void {
+    const loginLocationCode = this.storageService.getLoginLocationCode().trim().toLowerCase();
     this.locationService.getLocationDropdownByDealerCode(this.dealerCode).subscribe({
       next: (data: any[]) => {
-        this.locations = data.filter(i => i.locareaidno === 1);
+        const dealerCode = (this.dealerCode || '').trim().toLowerCase();
+        this.locations = (data || []).filter((location: any) => {
+          const areaId = Number(location.locareaidno ?? location.Locareaidno ?? location.locareadidNo);
+          const rowDealerCode = String(location.dealercode ?? location.Dealercode ?? location.dealerCode ?? '').trim().toLowerCase();
+          const rowLocationCode = String(location.loccode ?? location.Loccode ?? location.locCode ?? '').trim().toLowerCase();
+          return areaId === 1
+            && (!dealerCode || rowDealerCode === dealerCode)
+            && (!loginLocationCode || rowLocationCode === loginLocationCode);
+        });
         if (this.locations.length > 0 && !this.billId) {
           this.model.location = this.locations[0].locCode || this.locations[0].loccode;
           if (this.selectedCustomerId) {
@@ -494,10 +503,6 @@ export class AddVehicleSaleBill implements OnInit {
           },
           error: (err) => {
             console.error('Error fetching billing-type-scoped prefix:', err);
-            this.toaster.show('No prefix configured for this Billing Type. Please configure it in Prefix Master.', {
-              classname: 'bg-warning text-dark',
-              delay: 6000
-            });
           }
         });
     } else {
@@ -741,7 +746,6 @@ export class AddVehicleSaleBill implements OnInit {
     if (this.model.customerType === 'B2C') {
       this.model.billingType = 2;
     }
-    this.onBillingTypeChange();   // ADDED — refresh prefix whenever type auto-changes billingType
   }
 
   updateVehicleSaleBill(string?: string) {

@@ -17,18 +17,18 @@
                 <div class="card">
                     <div class="card-body">
                         <form #poFilterForm="ngForm" (ngSubmit)="onSearch()">
-                            <div class="row g-2 align-items-end">
-                                <div class="col-md-2">
+                            <div class="row g-3 align-items-end">
+                                <div class="col-6 col-md-4 col-xl-2">
                                     <label class="form-label">Date from</label>
                                     <input type="date" class="form-control form-control-sm"
                                         [(ngModel)]="filterFormData.dateFrom" name="dateFrom">
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-6 col-md-4 col-xl-2">
                                     <label class="form-label">Date to</label>
                                     <input type="date" class="form-control form-control-sm "
                                         [(ngModel)]="filterFormData.dateTo" name="dateTo">
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-6 col-md-4 col-xl-2">
                                     <label class="form-label">Location</label>
                                     <select class="form-select form-select-sm" [(ngModel)]="filterFormData.location"
                                         name="location">
@@ -37,13 +37,13 @@
                                         </option>
                                     </select>
                                 </div>
-                                <div class="col-md-2">
+                                <div class="col-6 col-md-4 col-xl-2">
                                     <label class="form-label"> Claim No</label>
                                     <input type="text" class="form-control form-control-sm"
                                         [(ngModel)]="filterFormData.claimNo" name="claimNo">
                                 </div>
 
-                                <div class="col-md-2">
+                                <div class="col-6 col-md-4 col-xl-2">
                                     <label class="form-label">Status</label>
                                     <select class="form-select form-select-sm" [(ngModel)]="filterFormData.status" name="status">
                                         <option value=""> --All-- </option>
@@ -53,18 +53,18 @@
                                     </select>
                                 </div>
 
-                                <div class="col-md-2 mt-2">
-                                    <button type="submit" class="btn btn-primary btn-sm me-1">
-                                        <i class="align-bottom me-1"></i> Search
+                            </div>
+                            <div class="d-flex justify-content-end align-items-center flex-wrap gap-2 mt-3">
+                                    <button type="submit" class="btn btn-primary btn-sm px-3">
+                                        <i class="ri-search-line me-1"></i>Search
                                     </button>
-                                    <button type="button" class="btn btn-primary btn-sm me-1" (click)="resetFilters()">Reset</button>
-                                    <button *ngIf="canCreate" type="button" class="btn btn-primary btn-sm ms-2" (click)="addNewClaim(null)">
-                                        Add
+                                    <button type="button" class="btn btn-outline-secondary btn-sm px-3" (click)="resetFilters()">Reset</button>
+                                    <button *ngIf="canCreate" type="button" class="btn btn-success btn-sm px-3" (click)="addNewClaim(null)">
+                                        <i class="ri-add-line me-1"></i>Add
                                     </button>
-                                    <button *ngIf="canDownload" class="btn btn-success btn-sm ms-3" [ngbTooltip]="'Export to Excel'" (click)="downloadExcel()">
+                                    <button *ngIf="canDownload" type="button" class="btn btn-outline-success btn-sm px-3" [ngbTooltip]="'Export to Excel'" (click)="downloadExcel()">
                                         <i class="ri-file-excel-2-line"></i>
                                     </button>
-                                </div>
                             </div>
                         </form>
                     </div>

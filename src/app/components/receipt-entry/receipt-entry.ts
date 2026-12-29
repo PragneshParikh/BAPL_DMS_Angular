@@ -95,7 +95,7 @@ export class ReceiptEntry implements OnInit {
 
     this.locationService.getLocationList(dealerCode).subscribe({
       next: (data: LocationName[]) => {
-        this.locations = data;
+        this.locations = (data || []).filter(location => Number(location.locareadidNo) === 1);
       },
       error: (err) => {
         console.error('Error fetching locations', err);

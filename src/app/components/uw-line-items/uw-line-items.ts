@@ -70,7 +70,7 @@ export class UwLineItem implements OnInit {
     const role = (this.storageService.getRole() || '').toLowerCase().replace(/\s+/g, '');
     this.isAdmin = role.includes('admin');
 
-    this.canEdit = this.isAdmin && this.menuAccess.canEdit(this.SUBMENU_ID);
+    this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDelete = this.isAdmin && this.menuAccess.canDelete(this.SUBMENU_ID);
   }
 
@@ -79,16 +79,19 @@ export class UwLineItem implements OnInit {
     this.filter.dateFrom = dateRange.fromDate;
     this.filter.dateTo = dateRange.toDate;
 
+    this.menuAccess.refreshMenuRights().subscribe({
+      next: () => {
+        this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
+        this.canDelete = this.isAdmin && this.menuAccess.canDelete(this.SUBMENU_ID);
+      },
+      error: (err) => console.error('Failed to refresh UW Line Item permissions.', err)
+    });
+
     this.search();
   }
 
 
  onEditItem(item: any): void {
-    if (!this.isAdmin) {
-      this.toaster.show('Dealer is not allowed to edit this item.', { classname: 'bg-warning text-dark', delay: 3000 });
-      return;
-    }
-
     this.startEdit(item.id);
   }
 
@@ -196,7 +199,8 @@ export class UwLineItem implements OnInit {
       dateFrom: this.filter.dateFrom || null,
       dateTo: this.filter.dateTo || null,
       status: this.filter.status || null,
-      dealerCode: this.filter.dealerCode || dealerCode
+      dealerCode: isSuperAdmin ? (this.filter.dealerCode || null) : dealerCode,
+      locationCode: isSuperAdmin ? (this.filter.locationCode || null) : (this.storageService.getLoginLocationCode() || null)
     };
 
     this.uwLineItemService.searchUwLineItems(payload).subscribe({

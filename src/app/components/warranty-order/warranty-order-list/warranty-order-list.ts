@@ -99,12 +99,16 @@ export class WarrantyOrderList implements OnInit {
   loadLocations(): void {
     const role = (this.storageService.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
     const isAdminOrSuperAdmin = role === 'admin' || role === 'superadmin';
-    const dealerCode = (this.storageService.getDealerCode() || '').trim().toLowerCase();
-    this.localPartsService.getWorkshopLocations().subscribe({
+    const hasDealerContext = this.storageService.getAllDealerCodes().length > 0;
+    const dealerCode = hasDealerContext
+      ? this.storageService.getDealerCode().trim().toLowerCase()
+      : '';
+    this.localPartsService.getWorkshopLocations(this.storageService.getDealerCode()).subscribe({
       next: (locations: LocalPartsLocation[]) => {
         this.locationList = (locations || [])
-          .filter((location: LocalPartsLocation) => isAdminOrSuperAdmin
-            || (location.dealerCode || '').trim().toLowerCase() === dealerCode)
+          .filter((location: LocalPartsLocation) => dealerCode
+            ? (location.dealerCode || '').trim().toLowerCase() === dealerCode
+            : isAdminOrSuperAdmin)
           .map((location: LocalPartsLocation) => ({
             loccode: location.locationCode,
             locname: location.locationName,

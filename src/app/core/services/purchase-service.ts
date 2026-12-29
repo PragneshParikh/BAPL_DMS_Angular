@@ -49,11 +49,14 @@ export class PurchaseService {
     return requested;
   }
 
-  getPOList(orderType: string, dealerCode?: string, pageIndex?: number, pageSize?: number, poFilterForm?: any): Observable<any[]> {
+  getPOList(orderType: string, dealerCode?: string, pageIndex?: number, pageSize?: number, poFilterForm?: any, locationCode?: string): Observable<any[]> {
     let params = new HttpParams();
 
     if (dealerCode) {
       params = params.set('dealerCode', dealerCode);
+    }
+    if (locationCode) {
+      params = params.set('locationCode', locationCode);
     }
 
     if (poFilterForm.dateFrom) {

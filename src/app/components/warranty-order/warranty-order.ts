@@ -425,12 +425,16 @@ loadPendingClaims(): void {
       return;
     }
 
-    this.localPartsService.getWorkshopLocations().subscribe({
+    this.localPartsService.getWorkshopLocations(this.storageService.getDealerCode()).subscribe({
       next: (locations: LocalPartsLocation[]) => {
-        const dealerCode = (this.storageService.getDealerCode() || '').trim().toLowerCase();
+        const hasDealerContext = this.storageService.getAllDealerCodes().length > 0;
+        const dealerCode = hasDealerContext
+          ? this.storageService.getDealerCode().trim().toLowerCase()
+          : '';
         this.locationList = (locations || [])
-          .filter((loc: LocalPartsLocation) => this.isAdminOrSuperAdmin
-            || (loc.dealerCode || '').trim().toLowerCase() === dealerCode)
+          .filter((loc: LocalPartsLocation) => dealerCode
+            ? (loc.dealerCode || '').trim().toLowerCase() === dealerCode
+            : this.isAdminOrSuperAdmin)
           .map((loc: LocalPartsLocation) => ({
             loccode: String(loc.locationCode || '').trim(),
             locname: String(loc.locationName || '').trim(),

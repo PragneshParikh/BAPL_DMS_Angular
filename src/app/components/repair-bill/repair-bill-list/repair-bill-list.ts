@@ -1,9 +1,11 @@
 // src\app\components\repair-bill\repair-bill-list\repair-bill-list.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { NgbDropdown, NgbDropdownModule, NgbPagination, NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
+import { Subscription } from 'rxjs';
+import { filter } from 'rxjs/operators';
 
 import { RepairBillSearchModel } from '../../../ViewModels/RepairBillModel';
 import { StorageService } from '../../../core/services/storage';
@@ -22,7 +24,7 @@ import { getDefaultDateRange } from '../../../shared/date-range';
   templateUrl: './repair-bill-list.html',
   styleUrl: './repair-bill-list.scss',
 })
-export class RepairBillList implements OnInit {
+export class RepairBillList implements OnInit, OnDestroy {
   readonly SUBMENU_ID = 51;
   canCreate = false;
   canEdit = false;
@@ -45,6 +47,9 @@ export class RepairBillList implements OnInit {
   isSuperAdmin: boolean;
 
   private searchTimeout: any;
+  private searchRequestId = 0;
+  private routeRefreshSubscription?: Subscription;
+  private skippedInitialNavigationEnd = false;
   dealerCode: string;
   role: string;
 
@@ -89,6 +94,19 @@ export class RepairBillList implements OnInit {
 
   ngOnInit(): void {
 
+    this.routeRefreshSubscription = this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd)
+    ).subscribe(event => {
+      if (!this.skippedInitialNavigationEnd) {
+        this.skippedInitialNavigationEnd = true;
+        return;
+      }
+
+      const currentPath = event.urlAfterRedirects.split(/[?#]/, 1)[0];
+      if (currentPath === '/repair-bill-list') {
+        this.search();
+      }
+    });
      
        this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
   
@@ -109,12 +127,32 @@ export class RepairBillList implements OnInit {
     this.search();
   }
 
+  ngOnDestroy(): void {
+    clearTimeout(this.searchTimeout);
+    this.routeRefreshSubscription?.unsubscribe();
+  }
+
 
   // Dealer Locations
   fetchLocations(): void {
     const dealerCode = this.storageService.getDealerCode();
     this.locationService.getLocationList(dealerCode).subscribe({
-      next: (data: LocationName[]) => { this.locations = (data || []).filter(l => !!l?.locCode); this.locationsFromApi = this.locations.length > 0; },
+      next: (data: LocationName[]) => {
+        const workingDealerCode = (dealerCode || '').trim().toLowerCase();
+        const loginLocationCode = this.storageService.getLoginLocationCode().trim().toLowerCase();
+        this.locations = (data || []).filter(location => {
+          const locationCode = String(location?.locCode || '').trim();
+          const locationDealerCode = String(location?.dealerCode || '').trim().toLowerCase();
+          return !!locationCode &&
+            Number(location.locareadidNo) === 2 &&
+            /W\d*$/i.test(locationCode) &&
+            (!workingDealerCode || (locationDealerCode
+              ? locationDealerCode === workingDealerCode
+              : locationCode.toLowerCase().startsWith(workingDealerCode))) &&
+            (!loginLocationCode || locationCode.toLowerCase() === loginLocationCode);
+        });
+        this.locationsFromApi = this.locations.length > 0;
+      },
       error: (err) => { console.error('Error fetching locations', err); }
     });
   }
@@ -126,7 +164,9 @@ export class RepairBillList implements OnInit {
   }
 
   search(): void {
-    debugger;
+    const requestId = ++this.searchRequestId;
+    this.page = 1;
+
     const payload = {
       locationCode: this.repairbillsearchModel.serviceLocation || null,
       billNo: this.repairbillsearchModel.billNo || null,
@@ -139,18 +179,27 @@ export class RepairBillList implements OnInit {
     this.loader.show();
     this.repairBillService.getAllRepairBillList(payload).subscribe({
       next: (res: any[]) => {
-        this.repairBillList = res;
+        if (requestId !== this.searchRequestId) {
+          return;
+        }
+
+        const rows = Array.isArray(res) ? res : [];
+        this.repairBillList = rows;
         // 24.12.2026 no dealer location list (Admin / BG employee): offer the locations of the bills loaded
         if (!this.locationsFromApi && !this.repairbillsearchModel.serviceLocation) {
-          const codes = [...new Set((res || []).map((x: any) => (x?.locationCode ?? '').toString().trim()).filter((c: string) => !!c))].sort();
+          const codes = [...new Set(rows.map((x: any) => (x?.locationCode ?? '').toString().trim()).filter((c: string) => !!c))].sort();
           this.locations = codes.map((c: string) => ({ locareadidNo: 0, locname: c, locCode: c } as LocationName));
         }
-        this.filteredData = this.applyStatus([...res]);
+        this.filteredData = this.applyStatus(rows);
         this.collectionSize = this.filteredData.length;
         this.loader.hide();
         this.refreshTable();
       },
       error: (err) => {
+        if (requestId !== this.searchRequestId) {
+          return;
+        }
+
         console.error('Repair Bill Search Error', err);
         this.loader.hide();
         this.repairBillList = [];
@@ -226,8 +275,7 @@ export class RepairBillList implements OnInit {
                 width: '350px'
               });
   
-              //  Refresh list
-              this.router.navigate(['/repair-bill-list']);
+              this.search();
   
             },
             error: (err) => {

@@ -46,6 +46,7 @@ export interface LocationName {
   locareadidNo: number;
   locname: string;
   locCode:string;
+  dealerCode?: string;
 }
 
 export interface ReceiptFilter {

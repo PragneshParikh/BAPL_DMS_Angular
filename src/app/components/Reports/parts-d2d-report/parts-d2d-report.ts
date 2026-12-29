@@ -117,7 +117,7 @@ export class PartsD2DReport implements OnInit {
       next: (locations: ReportLocationOption[]) => {
         this.loader.hide();
         this.locationList = (locations ?? [])
-          .filter(location => this.isAdmin || Number(location.locareaidno) === 2)
+          .filter(location => Number(location.locareaidno) === 2)
           // 26.11.2026 a multi-dealer employee only sees locations of their own dealers
           .filter(location => this.isAdmin || this.dealerList.some(d => d.dealerCode === location.dealercode))
           .map(location => ({

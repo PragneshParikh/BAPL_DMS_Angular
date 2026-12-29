@@ -63,8 +63,8 @@ export class ItemMasterService {
     return this.http.get<any>(`${this.baseUrl}/ItemMaster/GetPurchaseDetailsWithHsnTaxByModelNo/${modelNo}`);
   }
 
-  fetchItemsByHsnTaxAndGroupId(groupId: number,dealerCode?:string): Observable<any> {
-    return this.http.get(`${this.baseUrl}/ItemMaster/GetItemsWithHsnTaxGroupId?groupId=${groupId}&dealerCode=${dealerCode}`);
+  fetchItemsByHsnTaxAndGroupId(groupId: number, dealerCode?: string, dealerLocation?: string): Observable<any> {
+    return this.http.get(`${this.baseUrl}/ItemMaster/GetItemsWithHsnTaxGroupId?groupId=${groupId}&dealerCode=${dealerCode}&dealerLocation=${dealerLocation ?? ''}`);
   }
 
   getItemsByOEMModel(id: Number): Observable<any> {

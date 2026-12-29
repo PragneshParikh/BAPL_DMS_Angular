@@ -1,9 +1,9 @@
 import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { LoaderService } from '../../../core/services/loader';
 import { RepairBillService } from '../../../core/services/repair-bill-service';
 import { StorageService } from '../../../core/services/storage';
-import { ActivatedRoute } from '@angular/router';
-import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IssueTypes } from '../../../constant';
 import { CurrencyService } from '../../../core/services/currency-service';
 
@@ -33,6 +33,7 @@ export class RepairBillPerforma implements OnInit {
     private storageService: StorageService,
     private convertToWord: CurrencyService,
     private route: ActivatedRoute,
+    private router: Router,
   ) {
 
   }
@@ -56,15 +57,11 @@ export class RepairBillPerforma implements OnInit {
     this.repairBillService.generateRepairBillPerformaDetails(DealerCode, repairBillId).subscribe({
       next: (res) => {
         this.loader.hide();
-        this.performaData = res;
-        this.partDetails =
-          this.performaData.repairBillDetail
-            .filter((x: any) => x.itemType === 'Part');
-        this.labourDetails =
-          this.performaData.repairBillDetail
-            .filter((x: any) => x.itemType === 'Labour');
-        this.getIssueTypeName(this.performaData.repairBillDetail[0].issueType);
-        this.invoiceTotal = (this.performaData.subTotal || 0) + (this.performaData.roundOff || 0)
+        this.performaData = res || null;
+        const details = Array.isArray(res?.repairBillDetail) ? res.repairBillDetail : [];
+        this.partDetails = details.filter((x: any) => String(x.itemType).toLowerCase() === 'part');
+        this.labourDetails = details.filter((x: any) => String(x.itemType).toLowerCase() === 'labour');
+        this.invoiceTotal = Number(res?.subTotal || 0) + Number(res?.roundOff || 0);
         this.loadTaxSummary();
 
       },
@@ -83,48 +80,51 @@ export class RepairBillPerforma implements OnInit {
     return this.issueTypes.find(x => x.id === id)?.name || '';
   }
 
+  backToRepairBill(): void {
+    if (this.repairBillId) {
+      void this.router.navigate(['/repair-bill', this.repairBillId]);
+      return;
+    }
+
+    void this.router.navigate(['/repair-bill-list']);
+  }
+
+  downloadPerforma(): void {
+    window.print();
+  }
+
   get totalTaxable(): number {
-    return this.performaData?.hsncoDeTaxSummary?.reduce(
+    return this.taxSummary.reduce(
       (sum: number, item: any) => sum + (item.taxableValue || 0),
       0
     ) || 0;
   }
 
   get totalSGST(): number {
-    return this.performaData?.hsncoDeTaxSummary?.reduce(
+    return this.taxSummary.reduce(
       (sum: number, item: any) => sum + (item.sgstAmount || 0),
       0
     ) || 0;
   }
 
   get totalCGST(): number {
-    return this.performaData?.hsncoDeTaxSummary?.reduce(
+    return this.taxSummary.reduce(
       (sum: number, item: any) => sum + (item.cgstAmount || 0),
       0
     ) || 0;
   }
 
   get totalIGST(): number {
-    return this.performaData?.hsncoDeTaxSummary?.reduce(
+    return this.taxSummary.reduce(
       (sum: number, item: any) => sum + (item.igstAmount || 0),
       0
     ) || 0;
   }
 
   loadTaxSummary() {
-
-    this.taxSummary = [
-      {
-        sgstRate: this.performaData.hsncoDeTaxSummary[1].sgstRate,
-        cgstRate: this.performaData.hsncoDeTaxSummary[1].cgstRate,
-        igstRate: this.performaData.hsncoDeTaxSummary[1].igstRate,
-        taxableValue: this.totalTaxable,
-        sgstAmount: this.totalSGST,
-        cgstAmount: this.totalCGST,
-        igstAmount: this.totalIGST
-      }
-    ];
-
+    this.taxSummary = Array.isArray(this.performaData?.hsncoDeTaxSummary)
+      ? this.performaData.hsncoDeTaxSummary
+      : [];
   }
 
 }

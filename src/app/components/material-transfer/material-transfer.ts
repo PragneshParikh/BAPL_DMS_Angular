@@ -4,7 +4,7 @@ import { SharedModule } from '../../shared/shared.module';
 import { NgbPaginationModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router } from '@angular/router';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { MaterialTransferService } from '../../core/services/material-transfer';
@@ -12,7 +12,7 @@ import { StorageService } from '../../core/services/storage';
 import { LocationMasterService } from '../../core/services/location-master-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { Subject, Subscription } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { debounceTime, distinctUntilChanged, filter } from 'rxjs/operators';
 import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
 import { DashboardJobCardService } from '../../core/services/dashboard-jobcard.service';
 
@@ -33,6 +33,8 @@ export class MaterialTransfer implements OnInit, OnDestroy {
   dataSource: any[] = [];
   private searchSubject = new Subject<string>();
   private searchSubscription?: Subscription;
+  private routeRefreshSubscription?: Subscription;
+  private skippedInitialNavigationEnd = false;
 
   readonly SUBMENU_ID = 29;
   canCreate = false;
@@ -83,7 +85,7 @@ export class MaterialTransfer implements OnInit, OnDestroy {
   console.log('role:', JSON.stringify(this.storageService.getRole()));
   console.log('menuRights:', this.storageService.getMenuRights());
   this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
-  this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
+  this.canDownload = this.menuAccess.canView(this.SUBMENU_ID);
   console.log('canCreate:', this.canCreate, 'canDownload:', this.canDownload);
 }
 
@@ -106,11 +108,27 @@ export class MaterialTransfer implements OnInit, OnDestroy {
       this.tryLoadMaterialTransfer();
     });
 
+    this.routeRefreshSubscription = this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd)
+    ).subscribe(event => {
+      if (!this.skippedInitialNavigationEnd) {
+        this.skippedInitialNavigationEnd = true;
+        return;
+      }
+
+      const currentPath = event.urlAfterRedirects.split(/[?#]/, 1)[0];
+      if (currentPath === '/material-transfer') {
+        this.page = 1;
+        this.tryLoadMaterialTransfer();
+      }
+    });
+
     this.loadWorkShopLocations();
+
+    if (this.isSuperAdmin) this.selectedLocation = 'ALL';
 
     // 19.12.2026 from a dashboard: load straight away (Super Admin: all locations)
     if (this.drill.from || this.drill.status) {
-      if (this.isSuperAdmin) this.selectedLocation = 'ALL';
       if (this.drill.status === 'mtPending' && this.drill.from && this.drill.to) {
         this.dashboardJobCards.b2cIds(this.drill.from, this.drill.to, 'mtPending').subscribe({
           next: r => { this.pendingIds = new Set((r?.ids ?? []).map(Number)); this.page = 1; this.tryLoadMaterialTransfer(); },
@@ -119,11 +137,14 @@ export class MaterialTransfer implements OnInit, OnDestroy {
       } else {
         this.tryLoadMaterialTransfer();
       }
+    } else if (this.hasUsableSearchContext()) {
+      this.tryLoadMaterialTransfer();
     }
   }
 
   ngOnDestroy(): void {
     this.searchSubscription?.unsubscribe();
+    this.routeRefreshSubscription?.unsubscribe();
   }
 
   private getDefaultDateRange(): { from: string; to: string } {
@@ -145,6 +166,11 @@ export class MaterialTransfer implements OnInit, OnDestroy {
 
   onSearchChange() {
     this.searchSubject.next(this.searchTerm);
+  }
+
+  searchMaterialTransfers(): void {
+    this.page = 1;
+    this.tryLoadMaterialTransfer();
   }
 
   addMaterialTransfer() {
@@ -221,22 +247,29 @@ export class MaterialTransfer implements OnInit, OnDestroy {
 
   downloadExcel() {
     this.loader.show();
-    this.materialTransfterService.downloadExcel().subscribe((data: Blob) => {
+    this.materialTransfterService.downloadExcel().subscribe({
+      next: (data: Blob) => {
 
-      const blob = new Blob([data], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      });
+        const blob = new Blob([data], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        });
 
-      const url = window.URL.createObjectURL(blob);
+        const url = window.URL.createObjectURL(blob);
 
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'MaterialTransferList.xlsx';
-      link.click();
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'MaterialTransferList.xlsx';
+        link.click();
 
-      window.URL.revokeObjectURL(url);
-      this.loader.hide();
-      this.toast.show('File downloaded successfully', { classname: 'bg-success text-light', delay: 5000 });
+        window.URL.revokeObjectURL(url);
+        this.loader.hide();
+        this.toast.show('File downloaded successfully', { classname: 'bg-success text-light', delay: 5000 });
+      },
+      error: (err: any) => {
+        this.loader.hide();
+        console.error('Failed to download material transfer Excel:', err);
+        this.toast.show('Excel download failed. Please try again.', { classname: 'bg-danger text-light', delay: 5000 });
+      }
     });
   }
 
@@ -244,8 +277,33 @@ export class MaterialTransfer implements OnInit, OnDestroy {
     this.loader.show();
     this.locationMasterService.getLocationByDealerCodeAndAreaId(this.dealerCode, 2).subscribe({
       next: (res: any) => {
-        this.lstLocations = res;
+        const workingDealerCode = (this.dealerCode || '').trim().toLowerCase();
+        const loginLocationCode = this.storageService.getLoginLocationCode().trim().toLowerCase();
+        this.lstLocations = (res?.data || res?.Data || res || [])
+          .map((location: any) => ({
+            ...location,
+            loccode: location.loccode ?? location.Loccode ?? location.locCode ?? location.LocationCode,
+            locname: location.locname ?? location.Locname ?? location.locationName ?? location.LocationName,
+            dealerCode: location.dealerCode ?? location.DealerCode ?? location.dealercode ?? location.Dealercode
+          }))
+          .filter((location: any) => {
+            const locationCode = String(location.loccode || '').trim();
+            const locationDealerCode = String(location.dealerCode || '').trim().toLowerCase();
+            return Number(location.locareaidno ?? location.Locareaidno ?? 2) === 2 &&
+              /W\d*$/i.test(locationCode) &&
+              (this.isSuperAdmin || !workingDealerCode || locationDealerCode === workingDealerCode) &&
+              (!loginLocationCode || locationCode.toLowerCase() === loginLocationCode);
+          });
+
         this.loader.hide();
+        if (!this.hasUsableSearchContext() && this.lstLocations.length > 0) {
+          const defaultLocation = this.lstLocations.find(location =>
+            String(location.loccode).trim().toLowerCase() === loginLocationCode
+          ) ?? this.lstLocations[0];
+          this.selectedLocation = defaultLocation.loccode;
+          this.page = 1;
+          this.getMaterialTransfer(defaultLocation.dealerCode);
+        }
       },
       error: (err) => {
         this.loader.hide();
@@ -321,13 +379,6 @@ onChangeLocation(event: any) {
     this.page = 1;
     this.tryLoadMaterialTransfer();
   }
-
-  clearDateRange() {
-    this.fromDate = '';
-    this.toDate = '';
-    this.page = 1;
-    this.tryLoadMaterialTransfer();
-    }
 
   resetFilters(): void {
     const defaultRange = this.getDefaultDateRange();
