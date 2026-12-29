@@ -1044,74 +1044,114 @@ private mapToRowObject(srNo: number, order: any, claim: any, line: any, isFirstL
     const rebatchRequests$ = deletedInvoiceOrdersToRebatch
       .map(order => this.createNewInvoiceForOrder(order));
 
-//     forkJoin([request$, ...historicalUpdateRequests$, ...rebatchRequests$]).subscribe({
-//       // next: ([res]: any[]) => {
-//       //   this.saving = false;
-//       //   this.loader.hide();
-//       //   this.toaster.show(
-//       //     savingMainInvoice
-//       //       ? (this.invoiceId > 0 ? 'Warranty Invoice updated successfully.' : 'Warranty Invoice saved successfully.')
-//       //       : 'Changes saved successfully.',
-//       //     { classname: 'bg-success text-white', delay: 3000 }
-//       //   );
 
-//       //   sessionStorage.removeItem('pendingWarrantyInvoiceOrder');
+forkJoin([request$, ...historicalUpdateRequests$, ...rebatchRequests$]).subscribe({
+  next: ([res]: any[]) => {
 
-//       //   // FIX: compute the saved invoice's id BEFORE the navigateAfter
-//       //   // branch below - sendToErp() needs it in both cases (previously
-//       //   // this was only computed in the non-navigate branch, since nothing
-//       //   // else needed it before navigating away).
-//       //   const savedId = res?.invoiceId ?? this.invoiceId;
-//       //   if (savedId) {
-//       //     this.invoiceId = Number(savedId);
-//       //   }
+    this.loader.hide();
+    this.saving = false;
 
-//       //   // FIX: ERP submission is no longer bundled into Insert/Update's
-//       //   // response (res.erp no longer exists) - it's now its own endpoint
-//       //   // (UATWarrantyData), called explicitly here. See sendToErp() below.
-//       //   if (savingMainInvoice && savedId) {
-//       //     this.sendToErp(Number(savedId));
-//       //   }
+    // Get Invoice ID BEFORE resetting it
+    const savedId = Number(
+      res?.invoiceId ?? res?.id ?? this.invoiceId
+    );
 
-//       //   if (navigateAfter) {
-//       //     this.router.navigate(['/warranty-invoice-list']);
-//       //   } else {
-//       //     this.loadHistoricalInvoiceOrders(this.invoiceId);
-//       //   }
-//       // },
-//       error: (err) => {
-//         this.loader.hide();
-//         this.saving = false;
-//         console.error('Validation errors:', err?.error);
-//         const serverMsg = err?.error?.title || err?.error || 'Something went wrong. Check console for details.';
-//         this.toaster.show(serverMsg, { classname: 'bg-danger text-white', delay: 3000 });
-//       }
-//     });
-// }
+    console.log('Saved Invoice Response:', res);
+    console.log('Saved Invoice ID:', savedId);
+    console.log('Invoice Approved:', this.isApproved);
 
-// REPLACES showErpResultToast - the old shape ({ success, message,
-// linesSent }) no longer exists on the save response; PostToErpAsync
-// now returns the ERP's raw response body directly from its own
-// endpoint, so this makes that call explicitly and reports success/
-// failure from it.
-// private sendToErp(invoiceId: number): void {
-//     this.warrantyInvoiceService.UATWarrantyData(invoiceId).subscribe({
-//       next: () => {
-//         this.toaster.show('Sent to ERP successfully.', {
-//           classname: 'bg-success text-white',
-//           delay: 3000
-//         });
-//       },
-//       error: (err) => {
-//         console.error('ERP submission failed:', err);
-//         const serverMsg = err?.error || 'ERP submission failed. You can retry sending this invoice later.';
-//         this.toaster.show(serverMsg, {
-//           classname: 'bg-danger text-white',
-//           delay: 6000
-//         });
-//       }
-//     });
-// }
+    this.toaster.show(
+      savingMainInvoice
+        ? (this.invoiceId > 0
+            ? 'Warranty Invoice updated successfully.'
+            : 'Warranty Invoice saved successfully.')
+        : 'Changes saved successfully.',
+      {
+        classname: 'bg-success text-white',
+        delay: 3000
+      }
+    );
+
+    sessionStorage.removeItem('pendingWarrantyInvoiceOrder');
+
+    // ERP submission only for approved invoice
+    if (savingMainInvoice && this.isApproved && savedId > 0) {
+      console.log('Calling ERP API for Invoice:', savedId);
+      this.sendToErp(savedId);
+    } else {
+      console.log('ERP API not called. Invoice is not approved.');
+    }
+
+    this.selectedOrders = [];
+    this.historicalOrders = [];
+    this.invoiceId = 0;
+
+    if (navigateAfter) {
+      this.router.navigate(['/warranty-invoice-list']);
+    } else {
+      this.loadNextInvoiceNumbers();
+    }
+  },
+
+  error: (err) => {
+
+    this.loader.hide();
+    this.saving = false;
+
+    console.error('Warranty Invoice save failed:', err);
+
+    const serverMsg =
+      typeof err?.error === 'string'
+        ? err.error
+        : err?.error?.title ||
+          err?.error?.message ||
+          'Something went wrong while saving Warranty Invoice.';
+
+    this.toaster.show(serverMsg, {
+      classname: 'bg-danger text-white',
+      delay: 5000
+    });
+  }
+ });
+}
+
+
+private sendToErp(invoiceId: number): void {
+
+  console.log('Sending Invoice to ERP:', invoiceId);
+
+  this.warrantyInvoiceService.UATWarrantyData(invoiceId)
+    .subscribe({
+
+      next: (res) => {
+
+        console.log('ERP API Success:', res);
+
+        this.toaster.show(
+          'Warranty Invoice sent to ERP successfully.',
+          {
+            classname: 'bg-success text-white',
+            delay: 3000
+          }
+        );
+      },
+
+      error: (err) => {
+
+        console.error('ERP API Failed:', err);
+        console.error('ERP Error Response:', err?.error);
+
+        this.toaster.show(
+          'ERP submission failed. Please check console.',
+          {
+            classname: 'bg-danger text-white',
+            delay: 6000
+          }
+        );
+      }
+    });
+}
+
 
 
 // forkJoin([request$, ...historicalUpdateRequests$, ...rebatchRequests$]).subscribe({
@@ -1162,37 +1202,37 @@ private mapToRowObject(srNo: number, order: any, claim: any, line: any, isFirstL
 //         delay: 3000
 //       }
 //     );
-forkJoin([request$, ...historicalUpdateRequests$, ...rebatchRequests$]).subscribe({
-  next: ([res]: any[]) => {
-    this.loader.hide();
-    this.saving = false;
+// forkJoin([request$, ...historicalUpdateRequests$, ...rebatchRequests$]).subscribe({
+//   next: ([res]: any[]) => {
+//     this.loader.hide();
+//     this.saving = false;
 
-    this.toaster.show(
-      savingMainInvoice
-        ? (this.invoiceId > 0
-            ? 'Warranty Invoice updated successfully.'
-            : 'Warranty Invoice saved successfully.')
-        : 'Changes saved successfully.',
-      {
-        classname: 'bg-success text-white',
-        delay: 3000
-      }
-    );
+//     this.toaster.show(
+//       savingMainInvoice
+//         ? (this.invoiceId > 0
+//             ? 'Warranty Invoice updated successfully.'
+//             : 'Warranty Invoice saved successfully.')
+//         : 'Changes saved successfully.',
+//       {
+//         classname: 'bg-success text-white',
+//         delay: 3000
+//       }
+//     );
 
-    sessionStorage.removeItem('pendingWarrantyInvoiceOrder');
+//     sessionStorage.removeItem('pendingWarrantyInvoiceOrder');
 
-    this.selectedOrders = [];
-    this.historicalOrders = [];
-    this.invoiceId = 0;
-    // -----------------------------------
+//     this.selectedOrders = [];
+//     this.historicalOrders = [];
+//     this.invoiceId = 0;
+//     // -----------------------------------
 
-    if (navigateAfter) {
-      this.router.navigate(['/warranty-invoice-list']);
-    } else {
+//     if (navigateAfter) {
+//       this.router.navigate(['/warranty-invoice-list']);
+//     } else {
       
-      this.loadNextInvoiceNumbers();
-    }
-  },
+//       this.loadNextInvoiceNumbers();
+//     }
+//   },
   
 
     // sessionStorage.removeItem('pendingWarrantyInvoiceOrder');
@@ -1223,26 +1263,26 @@ forkJoin([request$, ...historicalUpdateRequests$, ...rebatchRequests$]).subscrib
   //     this.loadHistoricalInvoiceOrders(this.invoiceId);
   //   }
   // },
-  error: (err) => {
-    this.loader.hide();
-    this.saving = false;
+//   error: (err) => {
+//     this.loader.hide();
+//     this.saving = false;
 
-    console.error('Warranty Invoice save failed:', err);
+//     console.error('Warranty Invoice save failed:', err);
 
-    const serverMsg =
-      typeof err?.error === 'string'
-        ? err.error
-        : err?.error?.title ||
-          err?.error?.message ||
-          'Something went wrong while saving Warranty Invoice.';
+//     const serverMsg =
+//       typeof err?.error === 'string'
+//         ? err.error
+//         : err?.error?.title ||
+//           err?.error?.message ||
+//           'Something went wrong while saving Warranty Invoice.';
 
-    this.toaster.show(serverMsg, {
-      classname: 'bg-danger text-white',
-      delay: 5000
-    });
-  }
-});
-  }
+//     this.toaster.show(serverMsg, {
+//       classname: 'bg-danger text-white',
+//       delay: 5000
+//     });
+//   }
+// });
+//   }
 
 
   private saveHistoricalInvoiceApprovals(invoiceId: number, updates: { orderId: number; isApproved: boolean }[]): Observable<any> {
