@@ -31,10 +31,12 @@ export class JobCardService {
 
   /** term (24.12.2026): typed chassis / reg no text, 3+ characters - the API then returns only the matches */
   /** 30.12.2026 locationCode: PDI list of a dealer employee = vehicles at his location only */
-  getAllInspectedChassis(dealerCode: string, jobTypeId: number, term?: string, locationCode?: string): Observable<any> {
+  /** 31.12.2026 searchBy: Search Criteria 'chassis' | 'reg' (from 1 character) */
+  getAllInspectedChassis(dealerCode: string, jobTypeId: number, term?: string, locationCode?: string, searchBy?: 'chassis' | 'reg'): Observable<any> {
     if (!jobTypeId) jobTypeId = 0;
     const parts: string[] = [];
-    if (term && term.trim().length >= 2) parts.push(`term=${encodeURIComponent(term.trim())}`);
+    if (term && term.trim().length >= 1) parts.push(`term=${encodeURIComponent(term.trim())}`);
+    if (searchBy) parts.push(`searchBy=${searchBy}`);
     if (locationCode && locationCode.trim()) parts.push(`locationCode=${encodeURIComponent(locationCode.trim())}`);
     const q = parts.length ? `?${parts.join('&')}` : '';
     return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetAllInspectedChassis/${dealerCode}/${jobTypeId}${q}`);

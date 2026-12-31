@@ -1,8 +1,9 @@
 <!--src\app\components\b2b-jobcard\b2b-jobcard.html  (B2B Job Card list - JobCardScanner database)-->
 <div class="page-title-box d-sm-flex align-items-center justify-content-between mb-2">
   <h5 class="mb-0">B2B Job Card List</h5>
-  <!-- 29.12.2026 new B2B job cards are saved in DMS; the JobCardScanner ones are kept read-only -->
-  <div class="btn-group btn-group-sm" role="group">
+  <!-- 29.12.2026 new B2B job cards are saved in DMS; the JobCardScanner ones are kept read-only
+       31.12.2026 only the DMS list is shown (all job cards are now created in this DMS) - switch hidden -->
+  <div class="btn-group btn-group-sm d-none" role="group">
     <button type="button" class="btn" [class.btn-primary]="source === 'dms'" [class.btn-outline-primary]="source !== 'dms'"
       (click)="setSource('dms')">DMS</button>
     <button type="button" class="btn" [class.btn-primary]="source === 'scanner'" [class.btn-outline-primary]="source !== 'scanner'"

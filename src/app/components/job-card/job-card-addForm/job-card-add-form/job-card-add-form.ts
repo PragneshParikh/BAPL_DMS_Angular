@@ -434,6 +434,12 @@ export class JobCardAddForm {
     if (!this.isPdi || !this.storageService.isDealerEmployeeLogin()) return undefined;
     return this.storageService.getLoginLocationCode() || undefined;
   }
+  /** 31.12.2026 where the PDI list looks: an employee's location, else all locations of the dealer */
+  get pdiScopeLabel(): string {
+    const loc = this.pdiLocation();
+    const dlr = this.dealerCode || this.storageService.getDealerCode() || '';
+    return loc ? `your location ${loc} (dealer ${dlr})` : `the stock of dealer ${dlr || 'all dealers'}`;
+  }
   /** PDI: Customer Details = the dealer's own ledger (the vehicle is not sold), no sale date */
   private applyPdiCustomer(selected: any, token: number): void {
     const id = Number(selected?.customerLedgerId) || 0;
@@ -561,15 +567,13 @@ filterChassis() {
   const key = this.chassisKey(value);
 
   this.filteredChassisList = (this.chassisList || [])
-    .filter(x =>
-      this.chassisKey(x.chassisNumber).includes(key) ||
-      this.chassisKey(x.registerNo).includes(key))
+    .filter(x => this.matchesCriteria(x, key))
     .sort((a, b) => (a.chassisNumber || '').localeCompare(b.chassisNumber || ''))
     .slice(0, 30);
 
   clearTimeout(this.chassisSearchTimer);
   this.chassisNoMatch = false;
-  if (value.length < 2) { this.chassisSearching = false; return; }
+  if (value.length < 1) { this.chassisSearching = false; return; }   // 31.12.2026 from 1 character (was 2)
   // 24.12.2026 from 2 characters: full list not here yet (or no job type chosen), or nothing in it -> ask the API
   // for this text straight away (short 150 ms pause only so each key press does not fire a call)
   // 28.12.2026 always ask the API for the typed text (the local list now holds only earlier matches, not every chassis)
@@ -589,7 +593,7 @@ private searchChassisOnServer(value: string) {
   this.chassisSearchTerm = value;
   this.chassisSearching = true;
   const dealerCode = this.storageService.getRole().toLowerCase() === 'superadmin' ? null : this.storageService.getDealerCode();
-  this.chassisSearchSub = this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value, this.pdiLocation()).subscribe({
+  this.chassisSearchSub = this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value, this.pdiLocation(), this.criteria).subscribe({
     next: (res: any[]) => {
       this.chassisSearching = false;
       this.chassisInFlight = '';
@@ -601,8 +605,7 @@ private searchChassisOnServer(value: string) {
       const key = this.chassisKey(value);
       const fromServer = new Set((res || []).map(x => (x.chassisNumber || '').toUpperCase()));
       this.filteredChassisList = (this.chassisList || [])
-        .filter(x => fromServer.has((x.chassisNumber || '').toUpperCase())
-          || this.chassisKey(x.chassisNumber).includes(key) || this.chassisKey(x.registerNo).includes(key))
+        .filter(x => fromServer.has((x.chassisNumber || '').toUpperCase()) || this.matchesCriteria(x, key))
         .sort((a, b) => (a.chassisNumber || '').localeCompare(b.chassisNumber || ''))
         .slice(0, 30);
       this.chassisNoMatch = this.filteredChassisList.length === 0;
@@ -621,7 +624,39 @@ private searchChassisOnServer(value: string) {
   hideChassisDropdown() {
     setTimeout(() => {
       this.filteredChassisList = [];
-    }, 200);
+      // 31.12.2026 typed text that is not a chassis of the list (nothing picked): ask for a correct one
+      const v = (this.selectedChassis || '').trim().toUpperCase();
+      if (!v || this.isEditMode) return;
+      const ok = (this.chassisList || []).some(x => (x.chassisNumber || '').toUpperCase() === v);
+      if (!ok) this.toaster.show(`Please select a correct ${this.criteria === 'reg' ? 'Reg No.' : 'Chassis No.'} from the list.`,
+        { classname: 'bg-danger text-white', delay: 3000 });
+    }, 250);
+  }
+
+  // ===== 31.12.2026 Search Criteria (Chassis No. / Reg No.) =====
+  /** chosen on the job card; PDI always searches by Chassis No. */
+  searchCriteria: 'chassis' | 'reg' = 'chassis';
+  get criteria(): 'chassis' | 'reg' { return this.isPdi ? 'chassis' : this.searchCriteria; }
+  onSearchCriteriaChange(): void {
+    this.selectedChassis = '';
+    this.filteredChassisList = [];
+    this.chassisNoMatch = false;
+    this.chassisSearchTerm = '';
+  }
+  /** 1-3 characters: from the start; 4+: anywhere (same as the server) - only the chosen field */
+  private matchesCriteria(x: any, key: string): boolean {
+    if (!key) return true;
+    const field = this.chassisKey(this.criteria === 'reg' ? x.registerNo : x.chassisNumber);
+    return key.length < 4 ? field.startsWith(key) : field.includes(key);
+  }
+  /** dropdown text split around the typed part, for highlighting */
+  hlParts(text: string | null | undefined): { pre: string; hit: string; post: string } {
+    const t = String(text ?? '');
+    const q = (this.selectedChassis || '').trim();
+    if (!q) return { pre: t, hit: '', post: '' };
+    const i = t.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return { pre: t, hit: '', post: '' };
+    return { pre: t.slice(0, i), hit: t.slice(i, i + q.length), post: t.slice(i + q.length) };
   }
 
   // ===== Global chassis search (modal) =====================================
@@ -2022,6 +2057,9 @@ onChassisChange() {
 
   if (!selected) return;
 
+  // 31.12.2026 open job card of this chassis: say who opened it (an open DMS job card blocks a new one)
+  if (!this.checkOpenJobCard(selected)) { this.selectedChassis = ''; return; }
+
   this.invoiceNo = selected.invoiceNo;
   this.couponNo = this.selectedChassis.slice(-13);
   this.inwardType = this.isB2B ? 'B2B' : (selected.inwardType || 'B2C');
@@ -2091,10 +2129,51 @@ onChassisChange() {
   }
   if (this.customerPick?.pdi) this.customerPick = null;
 
+  // 31.12.2026 the customer of the chassis's latest job (DMS job card or merged service history) is kept
+  this.applyLastJobPick(selected, token);
+
   if (!this.customerObj.customerName) {
     void this.applyPartyNameFromHistory(this.selectedChassis, false, token);
   }
   this.loadCurrentChassisParty(this.selectedChassis, token);
+}
+
+/** 31.12.2026 new job card: Customer Details = customer of the latest job of this chassis (a hand-picked / Job ledger still wins) */
+private applyLastJobPick(selected: any, token: number): void {
+  if (this.isEditMode || !String(selected?.lastJobPartyName || '').trim()) return;
+  if (this.customerPick && this.customerPick.chassis === (this.selectedChassis || '')) return;   // picked by hand
+  const chassis = this.selectedChassis || '';
+  const id = Number(selected.lastJobLedgerId) || 0;
+  const base: any = { id, ledgerName: selected.lastJobPartyName, mobileNumber: selected.lastJobMobile || '' };
+  this.customerPick = { chassis, ledger: base };
+  this.reapplyCustomerPick();
+  if (!id) return;
+  this.http.get<CustomerLedger | null>(`${environment.apiUrl}/customer-ledger-lookup/${id}`).subscribe({
+    next: l => {
+      if (token !== this.activeChassisToken || !l?.id || this.customerPick?.chassis !== chassis || this.customerPick.ledger?.id !== id) return;
+      this.customerPick = { chassis, ledger: l };
+      this.reapplyCustomerPick();
+    },
+    error: () => { /* name / mobile of the last job stay */ }
+  });
+}
+
+/** 31.12.2026 an open job card of this chassis: in this DMS it blocks a new one; an open history job only warns */
+private checkOpenJobCard(selected: any): boolean {
+  if (this.isEditMode || this.isPdi || !selected?.openJobCardNo) return true;
+  const when = selected.openJobDate ? ` on ${this.toDisplayDateDDMMYYYY(selected.openJobDate)}` : '';
+  const who = selected.openJobOpenedBy ? ` by ${selected.openJobOpenedBy}` : '';
+  const where = selected.openJobDealer ? ` at ${selected.openJobDealer}` : '';
+  if (selected.openJobInDms) {
+    Swal.fire({
+      icon: 'warning', title: 'Job card still open',
+      text: `Job card ${selected.openJobCardNo} of this chassis is open (opened${who}${where}${when}). Close it with a billed Repair Bill or a Material Transfer before opening a new job card.`
+    });
+    return false;
+  }
+  this.toaster.show(`Service history shows job ${selected.openJobCardNo} of this chassis not closed (${(who + where + when).trim()}).`,
+    { classname: 'bg-warning text-dark', delay: 6000 });
+  return true;
 }
 
 private loadCurrentChassisParty(chassisNo: string, token: number): void {
