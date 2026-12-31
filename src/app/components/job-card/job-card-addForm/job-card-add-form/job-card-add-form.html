@@ -1084,7 +1084,7 @@
 <!-- <ng-template #globalChassisSearchModal let-modal>
 
   <div class="modal-header">
-    <h5 class="modal-title">Search Chassis Across All Dealers</h5>
+    <h5 class="modal-title">{{ isPdi ? 'Search Stock Vehicle (PDI) - all your locations' : 'Search Chassis Across All Dealers' }}</h5>
     <button type="button" class="btn-close" (click)="closeGlobalSearchModal()"></button>
   </div>
 
@@ -1125,10 +1125,10 @@
             <td>{{ globalSaleData.registerNo || '-' }}</td>
           </tr>
           <tr>
-            <td class="text-muted small">Sold By Dealer</td>
+            <td class="text-muted small">{{ isPdi ? 'Stock of Dealer' : 'Sold By Dealer' }}</td>
             <td>{{ globalSaleData.dealerCode || '-' }}</td>
           </tr>
-          <tr>
+          <tr *ngIf="!isPdi">
             <td class="text-muted small">Sale Date</td>
             <td>{{ globalSaleData.saleDate | date:'dd-MM-yyyy' }}</td>
           </tr>
@@ -1137,7 +1137,7 @@
     </div>
 
     <div class="mt-3" *ngIf="globalSearchNotFound">
-      <span class="text-danger small">No sale record found for this chassis in any dealership.</span>
+      <span class="text-danger small">{{ isPdi ? 'Not in your stock: PDI is only for a vehicle not yet invoiced. A sold chassis cannot be used for PDI.' : 'No sale record found for this chassis in any dealership.' }}</span>
     </div>
 
   </div>
@@ -1156,7 +1156,7 @@
 <ng-template #globalChassisSearchModal let-modal>
 
   <div class="modal-header">
-    <h5 class="modal-title">Search Chassis Across All Dealers</h5>
+    <h5 class="modal-title">{{ isPdi ? 'Search Stock Vehicle (PDI) - all your locations' : 'Search Chassis Across All Dealers' }}</h5>
     <button type="button" class="btn-close" (click)="closeGlobalSearchModal()"></button>
   </div>
 
@@ -1242,10 +1242,10 @@
             <td>{{ globalSaleData.modelName || '-' }}</td>
           </tr>
           <tr>
-            <td class="text-muted small">Sold By Dealer</td>
+            <td class="text-muted small">{{ isPdi ? 'Stock of Dealer' : 'Sold By Dealer' }}</td>
             <td>{{ globalSaleData.dealerCode || '-' }}</td>
           </tr>
-          <tr>
+          <tr *ngIf="!isPdi">
             <td class="text-muted small">Sale Date</td>
             <td>{{ globalSaleData.saleDate | date:'dd-MM-yyyy' }}</td>
           </tr>
@@ -1254,7 +1254,7 @@
     </div>
 
     <div class="mt-3" *ngIf="globalSearchNotFound">
-      <span class="text-danger small">No sale record found for this chassis in any dealership.</span>
+      <span class="text-danger small">{{ isPdi ? 'Not in your stock: PDI is only for a vehicle not yet invoiced. A sold chassis cannot be used for PDI.' : 'No sale record found for this chassis in any dealership.' }}</span>
     </div>
 
   </div>

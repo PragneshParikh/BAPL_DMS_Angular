@@ -831,6 +831,28 @@ async searchGlobalChassis() {
     this.globalSaleData = null;
     this.globalSearchNotFound = false;
 
+    // 31.12.2026 PDI: only a vehicle in the dealer's stock (not invoiced, any location of the dealer) - a sold vehicle
+    // (with its customer and sale date) must not be taken for PDI
+    if (this.isPdi) {
+      const k = term.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const n = (x: any) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      try {
+        const rows: any[] = await firstValueFrom(this.jobCardService.getAllInspectedChassis(this.dealerCode as any, 1, term)) || [];
+        const row = rows.find(x => n(x.chassisNumber) === k || n(x.registerNo) === k) || (rows.length === 1 ? rows[0] : null);
+        if (row) {
+          this.pdiGlobalRows = [row];
+          this.globalSaleData = {
+            chassisNo: row.chassisNumber, registerNo: row.registerNo, customerName: row.customerName, partyName: row.customerName,
+            mobileNo: row.customerMobile, modelName: row.modelName, dealerCode: this.dealerCode || '', saleDate: null, _pdiRow: row
+          };
+        } else {
+          this.globalSearchNotFound = true;
+        }
+      } catch { this.globalSearchNotFound = true; }
+      this.globalSearching = false;
+      return;
+    }
+
     const cleanKey = term.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const norm = (x: any) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
@@ -943,6 +965,19 @@ async searchGlobalChassis() {
   // checklist and EBW lookup all populate exactly like a normal dropdown pick.
   applyGlobalChassisResult() {
     if (!this.globalSaleData) return;
+
+    // 31.12.2026 PDI: only a stock vehicle - use it like a pick from the chassis list (dealer as customer, no sale date)
+    if (this.isPdi) {
+      const row = this.globalSaleData._pdiRow;
+      if (!row) {
+        this.toaster.show('PDI is only for a vehicle in your stock (not invoiced). This chassis is already sold.', { classname: 'bg-warning text-white', delay: 5000 });
+        return;
+      }
+      if (!(this.chassisList || []).some(x => x.chassisNumber === row.chassisNumber)) this.chassisList = [...(this.chassisList || []), row];
+      this.closeGlobalSearchModal();
+      this.selectChassis(row);
+      return;
+    }
 
     const data = this.globalSaleData;
 
@@ -1770,6 +1805,12 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
     this.chassisList = [];
     this.chassisLoading = false;
     if (this.customerPick?.pdi) this.customerPick = null;
+    // 31.12.2026 PDI needs a stock vehicle: a chassis picked before (maybe sold, with its customer / sale date) is cleared
+    if (this.isPdi && this.selectedChassis) {
+      this.selectedChassis = '';
+      this.customerObj.saleDate = '';
+      this.toaster.show('PDI: select a vehicle from your stock.', { classname: 'bg-info text-white', delay: 3000 });
+    }
     this.filterChassis();
     // 30.12.2026 PDI: the dealer's stock (not yet invoiced) is short - load it so the list shows on focus
     if (this.isPdi) {
