@@ -751,20 +751,22 @@ loadExistingInvoice(id: number): void {
   //  const allOrders = [...this.historicalOrders, ...this.selectedOrders];
   //   return allOrders.length > 0 && allOrders.every(o => !!o.isApproved);
   // }
-        get allOrdersApproved(): boolean {
-          const claims = [...this.historicalOrders, ...this.selectedOrders]
-            .flatMap(o => o.claims || []);
-          return claims.length > 0 && claims.every((c: any) => !!c.isApproved);
-        }
+        // get allOrdersApproved(): boolean {
+        //   const claims = [...this.historicalOrders, ...this.selectedOrders]
+        //     .flatMap(o => o.claims || []);
+        //   return claims.length > 0 && claims.every((c: any) => !!c.isApproved);
+        // }
 
-        get isApproved(): boolean {
-          return this.selectedOrders.some(o => (o.claims || []).some((c: any) => !!c.isApproved));
-        }
+        // get isApproved(): boolean {
+        //   return this.selectedOrders.some(o => (o.claims || []).some((c: any) => !!c.isApproved));
+        // }
 
-        get hasAnyCheckedOrder(): boolean {
-          return this.isApproved ||
-            this.historicalOrders.some(o => (o.claims || []).some((c: any) => !!c.isApproved));
-        }
+        // get hasAnyCheckedOrder(): boolean {
+        //   return this.isApproved ||
+        //     this.historicalOrders.some(o => (o.claims || []).some((c: any) => !!c.isApproved));
+        // }
+
+
   //   toggleSelectAllApproved(checked: boolean): void {
   //    this.selectedOrders.forEach(o => o.isApproved = checked);
   //    this.historicalOrders.forEach(o => o.isApproved = checked);
@@ -785,12 +787,67 @@ loadExistingInvoice(id: number): void {
   //    }
   //  }
 
-        toggleSelectAllApproved(checked: boolean): void {
-        [...this.selectedOrders, ...this.historicalOrders].forEach(o => {
-          (o.claims || []).forEach((c: any) => c.isApproved = checked);
-          o.isApproved = checked;
-        });
-      }
+      //   toggleSelectAllApproved(checked: boolean): void {
+      //   [...this.selectedOrders, ...this.historicalOrders].forEach(o => {
+      //     (o.claims || []).forEach((c: any) => c.isApproved = checked);
+      //     o.isApproved = checked;
+      //   });
+      // }
+
+      get allOrdersApproved(): boolean {
+    const rows = this.invoiceLineRows;
+    return rows.length > 0 && rows.every(r => !!r.isApproved);
+  }
+
+  get isApproved(): boolean {
+    return this.invoiceLineRows.some(r => !r.isHistorical && !!r.isApproved);
+  }
+
+  get hasAnyCheckedOrder(): boolean {
+    return this.invoiceLineRows.some(r => !!r.isApproved);
+  }
+
+  toggleSelectAllApproved(checked: boolean): void {
+    [...this.selectedOrders, ...this.historicalOrders].forEach(o => {
+      o.isApproved = checked;
+      (o.claims || []).forEach((c: any) => {
+        c.isApproved = checked;
+        const lines = c.details || o.details || [];
+        lines.forEach((d: any) => d.isApproved = checked);
+      });
+    });
+  }
+
+  toggleLineApproval(row: any, checked: boolean): void {
+    row.isApproved = checked;
+
+    const list = row.isHistorical ? this.historicalOrders : this.selectedOrders;
+    const order = list.find(o => o.id === row.orderId);
+    if (!order) return;
+
+    const claims = (order.claims && order.claims.length > 0) ? order.claims : [order];
+    const claim = claims.find((c: any) => (c.id || order.id) === row.claimId);
+    const lines = claim?.details || order.details || [];
+
+    const matchedLine = lines.find((d: any, idx: number) => {
+      const dId = d?.id ?? d?.detailId ?? d?.warrantyJcclaimDetailId ?? null;
+      if (row.lineId != null && dId != null) return dId === row.lineId;
+      const key = `${claim?.id || order.id}_${d?.partCode || ''}_${d?.labourCode || ''}_${d?.quantity ?? 0}_${d?.totalAmount ?? 0}`;
+      return key === row.lineKey;
+    });
+
+    if (matchedLine) {
+      matchedLine.isApproved = checked;
+    }
+
+    if (claim) {
+      claim.isApproved = lines.length > 0
+        ? lines.some((d: any) => !!d.isApproved)
+        : checked;
+    }
+
+    order.isApproved = claims.some((c: any) => !!c.isApproved);
+  }
         toggleOrderApproval(orderId: number, checked: boolean, historicalInvoiceId?: number, claimId?: number): void {
         const list = historicalInvoiceId ? this.historicalOrders : this.selectedOrders;
         const order = list.find(o => o.id === orderId);
@@ -841,7 +898,7 @@ loadExistingInvoice(id: number): void {
 
 private buildInvoiceRowsFromOrders(orders: any[], startSrNo: number, isHistorical: boolean): any[] {
   const rows: any[] = [];
-  const processedKeys = new Set<string>(); // 🛡️ Duplicate rows global level var rokhnyasathi
+  const processedKeys = new Set<string>(); // Duplicate rows global level var rokhnyasathi
   let srNo = startSrNo;
 
   (orders || []).forEach(order => {
@@ -860,9 +917,9 @@ private buildInvoiceRowsFromOrders(orders: any[], startSrNo: number, isHistorica
         }
       } else {
         details.forEach((line: any, i: number) => {
-          // Pratyek part/labour line sahiti unique key banvun duplicate drop hoil
           const partCode = line?.partCode || line?.labourCode || i;
-          const uniqueKey = `${claimNo}_${jobCardNo}_${partCode}`;
+          //const uniqueKey = `${claimNo}_${jobCardNo}_${partCode}`;
+          const uniqueKey = line?.id != null? `line_${line.id}`: `${claimNo}_${jobCardNo}_${partCode}`;
 
           if (!processedKeys.has(uniqueKey)) {
             processedKeys.add(uniqueKey);
@@ -878,15 +935,32 @@ private buildInvoiceRowsFromOrders(orders: any[], startSrNo: number, isHistorica
 
 
 private mapToRowObject(srNo: number, order: any, claim: any, line: any, isFirstLine: boolean, isHistorical: boolean): any {
-  return {
-    srNo: srNo,
-    orderId: order.id,
-    isHistorical: isHistorical,
+  // return {
+  //   srNo: srNo,
+  //   orderId: order.id,
+  //   isHistorical: isHistorical,
 
-    claimId: claim.id || order.id,
-    isFirstLineOfClaim: isFirstLine,
-   // isApproved: !!order.isApproved,
-   isApproved: claim.isApproved !== undefined ? !!claim.isApproved : !!order.isApproved,
+  //   claimId: claim.id || order.id,
+  //   isFirstLineOfClaim: isFirstLine,
+  //  // isApproved: !!order.isApproved,
+  //  isApproved: claim.isApproved !== undefined ? !!claim.isApproved : !!order.isApproved,
+  const lineId = line?.id ?? line?.detailId ?? line?.warrantyJcclaimDetailId ?? null;
+    const lineKey = lineId != null
+      ? `id:${lineId}`
+      : `${claim.id || order.id}_${line?.partCode || ''}_${line?.labourCode || ''}_${line?.quantity ?? 0}_${line?.totalAmount ?? 0}`;
+
+    return {
+      srNo: srNo,
+      orderId: order.id,
+      isHistorical: isHistorical,
+      lineKey: lineKey,
+      lineId: lineId,
+
+      claimId: claim.id || order.id,
+      isFirstLineOfClaim: isFirstLine,
+      isApproved: line?.isApproved !== undefined
+        ? !!line.isApproved
+        : (claim.isApproved !== undefined ? !!claim.isApproved : !!order.isApproved),
 
     claimNo: claim.claimNo ? `${claim.claimPrefix || ''}${claim.claimNo}` : (order.orderNo || ''),
     claimDate: claim.claimDate || order.orderDate,
@@ -930,6 +1004,12 @@ private mapToRowObject(srNo: number, order: any, claim: any, line: any, isFirstL
     const currentRows = this.buildInvoiceRowsFromOrders(this.selectedOrders, historicalRows.length + 1, false);
     return [...historicalRows, ...currentRows];
   }
+
+  private getSelectedGridDetailIds(): number[] {
+  return this.invoiceLineRows
+    .filter(r => !r.isHistorical && !!r.isApproved && r.lineId != null)
+    .map(r => Number(r.lineId));
+}
 
   saveWarrantyInvoice(navigateAfter: boolean = true): void {
     if (this.saving) return;
@@ -1009,6 +1089,7 @@ private mapToRowObject(srNo: number, order: any, claim: any, line: any, isFirstL
               // orderApprovals: this.selectedOrders.filter(o => !!o.isApproved).map(o => ({ orderId: o.id, isApproved: true }))
               warrantyOrderIds: this.selectedOrders.filter(o => (o.claims || []).some((c: any) => c.isApproved) || o.isApproved).map(o => o.id),
               orderApprovals: this.selectedOrders.filter(o => (o.claims || []).some((c: any) => c.isApproved) || o.isApproved).map(o => ({ 
+                selectedGridDetailIds: this.getSelectedGridDetailIds(),
                 orderId: o.id, 
                 isApproved: true
                 }))
@@ -1032,6 +1113,7 @@ private mapToRowObject(srNo: number, order: any, claim: any, line: any, isFirstL
               // orderApprovals: this.selectedOrders.filter(o => !!o.isApproved).map(o => ({ orderId: o.id, isApproved: true }))
               warrantyOrderIds: this.selectedOrders.filter(o => (o.claims || []).some((c: any) => c.isApproved) || o.isApproved).map(o => o.id),
               orderApprovals: this.selectedOrders.filter(o => (o.claims || []).some((c: any) => c.isApproved) || o.isApproved).map(o => ({ 
+               selectedGridDetailIds: this.getSelectedGridDetailIds(), 
                 orderId: o.id, 
                 isApproved: true
                 }))

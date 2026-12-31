@@ -190,10 +190,16 @@
                     class="form-check-input"
                     [checked]="row.isApproved"
                     (change)="toggleOrderApproval(row.orderId, $any($event.target).checked, row.isHistorical ? row.orderId : undefined)"> -->
-                    <input *ngIf="row.isFirstLineOfClaim" type="checkbox"
+                   
+                    <!-- <input *ngIf="row.isFirstLineOfClaim" type="checkbox"
                      class="form-check-input"
                       [checked]="row.isApproved"
-                     (change)="toggleOrderApproval(row.orderId, $any($event.target).checked, row.isHistorical ? row.orderId : undefined, row.claimId)">
+                     (change)="toggleOrderApproval(row.orderId, $any($event.target).checked, row.isHistorical ? row.orderId : undefined, row.claimId)"> -->
+
+                     <input type="checkbox"
+                        class="form-check-input"
+                        [checked]="row.isApproved"
+                        (change)="toggleLineApproval(row, $any($event.target).checked)">
             </td>
             <td>{{ row.srNo }}</td>
             <td>
