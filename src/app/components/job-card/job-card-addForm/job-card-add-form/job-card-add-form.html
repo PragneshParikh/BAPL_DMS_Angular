@@ -229,12 +229,18 @@
                 </select>
               </div>
               <div class="col-md-5 position-relative">
-                <label>Select Chassis <span class="text-danger">*</span></label>
+                <label>{{ !isEditMode && criteria === 'reg' ? 'Enter Regn No.' : 'Select Chassis' }} <span class="text-danger">*</span></label>
 
                 <!-- Add Mode -->
                 <div *ngIf="!isEditMode">
                   <div class="input-group input-group-sm">
-                    <input type="text" class="form-control" placeholder="Type Chassis No. / Reg No."
+                    <!-- 31.12.2026 Search Criteria: Chassis No. or Reg No. (PDI: Chassis No. only) -->
+                    <select class="form-select flex-grow-0" style="max-width:112px" title="Search Criteria"
+                      [ngModel]="criteria" (ngModelChange)="searchCriteria = $event; onSearchCriteriaChange()" [disabled]="isPdi">
+                      <option value="chassis">Chassis No.</option>
+                      <option value="reg">Reg No.</option>
+                    </select>
+                    <input type="text" class="form-control" [placeholder]="criteria === 'reg' ? 'Type Reg No.' : 'Type Chassis No.'"
                       [(ngModel)]="selectedChassis" (input)="filterChassis()" (focus)="filterChassis()"
                       (blur)="hideChassisDropdown()"
                       (keyup.enter)="onChassisInputEnter($event)">
@@ -255,15 +261,26 @@
                   </div>
                     <!-- 24.12.2026 from 2 characters the matches come straight from the API -->
                     <div *ngIf="chassisSearching" class="small text-muted mt-1">Searching chassis...</div>
-                    <div *ngIf="chassisNoMatch && !chassisSearching" class="small text-danger mt-1">No chassis found for "{{ selectedChassis }}".</div>
+                    <div *ngIf="chassisNoMatch && !chassisSearching" class="small text-danger mt-1">
+                      No {{ isPdi ? 'stock vehicle' : 'chassis' }} found for "{{ selectedChassis }}"<span *ngIf="isPdi"> in {{ pdiScopeLabel }}</span>.</div>
+                    <div *ngIf="isPdi && !selectedChassis && !chassisLoading && chassisList.length === 0" class="small text-muted mt-1">
+                      No vehicle in stock (not invoiced) in {{ pdiScopeLabel }}.</div>
                     <div *ngIf="chassisLoading && !chassisSearching && !chassisNoMatch && filteredChassisList.length === 0" class="small text-muted mt-1">Loading chassis list... type 2 or more characters to search now.</div>
 
                  <div class="dropdown-menu dropdown-menu-chassis show w-100" *ngIf="filteredChassisList.length > 0">
                     <button type="button" class="dropdown-item" *ngFor="let item of filteredChassisList"
                       (mousedown)="selectChassis(item)">
-                      <div>{{ item.chassisNumber }}</div>
-                      <small class="text-muted">Reg No: {{ item.registerNo || '-' }}</small>
+                      <!-- 31.12.2026 the typed part is highlighted in the searched field -->
+                      <ng-container *ngIf="criteria === 'reg'; else chassisFirst">
+                        <div><ng-container *ngTemplateOutlet="hl; context: { $implicit: hlParts(item.registerNo || '-') }"></ng-container></div>
+                        <small class="text-muted">Chassis: {{ item.chassisNumber }}</small>
+                      </ng-container>
+                      <ng-template #chassisFirst>
+                        <div><ng-container *ngTemplateOutlet="hl; context: { $implicit: hlParts(item.chassisNumber) }"></ng-container></div>
+                        <small class="text-muted">Reg No: {{ item.registerNo || '-' }}</small>
+                      </ng-template>
                     </button>
+                    <ng-template #hl let-p>{{ p.pre }}<strong class="text-primary">{{ p.hit }}</strong>{{ p.post }}</ng-template>
                   </div>
 
                   <small class="text-muted d-block mt-1" *ngIf="selectedChassis && filteredChassisList.length === 0">
@@ -369,7 +386,6 @@
               <div class="col-md-3">
                 <label>Job Prefix</label>
                 <input class="form-control form-control-sm" [(ngModel)]="jobPrefix" [title]="'Job card no.: ' + jobCardNumber">
-                <small class="text-muted" *ngIf="jobCardNumber">JC No.: {{ jobCardNumber }}</small>
               </div>
               <div class="col-md-3">
                 <label>Job In Date</label>

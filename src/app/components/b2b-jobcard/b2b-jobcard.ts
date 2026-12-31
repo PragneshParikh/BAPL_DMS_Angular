@@ -90,7 +90,8 @@ export class B2BJobcard implements OnInit {
     this.filter.statusGroup = this.drill.status;
     this.filter.serviceHead = this.drill.param('serviceHead');   // 24.12.2026
     // the B2B dashboard counts come from JobCardScanner: its drill opens the old list
-    if (this.drill.status || this.filter.serviceHead || this.drill.from) this.source = 'scanner';
+    // 31.12.2026 only the DMS list now (all job cards are created in this DMS) - the old list is no longer opened
+    // if (this.drill.status || this.filter.serviceHead || this.drill.from) this.source = 'scanner';
 
     if (this.isAdmin) {
       this.api.getDealers().subscribe({
