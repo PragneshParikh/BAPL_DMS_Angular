@@ -306,7 +306,16 @@
                   <input class="form-control form-control-sm" [value]="serviceHeadList[0]?.serviceHeadName" readonly>
                 </ng-template>
               </div>
-              <div class="col-md-4">
+              <!-- 30.12.2026 B2B: Priority (B2B Priority Master) in place of Service Type -->
+              <div class="col-md-4" *ngIf="isB2B">
+                <label>Priority <span class="text-danger">*</span></label>
+                <select class="form-select form-select-sm" [(ngModel)]="selectedPriority"
+                  [class.is-invalid]="showHeaderValidation && !selectedPriority">
+                  <option value="">Select Priority</option>
+                  <option *ngFor="let p of priorityList" [value]="p.id">{{ p.priorityName }}</option>
+                </select>
+              </div>
+              <div class="col-md-4" *ngIf="!isB2B">
                 <label>Service Type <span class="text-danger">*</span></label>
                 <div *ngIf="serviceTypeList.length > 1; else singleType">
                   <select class="form-select form-select-sm" [(ngModel)]="selectedServiceType"
@@ -359,7 +368,8 @@
 
               <div class="col-md-3">
                 <label>Job Prefix</label>
-                <input class="form-control form-control-sm" [(ngModel)]="jobPrefix">
+                <input class="form-control form-control-sm" [(ngModel)]="jobPrefix" [title]="'Job card no.: ' + jobCardNumber">
+                <small class="text-muted" *ngIf="jobCardNumber">JC No.: {{ jobCardNumber }}</small>
               </div>
               <div class="col-md-3">
                 <label>Job In Date</label>
@@ -726,7 +736,7 @@
             <input class="form-control form-control-sm" [(ngModel)]="complaintObj.customerVoice">
           </div>
 
-          <div class="col-md-3">
+          <div class="col-md-3" *ngIf="useComplaintGroup">
             <label>Group Master</label>
             <ng-select
               class="ng-select-sm"
@@ -746,8 +756,8 @@
             <label>Complaint Name</label>
             <input class="form-control form-control-sm" [(ngModel)]="complaintObj.complaintCode"
               (focus)="onComplaintFocus()" (input)="onComplaintSearch($event)"
-              [disabled]="selectedComplaintGroupId === null" autocomplete="off"
-              [placeholder]="selectedComplaintGroupId === null ? 'Select a group first' : 'Click to view complaints'">
+              [disabled]="useComplaintGroup && selectedComplaintGroupId === null" autocomplete="off"
+              [placeholder]="!useComplaintGroup ? 'Type or click to search complaints' : (selectedComplaintGroupId === null ? 'Select a group first' : 'Click to view complaints')">
 
             <div class="dropdown-menu show w-100 complaint-name-dropdown" *ngIf="showComplaintDropdown">
               <button type="button" class="dropdown-item" *ngFor="let item of filteredComplaints"
@@ -759,7 +769,7 @@
 
           <div class="col-md-3">
             <button type="button" class="btn btn-primary btn-sm commonbtnAdd"
-              [disabled]="!complaintObj.customerVoice || !complaintObj.complaint || selectedComplaintGroupId === null"
+              [disabled]="!complaintObj.customerVoice || !complaintObj.complaint || (useComplaintGroup && selectedComplaintGroupId === null)"
               (click)="addComplaint()">Add</button>
           </div>
         </div>
@@ -772,7 +782,7 @@
                 <th>Sr No</th>
                 <th>Customer Voice</th>
                 <th>Complaint Code</th>
-                <th>Group Master</th>
+                <th *ngIf="useComplaintGroup">Group Master</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -782,7 +792,7 @@
                 <td>{{ i + 1 }}</td>
                 <td>{{ item.customerVoice }}</td>
                 <td>{{ item.complaintCode }}</td>
-                <td>{{ item.groupName }}</td>
+                <td *ngIf="useComplaintGroup">{{ item.groupName }}</td>
 
                 <td>
                   <button class="btn btn-soft-danger btn-sm">

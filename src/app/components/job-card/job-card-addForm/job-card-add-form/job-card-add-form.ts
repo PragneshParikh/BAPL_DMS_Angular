@@ -56,6 +56,17 @@ export class JobCardAddForm {
   // 29.12.2026 B2B job cards are made in DMS with this same form (/job-card-addForm/b2b, B2B Job Card rights 160):
   // InwardType fixed to B2B, the masters tagged B2B / Both, back to the B2B Job Card list. Nothing goes to JobCardScanner.
   isB2B = false;
+  /** 30.12.2026 B2B job card: Priority (B2B Priority Master) is required in place of Service Type */
+  selectedPriority: any = '';
+  priorityList: { id: number; priorityName: string }[] = [];
+  private loadPriorities(): void {
+    this.http.get<any[]>(`${environment.apiUrl}/job-category/b2b-priority`).subscribe({
+      next: rows => this.priorityList = (rows || [])
+        .filter((r: any) => (r.isActive ?? r.IsActive) !== false)
+        .map((r: any) => ({ id: Number(r.id ?? r.Id), priorityName: String(r.priorityName ?? r.PriorityName ?? '') })),
+      error: () => this.priorityList = []
+    });
+  }
   /** 29.12.2026 red border on the required header fields after a Save with one of them empty */
   showHeaderValidation = false;
   /** chassis box: chassis no. or reg no., spaces and dashes ignored */
@@ -274,7 +285,7 @@ export class JobCardAddForm {
 
   ngOnInit(): void {
     this.isB2B = (this.router.url || '').split('?')[0].replace(/\/+$/, '').toLowerCase().endsWith('/job-card-addform/b2b');
-    if (this.isB2B) { this.SUBMENU_ID = 160; this.inwardType = 'B2B'; }
+    if (this.isB2B) { this.SUBMENU_ID = 160; this.inwardType = 'B2B'; this.loadPriorities(); }
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
@@ -413,7 +424,32 @@ export class JobCardAddForm {
   }
 
   // 29.12.2026 customer chosen for this job card: picked by hand, or the Job ledger of this chassis's last job card
-  private customerPick: { chassis: string; ledger: CustomerLedger } | null = null;
+  // 30.12.2026 PDI: the dealer's own ledger (pdi = true)
+  private customerPick: { chassis: string; ledger: CustomerLedger; pdi?: boolean } | null = null;
+
+  /** 30.12.2026 Job Type PDI (pre-delivery inspection of a vehicle still in the dealer's stock) */
+  get isPdi(): boolean { return Number(this.selectedJobtype) === 1; }
+  /** PDI of a dealer employee: only vehicles at his location (Employee Master location); the global search shows all */
+  private pdiLocation(): string | undefined {
+    if (!this.isPdi || !this.storageService.isDealerEmployeeLogin()) return undefined;
+    return this.storageService.getLoginLocationCode() || undefined;
+  }
+  /** PDI: Customer Details = the dealer's own ledger (the vehicle is not sold), no sale date */
+  private applyPdiCustomer(selected: any, token: number): void {
+    const id = Number(selected?.customerLedgerId) || 0;
+    const base: any = { id, ledgerName: selected?.customerName || selected?.partyName || '', mobileNumber: selected?.customerMobile || '' };
+    this.customerPick = { chassis: this.selectedChassis || '', ledger: base, pdi: true };
+    this.reapplyCustomerPick();
+    if (!id) return;
+    this.http.get<CustomerLedger | null>(`${environment.apiUrl}/customer-ledger-lookup/${id}`).subscribe({
+      next: l => {
+        if (token !== this.activeChassisToken || !l?.id || !this.customerPick?.pdi) return;
+        this.customerPick = { chassis: this.selectedChassis || '', ledger: l, pdi: true };
+        this.reapplyCustomerPick();
+      },
+      error: () => { /* name / mobile from the chassis list stay */ }
+    });
+  }
 
   /** new job card: the Job customer (Ledger Type Job) used on the last job card of this chassis, if any */
   private loadLastJobLedger(chassisNo: string, token: number): void {
@@ -438,6 +474,7 @@ export class JobCardAddForm {
     const p = this.customerPick;
     if (!p || this.isEditMode || p.chassis !== (this.selectedChassis || '')) return;
     this.fillCustomerFromLedger(p.ledger);
+    if (p.pdi) this.customerObj.saleDate = '';   // 30.12.2026 PDI: not sold yet
   }
 
   private fillCustomerFromLedger(l: CustomerLedger): void {
@@ -455,10 +492,9 @@ export class JobCardAddForm {
 
   loadComplaintMaster(): void {
     // 28.12.2026 B2C job card: no B2B complaints (Complaint Master - Job Category)
-    // 29.12.2026 B2B job card: B2B / Both complaints (all complaints if none is tagged yet)
-    this.complaintMasterService.getComplaintMasterList(this.jobCategory).pipe(
-      switchMap((r: any) => this.isB2B && !(r?.length) ? this.complaintMasterService.getComplaintMasterList() : of(r))
-    ).subscribe({
+    // 29.12.2026 B2B job card: B2B / Both complaints
+    // 30.12.2026 no fallback to all complaints any more: the B2B job card showed the B2C groups' complaints
+    this.complaintMasterService.getComplaintMasterList(this.jobCategory).subscribe({
       next: (res: any) => {
         this.complaintMasterList = res || [];
         this.complaintList = this.complaintList.map((complaint: any) => {
@@ -553,7 +589,7 @@ private searchChassisOnServer(value: string) {
   this.chassisSearchTerm = value;
   this.chassisSearching = true;
   const dealerCode = this.storageService.getRole().toLowerCase() === 'superadmin' ? null : this.storageService.getDealerCode();
-  this.chassisSearchSub = this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value).subscribe({
+  this.chassisSearchSub = this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value, this.pdiLocation()).subscribe({
     next: (res: any[]) => {
       this.chassisSearching = false;
       this.chassisInFlight = '';
@@ -671,6 +707,19 @@ private searchChassisOnServer(value: string) {
 
     this.globalSuggestTimer = setTimeout(() => {
       this.globalSuggestLoading = true;
+      // 30.12.2026 PDI: the dealer's stock at ALL its locations (an employee's own list shows only his location)
+      if (this.isPdi) {
+        this.jobCardService.getAllInspectedChassis(this.dealerCode as any, 1, term).subscribe({
+          next: (res: any[]) => {
+            this.pdiGlobalRows = res || [];
+            this.globalChassisSuggestions = this.pdiGlobalRows.map(x => ({
+              chassisNo: x.chassisNumber, regNo: x.registerNo, customerName: 'In stock', dealerCode: this.dealerCode || '' }));
+            this.globalSuggestLoading = false;
+          },
+          error: () => { this.globalChassisSuggestions = []; this.globalSuggestLoading = false; }
+        });
+        return;
+      }
       this.chassisSearchService.searchGlobalChassisList(term).subscribe({
         next: (res: any) => {
           this.globalChassisSuggestions = res || [];
@@ -684,7 +733,18 @@ private searchChassisOnServer(value: string) {
     }, 300);
   }
 
+  private pdiGlobalRows: any[] = [];
   selectGlobalChassis(item: any) {
+    // 30.12.2026 PDI: a stock vehicle of any location of the dealer - use it like a pick from the chassis list
+    if (this.isPdi) {
+      const row = this.pdiGlobalRows.find(x => x.chassisNumber === item.chassisNo);
+      if (row) {
+        if (!(this.chassisList || []).some(x => x.chassisNumber === row.chassisNumber)) this.chassisList = [...(this.chassisList || []), row];
+        this.closeGlobalSearchModal();
+        this.selectChassis(row);
+        return;
+      }
+    }
     this.globalChassisSearchTerm = item.chassisNo;
     this.globalChassisSuggestions = [];
     this.searchGlobalChassis();
@@ -1043,7 +1103,21 @@ async searchGlobalChassis() {
     this.filterComplaints('');
   }
 
+  /**
+   * 30.12.2026 B2C: Group Master first, then its Complaint Name. B2B has no Group Master: Complaint Name straight from the
+   * B2B complaints (search by typing). If B2B complaints get a group later, the Group Master shows on B2B too.
+   */
+  get useComplaintGroup(): boolean {
+    return !this.isB2B || (this.complaintMasterList || []).some((x: any) => Number(x.groupName ?? x.GroupName) > 0);
+  }
+
   private filterComplaints(value: string): void {
+    if (!this.useComplaintGroup) {
+      this.filteredComplaints = (this.complaintMasterList || []).filter((x: any) =>
+        String(x.complaintName ?? x.ComplaintName ?? '').toLowerCase().includes(value));
+      this.showComplaintDropdown = this.filteredComplaints.length > 0;
+      return;
+    }
     if (this.selectedComplaintGroupId === null) {
       this.filteredComplaints = [];
       this.showComplaintDropdown = false;
@@ -1695,7 +1769,16 @@ onJobType(isEdit = false, isFromEstimate: boolean = false) {
   if (!isEdit && !isFromEstimate) {
     this.chassisList = [];
     this.chassisLoading = false;
+    if (this.customerPick?.pdi) this.customerPick = null;
     this.filterChassis();
+    // 30.12.2026 PDI: the dealer's stock (not yet invoiced) is short - load it so the list shows on focus
+    if (this.isPdi) {
+      this.chassisLoading = true;
+      this.jobCardService.getAllInspectedChassis(this.dealerCode as any, 1, undefined, this.pdiLocation()).subscribe({
+        next: res => { if (!this.isPdi) return; this.chassisList = res || []; this.chassisLoading = false; this.filterChassis(); },
+        error: () => { this.chassisLoading = false; }
+      });
+    }
   } else {
   const chassisLookup = isEdit
     ? this.chassiseditData?.jobCardHeader?.chassisno
@@ -1958,6 +2041,14 @@ onChassisChange() {
   }
 
   this.loadEbwInfo(this.selectedChassis);
+
+  // 30.12.2026 PDI: the vehicle is in the dealer's stock - Customer Details = the dealer, no sale date, no last customer
+  if (this.isPdi && !this.isEditMode) {
+    this.customerObj.saleDate = '';
+    this.applyPdiCustomer(selected, token);
+    return;
+  }
+  if (this.customerPick?.pdi) this.customerPick = null;
 
   if (!this.customerObj.customerName) {
     void this.applyPartyNameFromHistory(this.selectedChassis, false, token);
@@ -2243,12 +2334,12 @@ onChassisInputEnter(event: Event) {
     if (
       !this.complaintObj.customerVoice ||
       !this.complaintObj.complaint ||
-      this.selectedComplaintGroupId === null
+      (this.useComplaintGroup && this.selectedComplaintGroupId === null)
     ) {
       Swal.fire({
         icon: 'error',
         title: 'Validation',
-        text: 'Please fill Customer Voice, Group Master, and Complaint Name.',
+        text: this.useComplaintGroup ? 'Please fill Customer Voice, Group Master, and Complaint Name.' : 'Please fill Customer Voice and Complaint Name.',
         width: '300px'
       });
       return;
@@ -2477,14 +2568,20 @@ onChassisInputEnter(event: Event) {
       this.toaster.show("Please select Job type.", { classname: 'bg-warning text-white', delay: 5000 })
       return;
     }
-    // 29.12.2026 required on the B2C and B2B job card: Service Head, Service Type (when the head has service types), Service Location
+    // 29.12.2026 required: Job Type, Service Head, Service Location, and
+    //   B2C: Service Type (when the head has service types)  |  30.12.2026 B2B: Priority (no Service Type)
     const blank = (v: any) => v === null || v === undefined || String(v).trim() === '' || String(v) === '0';
     if (blank(this.selectedServiceHead)) {
       this.showHeaderValidation = true;
       this.toaster.show("Please select Service Head.", { classname: 'bg-warning text-white', delay: 5000 });
       return;
     }
-    if ((this.serviceTypeList?.length || 0) > 0 && blank(this.selectedServiceType)) {
+    if (this.isB2B && blank(this.selectedPriority)) {
+      this.showHeaderValidation = true;
+      this.toaster.show("Please select Priority.", { classname: 'bg-warning text-white', delay: 5000 });
+      return;
+    }
+    if (!this.isB2B && (this.serviceTypeList?.length || 0) > 0 && blank(this.selectedServiceType)) {
       this.showHeaderValidation = true;
       this.toaster.show("Please select Service Type.", { classname: 'bg-warning text-white', delay: 5000 });
       return;
@@ -2506,7 +2603,8 @@ onChassisInputEnter(event: Event) {
       chassisno: this.selectedChassis,
       vehiclekms: Number(this.vehicleKms) || 0,
       servicehead: this.selectedServiceHead ? Number(this.selectedServiceHead) : null,
-      servicetype: this.selectedServiceType ? Number(this.selectedServiceType) : null,
+      servicetype: !this.isB2B && this.selectedServiceType ? Number(this.selectedServiceType) : null,
+      priority: this.isB2B && this.selectedPriority ? Number(this.selectedPriority) : null,   // 30.12.2026
       serviceloc: this.selectedLocation || "",
       couponno: this.couponNo,
       inwardType: this.isB2B ? 'B2B' : this.inwardType,
@@ -2702,6 +2800,7 @@ onChassisInputEnter(event: Event) {
     this.selectedJobtype = data.jobCardHeader.jobtype;
     this.selectedServiceHead = data.jobCardHeader.servicehead;
     this.selectedServiceType = data.jobCardHeader.servicetype;
+    this.selectedPriority = data.jobCardHeader.priority ?? '';   // 30.12.2026 B2B
     this.selectedJobSources = data.jobCardHeader.jobSource;
 
 
@@ -2852,6 +2951,7 @@ validateWarranty(): boolean {
     this.selectedJobSources = null;
     this.selectedServiceHead = null;
     this.selectedServiceType = null;
+    this.selectedPriority = '';
     this.selectedLocation = '';
     this.selectedChassis = '';
 
@@ -2985,11 +3085,18 @@ validateWarranty(): boolean {
     this.applyJobPrefix();
   }
 
-  /** new job card only: an opened (saved) job card keeps its own number */
+  /**
+   * new job card only: an opened (saved) job card keeps its own prefix.
+   * 30.12.2026 Job Prefix holds the prefix ONLY, with its separator ("JC/288/26-27/"); Job No. is a field of its own.
+   * Every screen shows the job card number as Job Prefix + Job No. ("JC/288/26-27/" + 4 = "JC/288/26-27/4") - saving
+   * the number inside the prefix too made it "JC/288/26-27/44" there (Warranty Claim, Repair Bill, reports ...).
+   */
   private applyJobPrefix(): void {
     if (this.isEditMode || !this.prefixBase) return;
-    this.jobPrefix = Number(this.jobNo) > 0 ? `${this.prefixBase}${this.prefixSep}${this.jobNo}` : this.prefixBase;
+    this.jobPrefix = `${this.prefixBase}${this.prefixSep}`;
   }
+  /** job card number as every other screen shows it */
+  get jobCardNumber(): string { return `${this.jobPrefix || ''}${Number(this.jobNo) > 0 ? this.jobNo : ''}`; }
 
   getJobNo() {
     this.loader.show();

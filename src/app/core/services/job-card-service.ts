@@ -30,9 +30,13 @@ export class JobCardService {
   }
 
   /** term (24.12.2026): typed chassis / reg no text, 3+ characters - the API then returns only the matches */
-  getAllInspectedChassis(dealerCode: string, jobTypeId: number, term?: string): Observable<any> {
+  /** 30.12.2026 locationCode: PDI list of a dealer employee = vehicles at his location only */
+  getAllInspectedChassis(dealerCode: string, jobTypeId: number, term?: string, locationCode?: string): Observable<any> {
     if (!jobTypeId) jobTypeId = 0;
-    const q = term && term.trim().length >= 2 ? `?term=${encodeURIComponent(term.trim())}` : '';
+    const parts: string[] = [];
+    if (term && term.trim().length >= 2) parts.push(`term=${encodeURIComponent(term.trim())}`);
+    if (locationCode && locationCode.trim()) parts.push(`locationCode=${encodeURIComponent(locationCode.trim())}`);
+    const q = parts.length ? `?${parts.join('&')}` : '';
     return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetAllInspectedChassis/${dealerCode}/${jobTypeId}${q}`);
   }
 
