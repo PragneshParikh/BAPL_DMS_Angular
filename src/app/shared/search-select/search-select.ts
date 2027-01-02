@@ -47,6 +47,8 @@ export class SearchSelect implements ControlValueAccessor {
 
   search = '';
   active = -1;
+  private normalizedOptionsCache: SearchSelectOption[] | null = null;
+  private normalizedOptionsSource: readonly unknown[] | null = null;
   private isDisabled = false;
   private onChange: (value: string | null) => void = () => {};
   private onTouched: () => void = () => {};
@@ -70,7 +72,11 @@ export class SearchSelect implements ControlValueAccessor {
   }
 
   private get normalizedOptions(): SearchSelectOption[] {
-    return this.options.flatMap(option => {
+    if (this.normalizedOptionsSource === this.options && this.normalizedOptionsCache) {
+      return this.normalizedOptionsCache;
+    }
+    this.normalizedOptionsSource = this.options;
+    this.normalizedOptionsCache = this.options.flatMap(option => {
       if (typeof option === 'string' || typeof option === 'number') {
         const value = String(option);
         return [{ value, label: value }];
@@ -97,6 +103,7 @@ export class SearchSelect implements ControlValueAccessor {
       const sub = read('sub') || read('dealerCode', 'dealercode', 'DealerCode', 'dmsDealerCode');
       return [{ value, label, sub }];
     });
+    return this.normalizedOptionsCache;
   }
 
   onOpen(open: boolean): void {
