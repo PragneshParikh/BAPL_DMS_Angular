@@ -17,6 +17,8 @@ import { MenuAccessService } from '../../core/services/menu-access.service';
 import { readDashboardDrill, drillStatusLabel, drillDay } from '../../shared/dashboard-drill';
 import { DashboardJobCardService } from '../../core/services/dashboard-jobcard.service';
 import { getDefaultDateRange } from '../../shared/date-range';
+import { TermConditionService } from '../../core/services/term-condition-service';
+import { forkJoin } from 'rxjs';
 @Component({
   selector: 'app-job-card',
   standalone: true,
@@ -71,7 +73,8 @@ export class JobCard {
     private loader: LoaderService,
     private router: Router,
     private menuAccess: MenuAccessService,
-    private dashboardJobCards: DashboardJobCardService
+    private dashboardJobCards: DashboardJobCardService,
+    private termConditionService: TermConditionService
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
@@ -458,9 +461,12 @@ export class JobCard {
       Swal.fire('Error', 'Job card id not found for printing.', 'error');
       return;
     }
-    this.jobCardService.getJobCardForPrint(jobId).subscribe({
-      next: (data: any) => {
-        const html = this.buildInvoiceHtml(data);
+    forkJoin({
+      data: this.jobCardService.getJobCardForPrint(jobId),
+      terms: this.termConditionService.getTermConditionsByModule(1)
+    }).subscribe({
+      next: ({ data, terms }: any) => {
+        const html = this.buildInvoiceHtml(data, terms);
         const win = window.open('', '_blank', 'width=900,height=650');
         if (!win) {
           Swal.fire('Popup blocked', 'Please allow popups to print the invoice.', 'warning');
@@ -485,7 +491,7 @@ export class JobCard {
     return isNaN(dt.getTime()) ? '-' : dt.toLocaleDateString('en-GB');
   }
 
-  private buildInvoiceHtml(d: any): string {
+  private buildInvoiceHtml(d: any, termRows: any[] = []): string {
 
     /* ── source objects ───────────────────────────────────── */
     const b = d.battery ?? {};
@@ -519,6 +525,35 @@ export class JobCard {
     const controllerNo = dash(b.controllerNo);
     const registerNo = dash(d.registerNo);
     const remarks = dash(d.remarks);
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const effectiveRows = (termRows || [])
+      .filter(x => {
+        const effective = x?.conditionEffectiveDate ? new Date(x.conditionEffectiveDate) : null;
+        return effective && !isNaN(effective.getTime()) && effective <= today;
+      })
+      .sort((a, b) =>
+        new Date(b.conditionEffectiveDate).getTime() - new Date(a.conditionEffectiveDate).getTime()
+        || Number(b.id ?? 0) - Number(a.id ?? 0));
+    const latestEffective = effectiveRows[0]?.conditionEffectiveDate
+      ? new Date(effectiveRows[0].conditionEffectiveDate).toDateString()
+      : '';
+    const dealerName = dash(d.dealerName || d.dealerCode);
+    const escapeHtml = (value: any) => String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+    const termsHtml = effectiveRows
+      .filter(x => x?.conditionEffectiveDate && new Date(x.conditionEffectiveDate).toDateString() === latestEffective)
+      .map((x: any) => {
+        const text = String(x?.termCondition ?? '')
+          .replace(/\bDealer\b/gi, dealerName);
+        return `<div class="terms-item">${escapeHtml(text).replace(/\r?\n/g, '<br>')}</div>`;
+      })
+      .join('');
 
     /* ── complaint rows ───────────────────────────────────── */
     const complaintRows = complaints.length
@@ -714,6 +749,27 @@ body{
 /* ── Utility ──────────────────────────────────────── */
 .tc   {text-align:center}
 .muted{color:#999;font-style:italic}
+.terms{
+  border:1px solid #c8c8c8;
+  border-radius:2px;
+  padding:8px 10px;
+  margin-bottom:6px;
+  page-break-inside:avoid;
+}
+.terms-title{
+  font-size:9px;
+  font-weight:bold;
+  color:#1a4f8b;
+  text-transform:uppercase;
+  letter-spacing:.6px;
+  margin-bottom:5px;
+}
+.terms-item{
+  font-size:9.5px;
+  line-height:1.55;
+  margin-bottom:4px;
+}
+.terms-item:last-child{margin-bottom:0}
 
 /* ══════════════════════════════════════════════════
    TEAR LINE
@@ -1012,6 +1068,12 @@ body{
     <span class="obs-val">${remarks}</span>
   </div>
 </div>
+
+${termsHtml ? `
+<div class="terms">
+  <div class="terms-title">Terms &amp; Conditions</div>
+  ${termsHtml}
+</div>` : ''}
 
 <!-- ═══════════════════════════════════════════════════════
      SIGNATURES — END OF JOB CARD

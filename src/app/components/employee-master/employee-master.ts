@@ -23,6 +23,7 @@ interface MenuAccessItem {
   pathName?: string;
   isGranted: boolean;
 }
+
 interface MenuAccessGroup {
   topMenuId: number;
   topMenuName: string;
@@ -103,6 +104,7 @@ export class EmployeeMasterComponent implements OnInit {
     password?: string;
     category?: string;
     role?: string;
+    department?: string;
     locationLoginId?: string; // NEW
     locationPassword?: string; // NEW
   } = {};
@@ -133,7 +135,12 @@ export class EmployeeMasterComponent implements OnInit {
   }
 
   get availableDesignations(): any[] {
-    if (!this.isMagnemiteDealer) return this.designations;
+    const departmentId = Number(this.employeeData?.department);
+    if (!departmentId) return [];
+    let list = this.designations.filter(d =>
+      d.isActive !== false && Number(d.departmentId) === departmentId
+    );
+    if (!this.isMagnemiteDealer) return list;
     const dealerDesignationNames = new Set([
       'captain',
       'vicecaptain',
@@ -142,11 +149,29 @@ export class EmployeeMasterComponent implements OnInit {
       'salesexecutives',
       'serviceengineer'
     ]);
-    return this.designations.filter(designation =>
+    return list.filter(designation =>
       dealerDesignationNames.has(
         String(designation.designationName ?? '').toLowerCase().replace(/[^a-z]/g, '')
       )
     );
+  }
+
+  get employeeDepartments(): any[] {
+    const allowed = new Set([
+      'sales',
+      'service',
+      'services',
+      'financeaccounts',
+      'financeandaccounts',
+      'financeaccount'
+    ]);
+    return (this.departments ?? [])
+      .filter(d => d.isActive !== false)
+      .filter(d => allowed.has(
+        String(d.departmentName ?? '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '')
+      ));
   }
 
   ngOnInit(): void {
@@ -787,39 +812,9 @@ export class EmployeeMasterComponent implements OnInit {
       valid = false;
     }
 
-    // Location Login: required whenever at least one dealer location is
-    // selected, independent of whether "Create Login Account" is checked.
-    // This is a separate credential from the email/password login below.
-    // CHANGED — locationPassword is now prefilled with the real existing
-    // password in edit mode (see ngOnInit), so it is effectively always
-    // required once a location is selected, in both Add and Edit mode.
-    if (this.selectedLocations.length > 0) {
-      const locLoginId = String(d.locationLoginId ?? '').trim();
-      if (!locLoginId) {
-        this.errors.locationLoginId = 'Location Login ID is required.';
-        valid = false;
-      }
-
-      const locPwd = String(d.locationPassword ?? '');
-      if (!locPwd && !this.keepsLocationPassword) {
-        this.errors.locationPassword = 'Location Password is required.';
-        valid = false;
-      } else if (!this.strongPasswordPattern.test(locPwd)) {
-        this.errors.locationPassword =
-          'Password must be at least 6 characters and include uppercase, lowercase, a digit, and a special character.';
-        valid = false;
-      }
-
-      if (this.isMagnemiteDealer) {
-        const email = String(d.emailId ?? '').trim().toLowerCase();
-        if (!d.createLogin || !email) {
-          this.errors.emailId = 'Employee Email ID is required for Magnemite dealer employees.';
-          valid = false;
-        } else if (locLoginId.toLowerCase() !== email) {
-          this.errors.locationLoginId = 'Location Login ID must match the Employee Email ID.';
-          valid = false;
-        }
-      }
+    if (!d.department) {
+      this.errors.department = 'Department is required.';
+      valid = false;
     }
 
     if (!d.state) {
@@ -877,6 +872,7 @@ export class EmployeeMasterComponent implements OnInit {
       !!d.lastName?.trim() &&
       !!d.gender &&
       !!d.designation &&
+      !!d.department &&
       /^\d{10}$/.test(String(d.mobile ?? '')) &&
       !!d.dateOfJoin &&
       this.selectedLocations.length > 0 &&
@@ -885,25 +881,6 @@ export class EmployeeMasterComponent implements OnInit {
       /^\d{6}$/.test(String(d.pincode ?? ''));
 
     if (!coreFilled) return false;
-
-    // CHANGED — mirrors the Location Login validation above: since the
-    // password field is now always prefilled with the real value in edit
-    // mode, blank no longer means "unchanged" — it is required whenever a
-    // location is selected, in both Add and Edit mode.
-    if (this.selectedLocations.length > 0) {
-      const locLoginId = String(d.locationLoginId ?? '').trim();
-      const locPwd = String(d.locationPassword ?? '');
-
-      const locLoginIdOk = !!locLoginId;
-      // 25.12.2026 edit: blank = keep the saved location password (the API keeps it)
-      const locPwdOk = locPwd ? this.strongPasswordPattern.test(locPwd) : this.keepsLocationPassword;
-
-      if (!locLoginIdOk || !locPwdOk) return false;
-      if (this.isMagnemiteDealer &&
-          (!d.createLogin || locLoginId.toLowerCase() !== String(d.emailId ?? '').trim().toLowerCase())) {
-        return false;
-      }
-    }
 
     if (d.createLogin) {
       const email = String(d.emailId ?? '').trim();
@@ -930,39 +907,7 @@ export class EmployeeMasterComponent implements OnInit {
       return;
     }
 
-    if (!this.employeeData.createLogin || this.selectedDepartments.length === 0) {
-      this.finalizeSubmit([]);
-      return;
-    }
-
-    this.resolvingRoles = true;
-
-    const resolutions = this.selectedDepartments.map(dept => {
-      const group = this.menuGroupsByDepartment[dept] ?? [];
-      const subMenuIds = group.flatMap(g => g.items).filter(i => i.isGranted).map(i => i.subMenuId);
-
-      if (subMenuIds.length === 0) return of(null);
-
-      return this.roleService.resolveRoleForItems(dept, subMenuIds).pipe(
-        // FIX: capture roleId from the resolution response too — this is
-        // what gets persisted on EmployeeRoleMapping and used for every
-        // future prefill, replacing name-based matching entirely.
-        map((res: any) => ({ category: dept, roleName: res.roleName, roleId: res.roleId })),
-        catchError(() => of(null))
-      );
-    });
-
-    forkJoin(resolutions).subscribe({
-      next: (results) => {
-        this.resolvingRoles = false;
-        const roleMappings = results.filter(r => !!r) as { category: string; roleName: string; roleId: string }[];
-        this.finalizeSubmit(roleMappings);
-      },
-      error: () => {
-        this.resolvingRoles = false;
-        alert('Could not resolve one or more roles from your menu selections. Please try again.');
-      }
-    });
+    this.finalizeSubmit([]);
   }
 
   private finalizeSubmit(roleMappings: { category: string; roleName: string; roleId?: string }[]): void {
@@ -1001,12 +946,8 @@ export class EmployeeMasterComponent implements OnInit {
       // location is selected. NOTE: for the "show existing password"
       // behavior to work, the backend must store this reversibly and
       // return it as plaintext on read — see the comment in ngOnInit.
-      locationLoginId: this.selectedLocations.length > 0
-        ? (this.isMagnemiteDealer
-          ? String(this.employeeData.emailId ?? '').trim().toLowerCase()
-          : (this.employeeData.locationLoginId ?? null))
-        : null,
-      locationPasswordHash: this.selectedLocations.length > 0 ? (this.employeeData.locationPassword || null) : null,
+      locationLoginId: null,
+      locationPasswordHash: null,
 
       createdBy: 'admin',
       createdDate: new Date(),
@@ -1015,7 +956,7 @@ export class EmployeeMasterComponent implements OnInit {
 
       createLogin: this.employeeData.createLogin ?? false,
 
-      selectedDepartments: this.employeeData.createLogin ? this.selectedDepartments : [],
+      selectedDepartments: [],
       roles: this.employeeData.createLogin ? roleMappings.map(r => r.roleName) : [],
 
       roleMappings: this.employeeData.createLogin ? roleMappings : []
@@ -1083,8 +1024,11 @@ export class EmployeeMasterComponent implements OnInit {
     const current = this.employeeData?.department;
     if (current == null || current === '') return;
     const val = String(current);
-    this.employeeData.department =
-      this.departments.some(d => String(d.departmentId) === val) ? val : '';
+    const match = this.departments.find(d =>
+      String(d.departmentId) === val ||
+      String(d.departmentName ?? '').trim().toLowerCase() === val.trim().toLowerCase()
+    );
+    this.employeeData.department = match ? String(match.departmentId) : '';
   }
 
   loadDesignations(): void {
@@ -1112,11 +1056,32 @@ export class EmployeeMasterComponent implements OnInit {
     return (dept?.departmentName ?? '').trim().toLowerCase();
   }
 
+  get selectedDepartmentDisplayName(): string {
+    return this.departments.find(
+      d => String(d.departmentId) === String(this.employeeData.department)
+    )?.departmentName ?? '';
+  }
+
+  get selectedLocationSummary(): string {
+    return this.selectedLocations
+      .map(code => {
+        const location = this.dealerLocations.find(loc => String(loc.locCode) === String(code));
+        if (!location) return code;
+        return location.locName ? `${location.locName} (${location.locCode})` : location.locCode;
+      })
+      .join(', ');
+  }
+
   get isSupervisorDisabled(): boolean {
     return this.selectedDepartmentName === 'sales';
   }
 
   onDepartmentFieldChange(): void {
+    const currentDesignation = String(this.employeeData.designation ?? '');
+    if (currentDesignation &&
+        !this.availableDesignations.some(d => String(d.designationId) === currentDesignation)) {
+      this.employeeData.designation = '';
+    }
     if (this.isSupervisorDisabled) {
       this.employeeData.supervisor = '';
     }

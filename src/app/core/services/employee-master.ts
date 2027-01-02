@@ -20,6 +20,15 @@ export class EmployeeMasterService {
     return this.http.get<any[]>(`${this.apiUrl}/Employee`);
   }
 
+  getEmployeesPaged(pageIndex: number, pageSize: number, dealerCode: string | null, searchTerm: string | null): Observable<any> {
+    let params = new HttpParams()
+      .set('pageIndex', String(pageIndex))
+      .set('pageSize', String(pageSize));
+    if (dealerCode) params = params.set('dealerCode', dealerCode);
+    if (searchTerm) params = params.set('searchTerm', searchTerm);
+    return this.http.get<any>(`${this.apiUrl}/Employee/paged`, { params });
+  }
+
   // =========================================
   // GET EMPLOYEE BY ID
   // =========================================
