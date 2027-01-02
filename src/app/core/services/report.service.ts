@@ -944,4 +944,19 @@ export class ReportService {
     );
 
 }
+importPartsStockDetailsExcel(file: File, dealerCode: string, locationCode?: string | null) {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const params: Record<string, string> = { dealerCode };
+  if (locationCode) {
+    params['locationCode'] = locationCode;
+  }
+
+  return this.http.post<any>(
+    `${this.apiUrl}/import-parts-stock-details`,
+    formData,
+    { params }
+  );
+}
 }
