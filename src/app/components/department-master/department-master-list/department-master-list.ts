@@ -75,10 +75,11 @@ export class DepartmentMasterList {
     this.exporting = true;
     try {
       exportExcelFile(
-        ['Department Name', 'Abbreviation', 'Status'],
+        ['Department Name', 'Abbreviation', 'BG Employees', 'Status'],
         this.filteredList.map(department => [
           department.departmentName,
           department.abbreviation,
+          department.isBgEmployeeApplicable ? 'Yes' : 'No',
           department.isActive ? 'Active' : 'Inactive'
         ]),
         `Departments_${getDefaultDateRange().toDate}`,

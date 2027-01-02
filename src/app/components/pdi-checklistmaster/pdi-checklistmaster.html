@@ -54,6 +54,7 @@
             </div>
             <div class="card-body">
 
+                <div class="alert alert-danger py-2" role="alert" *ngIf="loadError">{{ loadError }}</div>
                 <div class="table-responsive">
 
                     <table class="table table-bordered table-sm align-middle text-nowrap">
@@ -84,7 +85,7 @@
                                     </button>
                                 </td>
                             </tr>
-                            <tr *ngIf="checklistList.length === 0">
+                            <tr *ngIf="!loadError && checklistList.length === 0">
 
                                 <td colspan="10" class="text-center text-muted">
                                     No data found

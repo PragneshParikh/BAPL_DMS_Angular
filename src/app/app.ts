@@ -12,6 +12,7 @@ import { PageTabsService } from './core/services/page-tabs.service';
 import { MaintenanceService } from './core/services/maintenance.service';
 import { MaintenanceOverlay } from './shared/maintenance-overlay/maintenance-overlay';
 import { PrefixPageService } from './core/services/prefix-page.service';
+import { ApplicationListEnhancementsService } from './core/services/application-list-enhancements.service';
 
 @Component({
   selector: 'app-root',
@@ -32,7 +33,8 @@ export class App implements OnInit {
     private actionPermissions: ActionPermissionService,
     private pageTabs: PageTabsService,
     private maintenance: MaintenanceService,
-    private prefixPage: PrefixPageService
+    private prefixPage: PrefixPageService,
+    private listEnhancements: ApplicationListEnhancementsService
   ) { }
 
   ngOnInit(): void {
@@ -63,6 +65,8 @@ export class App implements OnInit {
 
     // Dealer / dealer-employee page-specific prefix validation.
     this.prefixPage.start();
+
+    this.listEnhancements.start();
 
     // this.authService.initAuth();
 

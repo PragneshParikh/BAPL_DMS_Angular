@@ -24,7 +24,8 @@
           <div class="col-md-2">
             <label class="form-label mb-1">Prefix/Bill No.</label>
             <div class="input-group input-group-sm">
-              <input type="text" class="form-control" name="prefixNo" [(ngModel)]="formData.prefixNo" placeholder="Prefix No.">
+              <input type="text" class="form-control bg-light" name="prefixNo"
+                     [(ngModel)]="formData.prefixNo" placeholder="Prefix No." disabled>
               <input type="text" class="form-control bg-light text-end" [value]="formData.billNo" disabled style="max-width:60px;">
             </div>
           </div>

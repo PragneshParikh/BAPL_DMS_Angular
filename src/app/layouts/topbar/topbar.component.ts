@@ -1,5 +1,5 @@
 //BAPL_DMS_Angular\src\app\layouts\topbar\topbar.component.ts
-import { Component, OnInit, OnDestroy, EventEmitter, Output, Inject, ViewChild, TemplateRef, DOCUMENT, PLATFORM_ID, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, EventEmitter, Output, Inject, ViewChild, TemplateRef, DOCUMENT, PLATFORM_ID, NgZone, inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 
 //Logout
@@ -10,7 +10,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { CookieService } from 'ngx-cookie-service';
 import { LanguageService } from '../../core/services/language.service';
 import { TranslateService } from '@ngx-translate/core';
-import { NgbDropdownModule, NgbModal, NgbNavModule, NgbAccordionItem } from '@ng-bootstrap/ng-bootstrap';
+import { NgbDropdown, NgbDropdownModule, NgbModal, NgbModalRef, NgbNavModule, NgbAccordionItem } from '@ng-bootstrap/ng-bootstrap';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { SimplebarAngularModule } from 'simplebar-angular';
@@ -33,8 +33,21 @@ import { SupportTicketService } from '../../components/support-tickets/support-t
 import { SupportTicketNotificationItem } from '../../components/support-tickets/support-ticket.model';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { RolewiseMenuService } from '../../core/services/rolewisemenu-service';
+import { BgemployeeMasterService } from '../../core/services/bgemployee-master.service';
 /** One page the topbar search can open. */
 interface SearchHit { key: string; id: number | null; label: string; link: string; module: string | null; parent: string | null; }
+interface MappedDealer { dealerCode: string; dealerName: string; }
+interface MappedHierarchyEmployee {
+  employeeId: number;
+  employeeCode: string;
+  employeeName: string;
+  designationName?: string | null;
+  departmentName?: string | null;
+  level: number;
+  isCurrentEmployee?: boolean;
+  dealers?: MappedDealer[];
+}
+interface MappedHierarchyRow { employee: MappedHierarchyEmployee; dealers: MappedDealer[]; }
 
 @Component({
   selector: 'app-topbar',
@@ -136,54 +149,353 @@ export class TopbarComponent implements OnInit, OnDestroy {
     private rolewiseMenuService: RolewiseMenuService
   ) { }
 
-  // ---------- 27.11.2026 "Mapped Dealers" popup (profile menu) ----------
+  // Reporting hierarchy and assigned-dealer Mapping popup.
   private dealerService = inject(DealerService);
-  mappedDealersOpen = false;
+  private bgEmployeeService = inject(BgemployeeMasterService);
+  private ngZone = inject(NgZone);
   mappedDealersLoading = false;
+  mappedDealersError = '';
   mappedDealerSearch = '';
+  selectedCommandoEmployeeId = '';
+  mappedHierarchyRows: MappedHierarchyRow[] = [];
+  pagedMappedHierarchyRows: MappedHierarchyRow[] = [];
+  readonly mappedHierarchyPageSize = 25;
+  mappedHierarchyPage = 1;
+  mappedHierarchyDealerCount = 0;
+  mappedHierarchyFilteredDealerCount = 0;
+  mappedCommandoOptions: MappedHierarchyEmployee[] = [];
+  private mappedHierarchyRoleRows: MappedHierarchyEmployee[] = [];
+  mappedHierarchyLoaded = false;
   private dealerNames = new Map<string, string>();
+  private fallbackDealerCodes: string[] = [];
+  private dealerLookupStarted = false;
+  private dealerLookupFailed = false;
+  private mappingModalRef?: NgbModalRef;
+  private mappingModalOpening = false;
 
-  openMappedDealers(): void {
-    this.mappedDealersOpen = true;
+  openMappedDealers(content: TemplateRef<unknown>, dropdown: NgbDropdown, event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    dropdown.close();
+    if (this.mappingModalRef || this.mappingModalOpening) return;
+
     this.mappedDealerSearch = '';
+    this.selectedCommandoEmployeeId = '';
+    this.mappedDealersError = '';
+    this.mappedHierarchyPage = 1;
+    this.mappingModalOpening = true;
+
+    setTimeout(() => {
+      this.ngZone.run(() => {
+        try {
+          const modalRef = this.modalService.open(content, {
+            centered: true,
+            size: 'lg',
+            animation: false,
+            backdrop: true,
+            keyboard: true,
+            windowClass: 'tb-md-modal-window',
+            backdropClass: 'tb-md-modal-backdrop',
+            container: 'body'
+          });
+          this.mappingModalRef = modalRef;
+          this.mappingModalOpening = false;
+          modalRef.result.then(
+            () => this.releaseMappingModal(modalRef),
+            () => this.releaseMappingModal(modalRef)
+          );
+
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (this.mappingModalRef === modalRef) {
+              this.ngZone.run(() => this.loadMappedDealers());
+            }
+          }));
+        } catch (error) {
+          this.mappingModalOpening = false;
+          console.error('Could not open the Mapping dialog', error);
+          void Swal.fire({
+            icon: 'error',
+            title: 'Mapping',
+            text: 'Unable to open the Mapping window. Please refresh and try again.'
+          });
+        }
+      });
+    }, 0);
+  }
+
+  private releaseMappingModal(modalRef: NgbModalRef): void {
+    if (this.mappingModalRef === modalRef) {
+      this.mappingModalRef = undefined;
+    }
+    this.mappingModalOpening = false;
+  }
+
+  private loadMappedDealers(): void {
+    if (this.mappedHierarchyLoaded) {
+      this.applyMappedHierarchyView();
+      return;
+    }
+    if (this.mappedDealersLoading) return;
+
+    if (this.isBgEmployeeLogin) {
+      this.mappedDealersLoading = true;
+      this.loadAssignedDealerFallback();
+      this.bgEmployeeService.getMyReportingHierarchy().subscribe({
+        next: (employees: MappedHierarchyEmployee[]) => {
+          if (Array.isArray(employees) && employees.length) {
+            const roleRows = this.getMappedHierarchyRoleRows(employees);
+            if (roleRows.length) {
+              this.mappedHierarchyRoleRows = roleRows;
+              this.mappedCommandoOptions = roleRows
+                .filter(employee => !employee.isCurrentEmployee &&
+                  this.normalizeMappingRole(employee.designationName) === 'COMMANDO')
+                .sort((left, right) =>
+                  String(left.employeeName || '').localeCompare(String(right.employeeName || ''))
+                );
+              this.mappedHierarchyDealerCount = this.countUniqueMappedDealers(roleRows);
+              this.mappedHierarchyLoaded = true;
+              this.applyMappedHierarchyView();
+            } else {
+              this.mappedDealersError = this.getFallbackHierarchyMessage(
+                'No reporting hierarchy records matched your role. Showing your assigned dealers.'
+              );
+            }
+          } else {
+            this.mappedDealersError = this.getFallbackHierarchyMessage(
+              'No reporting hierarchy records were returned. Showing your assigned dealers.'
+            );
+          }
+          this.mappedDealersLoading = false;
+        },
+        error: (error: any) => {
+          this.mappedDealersError = this.getHierarchyErrorMessage(error);
+          this.mappedDealersLoading = false;
+        }
+      });
+      return;
+    }
+
     if (this.dealerNames.size) return;
     this.mappedDealersLoading = true;
     // the API only returns this user's own (mapped) dealers
     this.dealerService.getDealerDropdown(null).subscribe({
       next: (res: any) => {
-        (res?.data || []).forEach((d: any) => this.dealerNames.set((d.dealerCode || '').toString().trim(), d.dealerName || ''));
+        (res?.data || []).forEach((d: any) =>
+          this.dealerNames.set(this.normalizeDealerCode(d.dealerCode), d.dealerName || '')
+        );
         this.mappedDealersLoading = false;
       },
-      error: () => (this.mappedDealersLoading = false)
+      error: () => {
+        this.mappedDealersError = 'Could not load mapped dealers. Please try again.';
+        this.mappedDealersLoading = false;
+      }
     });
+  }
+
+  private loadAssignedDealerFallback(): void {
+    if (this.dealerLookupStarted) return;
+
+    this.dealerLookupStarted = true;
+    this.dealerLookupFailed = false;
+    const assignedCodes = new Set(this.profileCodes.map(code => this.normalizeDealerCode(code)));
+    this.dealerService.getDealerDropdown(null).subscribe({
+      next: (res: any) => {
+        const dealers = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+        const fallbackCodes = new Map<string, string>();
+
+        for (const dealer of dealers) {
+          const code = String(dealer?.dealerCode || '').trim();
+          const normalizedCode = this.normalizeDealerCode(code);
+          if (!normalizedCode || (assignedCodes.size && !assignedCodes.has(normalizedCode))) continue;
+          this.dealerNames.set(normalizedCode, String(dealer?.dealerName || ''));
+          if (!assignedCodes.size) fallbackCodes.set(normalizedCode, code);
+        }
+
+        if (!assignedCodes.size) {
+          this.fallbackDealerCodes = [...fallbackCodes.values()];
+        }
+      },
+      error: () => {
+        this.dealerLookupFailed = true;
+        this.dealerLookupStarted = false;
+        if (!this.mappedDealersLoading && this.mappedDealersError) {
+          this.mappedDealersError += ' Assigned dealer names could not be loaded.';
+        }
+      }
+    });
+  }
+
+  private getHierarchyErrorMessage(error: any): string {
+    const message = error?.name === 'TimeoutError'
+      ? 'The reporting hierarchy request timed out.'
+      : `Could not load your reporting hierarchy${error?.status ? ` (HTTP ${error.status})` : ''}.`;
+    return this.getFallbackHierarchyMessage(`${message} Showing your assigned dealers.`);
+  }
+
+  private getFallbackHierarchyMessage(message: string): string {
+    return `${message}${this.dealerLookupFailed ? ' Assigned dealer names could not be loaded.' : ''}`;
+  }
+
+  private countUniqueMappedDealers(rows: MappedHierarchyEmployee[]): number {
+    const dealerCodes = new Set<string>();
+    for (const employee of rows) {
+      for (const dealer of employee.dealers || []) {
+        const code = this.normalizeDealerCode(dealer.dealerCode);
+        if (code) dealerCodes.add(code);
+      }
+    }
+    return dealerCodes.size;
   }
 
   goDashboard(): void {
     this.router.navigate(['/']);
   }
 
-  /** 03.12.2026 the one dealer a multi-dealer login is working as (StorageService.getDealerCode returns it) */
-  get workingDealer(): string { return this.storageService.getWorkingDealer(); }
-
-  useWorkingDealer(code: string): void {
-    this.storageService.setWorkingDealer(code);
-    this.mappedDealersOpen = false;
-    // every open page / cached dealer value must pick up the new dealer
-    location.reload();
-  }
-
-  closeMappedDealers(): void {
-    this.mappedDealersOpen = false;
+  get mappedDealerBadgeCount(): number {
+    if (!this.isBgEmployeeLogin) return this.profileCodes.length;
+    return this.mappedHierarchyLoaded
+      ? this.mappedHierarchyDealerCount
+      : this.getFallbackDealerCodes().length;
   }
 
   get mappedDealerRows(): { code: string; name: string }[] {
     const q = this.mappedDealerSearch.trim().toLowerCase();
-    return this.profileCodes
-      .map(code => ({ code, name: this.dealerNames.get(code) || '' }))
+    return this.getFallbackDealerCodes()
+      .map(code => ({
+        code,
+        name: String(this.dealerNames.get(this.normalizeDealerCode(code)) || '')
+      }))
       .filter(r => !q || `${r.code} ${r.name}`.toLowerCase().includes(q));
   }
 
+  private getFallbackDealerCodes(): string[] {
+    const codes = this.profileCodes.length ? this.profileCodes : this.fallbackDealerCodes;
+    const uniqueCodes = new Map<string, string>();
+    for (const code of codes) {
+      const normalizedCode = this.normalizeDealerCode(code);
+      if (normalizedCode && !uniqueCodes.has(normalizedCode)) {
+        uniqueCodes.set(normalizedCode, code);
+      }
+    }
+    return [...uniqueCodes.values()];
+  }
+
+  private normalizeDealerCode(dealerCode: unknown): string {
+    return String(dealerCode ?? '').trim().toUpperCase();
+  }
+
+  applyMappedHierarchyView(): void {
+    const query = this.mappedDealerSearch.trim().toLowerCase();
+    const selectedCommando = this.selectedCommandoEmployeeId;
+    this.mappedHierarchyRows = this.mappedHierarchyRoleRows
+      .filter(employee => !selectedCommando || String(employee.employeeId) === selectedCommando)
+      .map(employee => {
+        const employeeMatches = !query ||
+          `${employee.employeeCode || ''} ${employee.employeeName || ''} ${employee.designationName || ''} ${employee.departmentName || ''}`
+            .toLowerCase().includes(query);
+        const dealers = employee.dealers || [];
+        const matchingDealers = employeeMatches
+          ? dealers
+          : dealers.filter((dealer: any) =>
+            `${dealer.dealerCode || ''} ${dealer.dealerName || ''}`.toLowerCase().includes(query));
+        return { employee, dealers: matchingDealers, employeeMatches };
+      })
+      .filter(row => row.employeeMatches || row.dealers.length > 0)
+      .map(({ employee, dealers }) => ({ employee, dealers }));
+    this.mappedHierarchyFilteredDealerCount = this.countUniqueMappedDealers(
+      this.mappedHierarchyRows.map(row => ({ ...row.employee, dealers: row.dealers }))
+    );
+    this.mappedHierarchyPage = 1;
+    this.updateMappedHierarchyPage();
+  }
+
+  updateMappedDealerSearch(search: string): void {
+    this.mappedDealerSearch = search;
+    this.applyMappedHierarchyView();
+  }
+
+  updateSelectedCommando(employeeId: string): void {
+    this.selectedCommandoEmployeeId = employeeId;
+    this.applyMappedHierarchyView();
+  }
+
+  changeMappedHierarchyPage(page: number): void {
+    const pageCount = Math.ceil(this.mappedHierarchyRows.length / this.mappedHierarchyPageSize);
+    if (page < 1 || page > pageCount) return;
+    this.mappedHierarchyPage = page;
+    this.updateMappedHierarchyPage();
+  }
+
+  private updateMappedHierarchyPage(): void {
+    const start = (this.mappedHierarchyPage - 1) * this.mappedHierarchyPageSize;
+    this.pagedMappedHierarchyRows = this.mappedHierarchyRows.slice(
+      start,
+      start + this.mappedHierarchyPageSize
+    );
+  }
+
+  trackMappedEmployee(_index: number, row: MappedHierarchyRow): number {
+    return row.employee.employeeId;
+  }
+
+  trackMappedDealer(_index: number, dealer: MappedDealer): string {
+    return dealer.dealerCode;
+  }
+
+  private getMappedHierarchyRoleRows(employees: MappedHierarchyEmployee[]): MappedHierarchyEmployee[] {
+    const currentEmployee = employees.find(employee => employee.isCurrentEmployee);
+    const currentRole = this.normalizeMappingRole(
+      this.userData?.employeeDesignation || currentEmployee?.designationName
+    );
+    const reportingRoles: Record<string, string[]> = {
+      TSM: ['COMMANDO'],
+      RSM: ['TSM', 'COMMANDO'],
+      ZSM: ['RSM', 'TSM', 'COMMANDO'],
+      VP: ['GENERALMANAGER', 'ZSM', 'RSM', 'TSM', 'COMMANDO'],
+      GENERALMANAGER: ['ZSM', 'RSM', 'TSM', 'COMMANDO'],
+      NATIONALHEAD: ['VP', 'GENERALMANAGER', 'ZSM', 'RSM', 'TSM', 'COMMANDO']
+    };
+
+    if (currentRole === 'COMMANDO') {
+      return currentEmployee
+        ? [currentEmployee]
+        : employees.filter(employee =>
+          this.normalizeMappingRole(employee.designationName) === 'COMMANDO'
+        ).slice(0, 1);
+    }
+
+    const allowedRoles = reportingRoles[currentRole];
+
+    return employees.filter(employee => {
+      if (employee.isCurrentEmployee) {
+        return (employee.dealers || []).length > 0;
+      }
+      const role = this.normalizeMappingRole(employee.designationName);
+      return allowedRoles ? allowedRoles.includes(role) : true;
+    });
+  }
+
   // ---------- 26.11.2026 profile display (BG employees carry a comma list of dealer codes) ----------
+  get isBgEmployeeLogin(): boolean {
+    return !!this.userData?.bgEmployeeCode;
+  }
+
+  private normalizeMappingRole(designation: unknown): string {
+    const role = String(designation ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (role.includes('NATIONALHEAD') || role.startsWith('NH') || role.endsWith('NH')) return 'NATIONALHEAD';
+    if (role.includes('VICEPRESIDENT') || role.startsWith('VP') || role.endsWith('VP')) return 'VP';
+    if (role.startsWith('GM') || role.includes('GENERALMANAGER')) return 'GENERALMANAGER';
+    if (role.includes('COMMANDO')) return 'COMMANDO';
+    if (role.includes('TSM') || role.includes('TERRITORYSALESMANAGER') || role === 'TERRITORYMANAGER') return 'TSM';
+    if (role.includes('RSM') || role.includes('REGIONALSALESMANAGER') || role === 'REGIONALMANAGER') return 'RSM';
+    if (role.includes('ZSM') || role.includes('ZONALSALESMANAGER') || role.includes('ZONESALESMANAGER') || role === 'ZONALMANAGER') return 'ZSM';
+    return role;
+  }
+
+  get mappedHierarchyPageCount(): number {
+    return Math.ceil(this.mappedHierarchyRows.length / this.mappedHierarchyPageSize);
+  }
+
   get profileCodes(): string[] {
     const raw = (this.userData?.dealerCode || '').toString();
     return raw.split(',').map((c: string) => c.trim()).filter(Boolean);
@@ -193,7 +505,7 @@ export class TopbarComponent implements OnInit, OnDestroy {
     if (u.isMagnemiteDealerEmployee && u.employeeName) {
       return String(u.employeeName).trim();
     }
-    const isEmployee = this.storageService.isEmployeeRole();
+    const isEmployee = this.storageService.isEmployeeLogin();
     if (!isEmployee && u.compName && this.profileCodes.length <= 1) return u.compName;
     if (isEmployee) {
       const employeeName = (u.employeeName || u.displayName || '').toString().trim();
@@ -208,36 +520,41 @@ export class TopbarComponent implements OnInit, OnDestroy {
   get profileInitial(): string {
     return (this.profileName || 'U').charAt(0).toUpperCase();
   }
-  get profileEmployeeCode(): string {
-    const user = this.userData || {};
-    return (user.bgEmployeeCode || user.employeeCode || '').toString().trim();
-  }
   get profileSub(): string {
-    const codes = this.profileCodes;
     if (this.userData?.isMagnemiteDealerEmployee) {
-      const designation = this.profileRole || 'Dealer Employee';
-      return this.profileEmployeeCode
-        ? `${designation} · ${this.profileEmployeeCode}`
-        : designation;
+      return this.profileRole || 'Dealer Employee';
     }
-    if (this.storageService.isEmployeeRole()) {
-      const designation = this.profileRole || 'Employee';
-      return this.profileEmployeeCode
-        ? `${designation} · ${this.profileEmployeeCode}`
-        : designation;
+    if (this.storageService.isEmployeeLogin()) {
+      return this.profileRole || 'Employee';
     }
-    if (this.profileEmployeeCode) return codes.length > 1 ? `${this.profileEmployeeCode} · ${this.workingDealer}` : this.profileEmployeeCode;
-    if (codes.length > 1) return `${this.workingDealer} · ${codes.length} dealers`;
-    return codes[0] || (this.userData?.role || '');
+    return this.profileRole || this.userData?.role || '';
   }
   get profileRole(): string {
+    const roles: string[] = this.userData?.roles?.length
+      ? this.userData.roles
+      : (this.userData?.role ? [this.userData.role] : []);
+    if (roles.some(role => ['superadmin', 'admin', 'administrator']
+      .includes((role || '').toString().trim().toLowerCase()))) {
+      return roles.find(role => (role || '').toString().trim().toLowerCase() === 'superadmin')
+        ? 'SuperAdmin'
+        : roles.some(role => (role || '').toString().trim().toLowerCase() === 'admin')
+          ? 'Admin'
+          : 'Administrator';
+    }
+
+    const designation = (this.userData?.employeeDesignation ?? '').toString().trim();
+    const department = (this.userData?.employeeDepartment ?? '').toString().trim();
+    const designationAndDepartment = designation && department &&
+      !designation.toLowerCase().includes(department.toLowerCase())
+      ? `${designation} - ${department}`
+      : designation || department;
+
     if (this.userData?.isMagnemiteDealerEmployee) {
-      return (this.userData?.employeeDesignation ?? '').toString().trim();
+      return designationAndDepartment;
     }
-    if (this.storageService.isEmployeeRole()) {
-      return (this.userData?.employeeDesignation ?? '').toString().trim();
+    if (this.storageService.isEmployeeLogin()) {
+      return designationAndDepartment;
     }
-    const roles: string[] = this.userData?.roles?.length ? this.userData.roles : (this.userData?.role ? [this.userData.role] : []);
     return roles.join(', ');
   }
 
@@ -342,6 +659,7 @@ export class TopbarComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.mappingModalRef?.dismiss('topbar destroyed');
     if (isPlatformBrowser(this.platformId)) {
       this.ticketMarkedReadSubscription?.unsubscribe();
       if (this.supportTicketNotificationTimer !== undefined) {

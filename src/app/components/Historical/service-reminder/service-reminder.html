@@ -73,17 +73,15 @@
             [(ngModel)]="newChassisNo" placeholder="Enter exact chassis number">
         </div>
       }
-      @if (!isOld) {
-        <div class="col-sm-6 col-lg-2">
-          <label class="form-label" for="statusFilter">Status</label>
-          <select id="statusFilter" class="form-select" [(ngModel)]="status">
-            <option value="">All statuses</option>
-            @for (option of statuses; track option) {
-              <option [value]="option">{{ option }}</option>
-            }
-          </select>
-        </div>
-      }
+      <div class="col-sm-6 col-lg-2">
+        <label class="form-label" for="statusFilter">Status</label>
+        <select id="statusFilter" class="form-select" [(ngModel)]="status">
+          <option value="">All</option>
+          @for (option of statuses; track option) {
+            <option [value]="option">{{ option }}</option>
+          }
+        </select>
+      </div>
       @if (isAdmin) {
         <div class="col-sm-8" [class.col-lg-3]="isOld" [class.col-lg-2]="!isOld">
           <label class="form-label" for="dealer">Dealer</label>
@@ -101,7 +99,7 @@
         </button>
       </div>
       <div class="col-sm-4 col-lg-2">
-        <button type="button" class="btn btn-outline-secondary w-100" (click)="resetFilters()" [disabled]="loading || exporting">Reset</button>
+        <button type="button" class="btn btn-primary w-100" (click)="resetFilters()" [disabled]="loading || exporting">Reset</button>
       </div>
     </div>
     @if (!isAdmin) {
@@ -125,7 +123,7 @@
         <span class="badge bg-primary-subtle text-primary">
           {{ result.rows.length }} records displayed
         </span>
-        <button type="button" class="btn btn-sm btn-outline-success" (click)="downloadExcel()"
+        <button type="button" class="btn btn-sm btn-success" (click)="downloadExcel()"
           [disabled]="loading || exporting || !result.rows.length">
           <i class="ri-download-line me-1" [class.db-spin]="exporting"></i>
           {{ exporting ? 'Preparing Excel…' : 'Download Excel' }}

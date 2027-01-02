@@ -13,7 +13,8 @@
         </button>
       }
       @if (canCreateTicket) {
-        <button type="button" class="btn btn-primary" (click)="toggleCreateForm()">
+        <button type="button" class="btn btn-primary" data-perm="none" data-rights-skip
+          (click)="toggleCreateForm()">
           <i [class.ri-arrow-left-line]="showCreateForm" [class.ri-add-line]="!showCreateForm" class="me-1"></i>
           {{ showCreateForm ? 'Back to tickets' : 'Create Ticket' }}
         </button>

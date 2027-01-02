@@ -13,6 +13,7 @@ import Swal from 'sweetalert2';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { StorageService } from '../../core/services/storage';
+import * as XLSX from 'xlsx';
 @Component({
   selector: 'app-modelwise-service-schedule',
   standalone: true,
@@ -73,6 +74,7 @@ export class ModelwiseServiceSchedule {
   collectionSize: number = 0;
 
   pagedList: any[] = [];
+  exporting = false;
 
 
   ngOnInit() {
@@ -339,6 +341,36 @@ export class ModelwiseServiceSchedule {
   pageChange(page: number) {
     this.page = page;
     this.refreshPagedData();
+  }
+
+  downloadExcel(): void {
+    if (this.exporting) return;
+    const rows = this.scheduleList ?? [];
+    if (!rows.length) {
+      this.toaster.show('There are no records to export.', {
+        classname: 'bg-warning text-dark',
+        delay: 4000
+      });
+      return;
+    }
+
+    this.exporting = true;
+    const worksheet = XLSX.utils.json_to_sheet(rows.map((item: any, index: number) => ({
+      'Sr. No.': index + 1,
+      'OEMModel Name': item.modelName,
+      'Days From': item.daysFrom,
+      'Days To': item.daysTo,
+      'ODO From': item.journeyFrom,
+      'ODO To': item.journeyTo,
+      'Service From': item.serviceFrom == 2 ? 'Date of Sale' : 'Date of Purchase',
+      'Service Head': item.serviceHeadName || item.serviceHead,
+      'Service Type': item.serviceTypeName || item.serviceType,
+      'Effective Date': item.effectiveDate
+    })));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Service Schedule');
+    XLSX.writeFile(workbook, 'Model_Wise_Service_Schedule.xlsx');
+    this.exporting = false;
   }
   edit(item: any) {
     if (!this.isAdminOrSuperAdmin || !this.canEdit) return;
