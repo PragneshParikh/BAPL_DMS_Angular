@@ -23,27 +23,39 @@
 
                     <div class="row g-3">
 
-                        <!-- Dealer -->
-                        <div class="col-xl-3 col-lg-3 col-md-6">
-                            <label class="form-label">Dealer</label>
-                            <app-search-select #dealerCode="ngModel" [options]="dealerList" allLabel="-- Select --" [allowAll]="true" placeholder="Dealer code or name..." [(ngModel)]="stockReportFilterFormData.selectedDealerCode" name="dealerCode" required (valueChange)="onDealerChange()"></app-search-select>
-                            @if (dealerCode.invalid && dealerCode.touched) {
-                            <small class="text-danger">
-                                Dealer is required
-                            </small>
-                            }
-                        </div>
+                      <!-- Dealer -->
+                                        <div class="col-xl-3 col-lg-3 col-md-6">
+                                        <label class="form-label">Dealer</label>
+                                        <app-search-select
+                                            #dealerCode="ngModel"
+                                            [options]="dealerList"
+                                            allLabel="-- Select --"
+                                            [allowAll]="true"
+                                            placeholder="Dealer code or name..."
+                                            [(ngModel)]="stockReportFilterFormData.selectedDealerCode"
+                                            name="dealerCode"
+                                            required
+                                            (valueChange)="onDealerChange($event)">
+                                        </app-search-select>
+                                        @if (dealerCode.invalid && dealerCode.touched) {
+                                            <small class="text-danger">Dealer is required</small>
+                                        }
+                                        </div>
 
-                        <div class="col-xl-3 col-lg-3 col-md-6">
-                            <label class="form-label">Location</label>
-                            <select class="form-select form-select-sm" name="location"
-                                [(ngModel)]="stockReportFilterFormData.selectedLocation">
-                                <option [ngValue]="null">All Locations</option>
-                                <option *ngFor="let location of locationList" [ngValue]="location">
-                                    {{ getLocationLabel(location) }}
-                                </option>
-                            </select>
-                        </div>
+                                        <!-- Location -->
+                                        <div class="col-xl-3 col-lg-3 col-md-6">
+                                        <label class="form-label">Location</label>
+                                        <select
+                                            class="form-select form-select-sm"
+                                            name="location"
+                                            [(ngModel)]="stockReportFilterFormData.selectedLocation"
+                                            [compareWith]="compareLocations">
+                                            <option [ngValue]="null">All Locations</option>
+                                            <option *ngFor="let location of locationList" [ngValue]="location">
+                                            {{ getLocationLabel(location) }}
+                                            </option>
+                                        </select>
+                                        </div>
 
                         <!-- From Date -->
                         <div class="col-xl-2 col-lg-2 col-md-6">
@@ -74,6 +86,10 @@
                                     (click)="exportExcel()"
                                     [ngbTooltip]="'Export To Excel'">
                                     <i class="ri-file-excel-2-line"></i>
+                                </button>
+                                <input #stockImportInput type="file" accept=".xlsx,.xls" class="d-none" (change)="onImportExcel($event)">
+                                <button type="button" class="btn btn-outline-primary btn-sm" (click)="stockImportInput.click()">
+                                <i class="ri-upload-2-line"></i> Import
                                 </button>
                             </div>
                         </div>
@@ -120,7 +136,7 @@
 
                         <tbody>
 
-                            <!-- No Data — colspan matches the 18 headers above -->
+                            <!-- No Data — colspan matches the 19 headers above -->
                             <tr *ngIf="partsStockData.length === 0">
                                 <td colspan="19" class="text-center">
                                     No data available

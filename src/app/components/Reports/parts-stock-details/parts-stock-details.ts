@@ -107,7 +107,7 @@ export class PartsStockDetails implements OnInit, OnDestroy {
         this.dealerList = res.data ?? [];
 
         if (!this.dealerCode || this.isMultiDealer) {
-          this.dealerList.unshift({ dealerCode: 'ALL', dealerName: this.isMultiDealer ? 'All My Dealers' : 'All' });
+          this.dealerList.unshift({ dealerCode: 'ALL', dealerName: this.isMultiDealer ? 'All My Dealers' : '' });
         }
         this.stockReportFilterFormData.selectedDealerCode =
           (this.isMultiDealer ? 'ALL' : (this.dealerCode || (this.isSuperAdmin ? 'ALL' : '')));
@@ -121,39 +121,114 @@ export class PartsStockDetails implements OnInit, OnDestroy {
     })
   }
 
-  onDealerChange(): void {
-    this.stockReportFilterFormData.selectedLocation = null;
-    this.loadLocationList();
+  // onDealerChange(): void {
+  //   this.stockReportFilterFormData.selectedLocation = null;
+  //   this.loadLocationList();
+  // }
+
+  // private loadLocationList(): void {
+  //   const selectedDealerCode = this.stockReportFilterFormData.selectedDealerCode;
+  //   const dealerCode = selectedDealerCode && selectedDealerCode !== 'ALL'
+  //     ? selectedDealerCode
+  //     : null;
+
+  //   this.locationList = [];
+  //   this.loader.show();
+  //   this.locationMasterService.getLocationDropdownByDealerCode(dealerCode).subscribe({
+  //     next: (locations: ReportLocationOption[]) => {
+  //       this.loader.hide();
+  //       this.locationList = (locations ?? [])
+  //        .filter(location => Number(location.locareaidno) === 2)
+  //        .filter(location => !this.isMultiDealer || this.dealerList.some(d => d.dealerCode === location.dealercode)).map(location => ({
+  //         ...location,
+  //         dealerName: this.dealerList.find(dealer => dealer.dealerCode === location.dealercode)?.dealerName
+  //       }));
+  //       if (this.isDealer) {
+  //         this.getPartsStockDetails();
+  //       }
+  //     },
+  //     error: (err) => {
+  //       this.loader.hide();
+  //       console.error(err);
+  //       this.toaster.show("Unable to load locations.", { classname: 'bg-danger text-white', delay: 5000 });
+  //     }
+  //   });
+  // }
+
+  onDealerChange(dealerCode?: string): void {
+  if (dealerCode !== undefined) {
+    this.stockReportFilterFormData.selectedDealerCode = dealerCode || 'ALL';
   }
+  this.stockReportFilterFormData.selectedLocation = null;
+  this.locationList = [];
+  this.loadLocationList();
+}
 
-  private loadLocationList(): void {
-    const selectedDealerCode = this.stockReportFilterFormData.selectedDealerCode;
-    const dealerCode = selectedDealerCode && selectedDealerCode !== 'ALL'
-      ? selectedDealerCode
-      : null;
+private loadLocationList(): void {
+  const rawDealer = (this.stockReportFilterFormData.selectedDealerCode || '').trim();
+  const selectedDealerUpper = rawDealer.toUpperCase();
+  const dealerCode = rawDealer && selectedDealerUpper !== 'ALL' ? rawDealer : null;
 
-    this.locationList = [];
-    this.loader.show();
-    this.locationMasterService.getLocationDropdownByDealerCode(dealerCode).subscribe({
-      next: (locations: ReportLocationOption[]) => {
-        this.loader.hide();
-        this.locationList = (locations ?? [])
-         .filter(location => Number(location.locareaidno) === 2)
-         .filter(location => !this.isMultiDealer || this.dealerList.some(d => d.dealerCode === location.dealercode)).map(location => ({
-          ...location,
-          dealerName: this.dealerList.find(dealer => dealer.dealerCode === location.dealercode)?.dealerName
-        }));
-        if (this.isDealer) {
-          this.getPartsStockDetails();
-        }
-      },
-      error: (err) => {
-        this.loader.hide();
-        console.error(err);
-        this.toaster.show("Unable to load locations.", { classname: 'bg-danger text-white', delay: 5000 });
+  const allowedDealers = new Set(
+    this.dealerList
+      .map(d => (d.dealerCode || '').trim().toUpperCase())
+      .filter(code => code && code !== 'ALL')
+  );
+
+  this.locationList = [];
+  this.stockReportFilterFormData.selectedLocation = null;
+  this.loader.show();
+
+  this.locationMasterService.getLocationDropdownByDealerCode(dealerCode).subscribe({
+    next: (locations: ReportLocationOption[]) => {
+      this.loader.hide();
+
+      const rows = Array.isArray(locations) ? locations : [];
+      this.locationList = rows
+        .filter(loc => Number(loc.locareaidno) === 2)
+        .map(loc => {
+          const locDealer = (loc.dealercode || '').trim();
+          const matchedDealer = this.dealerList.find(
+            d => (d.dealerCode || '').trim().toUpperCase() === locDealer.toUpperCase()
+          );
+          return {
+            ...loc,
+            dealercode: matchedDealer?.dealerCode || locDealer,
+            dealerName: matchedDealer?.dealerName
+          };
+        })
+        .filter(loc => {
+          const locDealerUpper = (loc.dealercode || '').trim().toUpperCase();
+          if (dealerCode) {
+            return locDealerUpper === selectedDealerUpper;
+          }
+          if (this.isMultiDealer) {
+            return allowedDealers.has(locDealerUpper);
+          }
+          return true;
+        });
+
+      if (this.isDealer && this.locationList.length === 1) {
+        this.stockReportFilterFormData.selectedLocation = this.locationList[0];
       }
-    });
-  }
+
+      if (this.isDealer) {
+        this.getPartsStockDetails();
+      }
+    },
+    error: (err) => {
+      this.loader.hide();
+      console.error(err);
+      this.toaster.show('Unable to load locations.', { classname: 'bg-danger text-white', delay: 5000 });
+    }
+  });
+}
+
+compareLocations = (a: ReportLocationOption | null, b: ReportLocationOption | null): boolean => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (a.loccode || '').trim().toUpperCase() === (b.loccode || '').trim().toUpperCase();
+};
 
   getLocationLabel(location: ReportLocationOption): string {
     const name = location.locname || location.loccode || 'Unknown location';
@@ -247,4 +322,41 @@ export class PartsStockDetails implements OnInit, OnDestroy {
     XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), 'Parts Stock Details');
     XLSX.writeFile(workbook, 'PartsStockDetails.xlsx');
   }
+
+  onImportExcel(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+
+  const dealerCode = (this.stockReportFilterFormData.selectedDealerCode || '').trim();
+  if (!dealerCode || dealerCode === 'ALL') {
+    this.toaster.show('Please select a Dealer before importing.', { classname: 'bg-warning text-dark', delay: 4000 });
+    input.value = '';
+    return;
+  }
+
+  const locationCode = (this.stockReportFilterFormData.selectedLocation?.loccode || '').trim() || null;
+
+  this.loader.show();
+  this.reportService.importPartsStockDetailsExcel(file, dealerCode, locationCode).subscribe({
+    next: (res: any) => {
+      this.loader.hide();
+      input.value = '';
+      this.toaster.show(
+        res?.message || `Imported ${res?.importedCount ?? 0} row(s) successfully.`,
+        { classname: 'bg-success text-white', delay: 4000 }
+      );
+      this.getPartsStockDetails();
+    },
+    error: (err) => {
+      this.loader.hide();
+      input.value = '';
+      console.error(err);
+      this.toaster.show(
+        err?.error?.message || 'Unable to import Parts Stock Details Excel.',
+        { classname: 'bg-danger text-white', delay: 5000 }
+      );
+    }
+  });
+}
 }
