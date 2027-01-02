@@ -12,6 +12,8 @@ export interface JobTypeDropdownItem {
 export interface PartSearchResult {
   itemCode: string;
   itemDescription: string;
+  itemName?: string;
+  hsnCode?: string;
   rate: number;
   cgstPercent: number;
   sgstPercent: number;
@@ -30,6 +32,8 @@ export interface PartSearchResult {
 export interface LabourSearchResult {
   labourCode: string;
   labourDescription: string;
+  hsnCode?: string;
+  source?: string;
   rate: number;
   cgstPercent: number;
   sgstPercent: number;
@@ -80,6 +84,7 @@ export interface EstimatePagedResponse {
 export interface EstimateDetailLine {
   id: number;
   itemType: string;
+  issueType?: string;   // 01.01.2027 Paid / U/W / FOC
   itemCode: string;
   itemDescription: string;
   qty: number;
@@ -142,15 +147,23 @@ export class EstimateService {
   }
 
 
-searchParts(query: string, maxResults: number = 20): Observable<PartSearchResult[]> {
+// 01.01.2027 parts = Spares Item Master, labour = Labour Rate Master; customerState decides CGST+SGST / IGST
+private searchParams(query: string, maxResults: number, customerState?: string, dealerCode?: string): HttpParams {
+  let p = new HttpParams().set('query', query || '').set('maxResults', maxResults.toString());
+  if (customerState) p = p.set('customerState', customerState);
+  if (dealerCode) p = p.set('dealerCode', dealerCode);
+  return p;
+}
+
+searchParts(query: string, maxResults: number = 20, customerState?: string, dealerCode?: string): Observable<PartSearchResult[]> {
   return this.http.get<PartSearchResult[]>(`${this.apiUrl}/search-parts`, {
-    params: { query: query || '', maxResults: maxResults.toString() }
+    params: this.searchParams(query, maxResults, customerState, dealerCode)
   });
 }
 
-searchLabour(query: string, maxResults: number = 20): Observable<LabourSearchResult[]> {
+searchLabour(query: string, maxResults: number = 20, customerState?: string, dealerCode?: string): Observable<LabourSearchResult[]> {
   return this.http.get<LabourSearchResult[]>(`${this.apiUrl}/search-labour`, {
-    params: { query: query || '', maxResults: maxResults.toString() }
+    params: this.searchParams(query, maxResults, customerState, dealerCode)
   });
 }
 

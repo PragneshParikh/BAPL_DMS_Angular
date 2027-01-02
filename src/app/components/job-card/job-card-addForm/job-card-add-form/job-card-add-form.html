@@ -241,7 +241,7 @@
                       <option value="reg">Reg No.</option>
                     </select>
                     <input type="text" class="form-control" [placeholder]="criteria === 'reg' ? 'Type Reg No.' : 'Type Chassis No.'"
-                      [(ngModel)]="selectedChassis" (input)="filterChassis()" (focus)="filterChassis()"
+                      [(ngModel)]="selectedChassis" (input)="filterChassis()" (focus)="onChassisFocus()"
                       (blur)="hideChassisDropdown()"
                       (keyup.enter)="onChassisInputEnter($event)">
                     <button type="button" class="btn btn-outline-secondary" data-right="Search chassis across all dealers" (click)="openGlobalChassisSearch(globalChassisSearchModal)"
@@ -261,7 +261,7 @@
                   </div>
                     <!-- 24.12.2026 from 2 characters the matches come straight from the API -->
                     <div *ngIf="chassisSearching" class="small text-muted mt-1">Searching chassis...</div>
-                    <div *ngIf="chassisNoMatch && !chassisSearching" class="small text-danger mt-1">
+                    <div *ngIf="chassisNoMatch && !chassisSearching && !chassisPicked" class="small text-danger mt-1">
                       No {{ isPdi ? 'stock vehicle' : 'chassis' }} found for "{{ selectedChassis }}"<span *ngIf="isPdi"> in {{ pdiScopeLabel }}</span>.</div>
                     <div *ngIf="isPdi && !selectedChassis && !chassisLoading && chassisList.length === 0" class="small text-muted mt-1">
                       No vehicle in stock (not invoiced) in {{ pdiScopeLabel }}.</div>
@@ -283,7 +283,7 @@
                     <ng-template #hl let-p>{{ p.pre }}<strong class="text-primary">{{ p.hit }}</strong>{{ p.post }}</ng-template>
                   </div>
 
-                  <small class="text-muted d-block mt-1" *ngIf="selectedChassis && filteredChassisList.length === 0">
+                  <small class="text-muted d-block mt-1" *ngIf="selectedChassis && filteredChassisList.length === 0 && !chassisPicked">
                     Not found here? Use <i class="ri-history-line"></i> (search) - your dealership first, then all dealers.
                   </small>
                 </div>

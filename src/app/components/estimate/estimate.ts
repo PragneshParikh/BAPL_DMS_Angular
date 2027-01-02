@@ -1,5 +1,5 @@
 // src\app\components\estimate\estimate.ts
-import { Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -10,6 +10,8 @@ import { ReportService } from '../../core/services/report.service';
 import { LedgerMasterService } from '../../core/services/ledger-master';
 import { Observable } from 'rxjs';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { JobCardService } from '../../core/services/job-card-service';
+import { StorageService } from '../../core/services/storage';
 import Swal from 'sweetalert2';
 
 interface PartyDetails {
@@ -93,10 +95,23 @@ export class Estimate implements OnInit {
   @Output() closed = new EventEmitter<void>();
 
   // ── Chassis autosuggest ──
-  chassisList: string[] = [];
-  filteredChassisList: string[] = [];
+  // 01.01.2027 the SAME vehicles as the job card (B2B + B2C): dealer's sales, DMS job cards, service history,
+  // Reg Nos; each row already carries the live vehicle master (components changed last, Reg No, insurance from
+  // the VDN form / Vehicle Info Update, customer after Repo Billing / last job card, last km)
+  filteredChassisList: any[] = [];
   showChassisDropdown = false;
-  private static readonly MAX_CHASSIS_SUGGESTIONS = 20;
+  chassisSearching = false;
+  private chassisTimer: any = null;
+  private chassisSub: any = null;
+  selectedRow: any = null;
+  lastKms: number | null = null;
+  regNo = '';
+  modelName = '';
+  controllerNos: string[] = [];
+  converterNos: string[] = [];
+  readonly issueTypes = ['Paid', 'U/W', 'FOC'];
+  /** fixed-position style of each row's code dropdown (it was cut off inside the scrolling table) */
+  rowDropdownStyle: { [index: number]: any } = {};
 
   // ── Read-only vehicle attributes, sourced live from chassis search ──
   batteryNos: string[] = [];
@@ -134,7 +149,9 @@ export class Estimate implements OnInit {
     private estimateService: EstimateService,
     private reportService: ReportService,
     private ledgerMasterService: LedgerMasterService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private jobCardService: JobCardService,
+    private storageService: StorageService
   ) {
     this.form = this.fb.group({
       estimationNo: [{ value: '', disabled: true }],
@@ -160,7 +177,6 @@ export class Estimate implements OnInit {
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
     this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
     this.loadJobTypes();
-    this.loadChassisList();
     this.loadInsuranceName();
 
     // Embedded usage (e.g. the Estimate List's Edit modal) passes the id
@@ -190,6 +206,15 @@ export class Estimate implements OnInit {
     this.router.navigate(['/estimate']);
   }
 
+  /** 02.01.2027 same rule as the job card: the odometer cannot be less than the last job card / service km */
+  get kmsError(): string {
+    const v = this.form.get('kms')?.value;
+    if (v === null || v === undefined || String(v).trim() === '') return '';
+    if (Number(v) < 0) return 'Odometer cannot be negative.';
+    if (this.lastKms && Number(v) < this.lastKms) return `Odometer cannot be less than the last job card km (${this.lastKms} km).`;
+    return '';
+  }
+
   get detailsArray(): FormArray {
     return this.form.get('details') as FormArray;
   }
@@ -212,12 +237,6 @@ export class Estimate implements OnInit {
     });
   }
 
-  private loadChassisList(): void {
-    this.reportService.getChassisList().subscribe({
-      next: (list) => this.chassisList = list,
-      error: (err) => console.error('Failed to fetch chassis list', err)
-    });
-  }
 
   private getTodayIso(): string {
     const today = new Date();
@@ -275,6 +294,7 @@ export class Estimate implements OnInit {
         (res.details || []).forEach(d => {
           const row = this.newDetailRow(d.itemType as 'Part' | 'Labour', d.id);
           row.patchValue({
+            issueType: (d as any).issueType || 'Paid',
             itemCode: d.itemCode,
             itemDescription: d.itemDescription,
             qty: d.qty,
@@ -300,35 +320,52 @@ export class Estimate implements OnInit {
     });
   }
 
+  /** edit mode: vehicle fields only (the saved customer / insurance / km of the estimate stay) */
   private loadVehicleReferenceData(chassisNo: string): void {
-    this.http.get<VehicleInfoResponse>(`${environment.apiUrl}/VehicleInfo`, {
-      params: { chassisNo, regNo: chassisNo }
-    }).subscribe({
-      next: (res) => {
-        this.vehicleDetails = res.vehicleDetails ?? null;
-        this.batteryNos = (res.vehicleDetails?.batteries ?? [])
-          .map(b => b.batteryNo).filter((v): v is string => !!v);
-        this.motorNos = (res.vehicleDetails?.motors ?? [])
-          .map(m => m.componentNo).filter((v): v is string => !!v);
-        this.chargerNos = (res.vehicleDetails?.chargers ?? [])
-          .map(c => c.componentNo).filter((v): v is string => !!v);
+    this.jobCardService.getAllInspectedChassis(this.dealerForSearch(), 0, chassisNo, undefined, 'chassis').subscribe({
+      next: (rows: any[]) => {
+        const key = this.norm(chassisNo);
+        const row = (rows || []).find(r => this.norm(r.chassisNumber) === key);
+        if (row) this.applyVehicleRow(row, false);
       },
-      error: () => {
-        // Silent — reference-only fields, not critical to viewing/editing.
-      }
+      error: () => { /* reference only */ }
     });
   }
 
+  /** 02.01.2027 dropdown text split around the typed part, for highlighting (same as the job card) */
+  hlParts(text: string | null | undefined): { pre: string; hit: string; post: string } {
+    const t = String(text ?? '');
+    const q = (this.form.get('searchNo')?.value ?? '').toString().trim();
+    if (!q) return { pre: t, hit: '', post: '' };
+    const i = t.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return { pre: t, hit: '', post: '' };
+    return { pre: t.slice(0, i), hit: t.slice(i, i + q.length), post: t.slice(i + q.length) };
+  }
+
+  private norm(v: any): string {
+    return String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  private dealerForSearch(): any {
+    const isSuperAdmin = (this.storageService.getRole() || '').toLowerCase() === 'superadmin';
+    return this.estimateDealerCode || (isSuperAdmin ? null : this.storageService.getDealerCode());
+  }
+
   // ═══════════════════════════════════════════════════════════════════
-  // CHASSIS AUTOSUGGEST
+  // CHASSIS AUTOSUGGEST (same search as the job card)
   // ═══════════════════════════════════════════════════════════════════
 
   onChassisInput(): void {
-    this.updateChassisSuggestions();
+    clearTimeout(this.chassisTimer);
+    const text = (this.form.get('searchNo')?.value ?? '').toString().trim();
+    if (!text) { this.filteredChassisList = []; this.showChassisDropdown = false; this.chassisSearching = false; return; }
+    this.chassisSearching = true;
+    this.showChassisDropdown = true;
+    this.chassisTimer = setTimeout(() => this.runChassisSearch(text), 150);
   }
 
   onChassisFocus(): void {
-    this.updateChassisSuggestions();
+    if (this.filteredChassisList.length) this.showChassisDropdown = true;
   }
 
   onChassisBlur(): void {
@@ -337,21 +374,47 @@ export class Estimate implements OnInit {
     }, 150);
   }
 
-  selectChassisSuggestion(chassis: string): void {
-    this.form.patchValue({ searchNo: chassis });
-    this.showChassisDropdown = false;
-    this.searchVehicle();
+  private runChassisSearch(text: string, pickExact = false): void {
+    this.chassisSub?.unsubscribe();
+    this.chassisSearching = true;
+    this.chassisSub = this.jobCardService.getAllInspectedChassis(this.dealerForSearch(), 0, text).subscribe({
+      next: (rows: any[]) => {
+        this.chassisSearching = false;
+        this.isSearching = false;
+        if ((this.form.get('searchNo')?.value ?? '').toString().trim() !== text) return;   // typed on
+        const key = this.norm(text);
+        const list = (rows || []).slice().sort((a, b) =>
+          (this.norm(a.chassisNumber).startsWith(key) || this.norm(a.registerNo).startsWith(key) ? 0 : 1)
+          - (this.norm(b.chassisNumber).startsWith(key) || this.norm(b.registerNo).startsWith(key) ? 0 : 1)
+          || String(a.chassisNumber).localeCompare(String(b.chassisNumber)));
+        this.filteredChassisList = list.slice(0, 30);
+        if (pickExact) {
+          const exact = list.find(r => this.norm(r.chassisNumber) === key || (r.registerNo && this.norm(r.registerNo) === key))
+            || (list.length === 1 ? list[0] : null);
+          if (exact) { this.selectChassisSuggestion(exact); return; }
+          this.searchError = list.length
+            ? 'Several vehicles match - select one from the list.'
+            : 'No vehicle found for this chassis / registration number.';
+          this.showChassisDropdown = list.length > 0;
+          return;
+        }
+        this.showChassisDropdown = true;
+      },
+      error: () => {
+        this.chassisSearching = false;
+        this.isSearching = false;
+        this.searchError = 'Error searching vehicle.';
+      }
+    });
   }
 
-  private updateChassisSuggestions(): void {
-    const text = (this.form.get('searchNo')?.value ?? '').toString().trim().toUpperCase();
-
-    const source = text
-      ? this.chassisList.filter(c => c.toUpperCase().includes(text))
-      : this.chassisList;
-
-    this.filteredChassisList = source.slice(0, Estimate.MAX_CHASSIS_SUGGESTIONS);
-    this.showChassisDropdown = true;
+  selectChassisSuggestion(row: any): void {
+    this.showChassisDropdown = false;
+    this.searchError = '';
+    const changed = this.norm(row.chassisNumber) !== this.norm(this.form.get('chassisNo')?.value);
+    if (changed && this.selectedRow) this.clearInsurance();   // another vehicle: its own insurance
+    this.form.patchValue({ searchNo: row.chassisNumber });
+    this.applyVehicleRow(row, !this.isEditMode || changed);
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -365,7 +428,7 @@ export class Estimate implements OnInit {
   }
 
   searchVehicle(): void {
-    const value = (this.form.get('searchNo')?.value ?? '').trim();
+    const value = (this.form.get('searchNo')?.value ?? '').toString().trim();
 
     if (!value) {
       this.searchError = 'Enter a chassis or registration number to search.';
@@ -375,47 +438,73 @@ export class Estimate implements OnInit {
 
     this.isSearching = true;
     this.searchError = '';
-    this.vehicleDetails = null;
+    this.runChassisSearch(value, true);
+  }
 
-    this.http.get<VehicleInfoResponse>(`${environment.apiUrl}/VehicleInfo`, {
-      params: { chassisNo: value, regNo: value }
-    }).subscribe({
-      next: (res) => {
-        this.isSearching = false;
-        this.customerFound = true;
-        this.vehicleDetails = res.vehicleDetails ?? null;
+  /**
+   * 01.01.2027 fills the estimate from a job-card chassis row: vehicle (Reg No, model, the battery / motor / charger /
+   * controller / converter changed last), last km, and for a new estimate the customer (latest job card / owner
+   * after Repo Billing, else the sale) and the insurance (VDN form / Vehicle Info Update).
+   */
+  private applyVehicleRow(row: any, fillCustomer: boolean): void {
+    this.selectedRow = row;
+    this.customerFound = true;
+    this.regNo = row.registerNo || '';
+    this.modelName = row.modelName || '';
+    this.lastKms = row.vehiclePrevkms != null && Number(row.vehiclePrevkms) > 0 ? Number(row.vehiclePrevkms) : null;
+    const one = (v: any) => (v ? [String(v)] : []);
+    this.batteryNos = one(row.batteryNumber);
+    this.motorNos = one(row.motorNo);
+    this.chargerNos = one(row.chargerNumber);
+    this.controllerNos = one(row.controllerNo);
+    this.converterNos = one(row.converterNo);
+    this.vehicleDetails = {
+      chassisNo: row.chassisNumber, regNo: this.regNo, modelName: this.modelName, colorName: '',
+      batteries: [{ serialNo: 1, batteryNo: row.batteryNumber || '' }],
+      motors: [{ serialNo: 1, componentNo: row.motorNo || '' }],
+      chargers: [{ serialNo: 1, componentNo: row.chargerNumber || '' }]
+    };
+    this.form.patchValue({ chassisNo: row.chassisNumber });
+    if (!fillCustomer) return;
 
-        this.form.patchValue({
-          chassisNo: res.vehicleDetails?.chassisNo ?? value,
-          customerName: res.partyDetails?.partyName ?? '',
-          customerAddress: [res.partyDetails?.address1, res.partyDetails?.address2]
-            .filter(Boolean).join(', '),
-          customerMobile: res.partyDetails?.partyMobile ?? '',
-          customerPin: res.partyDetails?.pin ?? '',
-          customerEmail: res.partyDetails?.email ?? '',
-          customerCity: res.partyDetails?.city ?? '',
-          customerState: res.partyDetails?.state ?? ''
-        });
-
-        this.batteryNos = (res.vehicleDetails?.batteries ?? [])
-          .map(b => b.batteryNo).filter((v): v is string => !!v);
-        this.motorNos = (res.vehicleDetails?.motors ?? [])
-          .map(m => m.componentNo).filter((v): v is string => !!v);
-        this.chargerNos = (res.vehicleDetails?.chargers ?? [])
-          .map(c => c.componentNo).filter((v): v is string => !!v);
-      },
-      error: (err) => {
-        this.isSearching = false;
-        this.customerFound = false;
-        this.vehicleDetails = null;
-        this.batteryNos = [];
-        this.motorNos = [];
-        this.chargerNos = [];
-        this.searchError = err?.status === 404
-          ? 'No vehicle found for this chassis/registration number.'
-          : (err?.error?.Message || 'Error searching vehicle.');
-      }
+    const lastName = String(row.lastJobPartyName || '').trim();
+    this.form.patchValue({
+      customerName: lastName || row.customerName || '',
+      customerMobile: (lastName ? row.lastJobMobile : row.customerMobile) || row.customerMobile || '',
+      customerAddress: lastName ? '' : [row.address1, row.address2].filter(Boolean).join(', '),
+      customerPin: lastName ? '' : (row.pin || ''),
+      customerEmail: lastName ? '' : (row.customerEmail || ''),
+      customerCity: lastName ? '' : (row.city || ''),
+      customerState: lastName ? '' : (row.state || '')
     });
+    const ledgerId = Number(lastName ? row.lastJobLedgerId : row.customerLedgerId) || 0;
+    if (ledgerId) {
+      const chassis = row.chassisNumber;
+      this.http.get<any>(`${environment.apiUrl}/customer-ledger-lookup/${ledgerId}`).subscribe({
+        next: l => {
+          if (!l || this.selectedRow?.chassisNumber !== chassis) return;
+          this.form.patchValue({
+            customerName: l.ledgerName || this.form.get('customerName')?.value,
+            customerMobile: l.mobileNumber || this.form.get('customerMobile')?.value,
+            customerAddress: [l.address1, l.address2].filter(Boolean).join(', ') || this.form.get('customerAddress')?.value,
+            customerPin: l.pin || this.form.get('customerPin')?.value,
+            customerEmail: l.email || this.form.get('customerEmail')?.value,
+            customerCity: l.city || this.form.get('customerCity')?.value,
+            customerState: l.state || this.form.get('customerState')?.value
+          });
+        },
+        error: () => { /* name / mobile of the row stay */ }
+      });
+    }
+
+    // insurance of the vehicle (only fills what the estimate does not have yet)
+    if (!this.hasInsurance && (row.insuranceLedgerId || row.insNo || row.insuranceExpDate)) {
+      this.selectedInsuranceId = row.insuranceLedgerId || null;
+      this.insuranceParty = row.insuranceCompany
+        || this.insurancelist.find(x => x.id === row.insuranceLedgerId)?.ledgerName || '';
+      this.policyNo = row.insNo || '';
+      this.insValidTill = row.insuranceExpDate ? String(row.insuranceExpDate).substring(0, 10) : null;
+    }
   }
 
   // ═══════════════════════════════════════════════════════════════════
@@ -426,6 +515,7 @@ export class Estimate implements OnInit {
     return this.fb.group({
       id: [id],
       itemType: [itemType],
+      issueType: ['Paid'],   // 01.01.2027 Paid / U/W / FOC
       itemCode: [''],
       itemDescription: [''],
       qty: [1],
@@ -456,6 +546,8 @@ export class Estimate implements OnInit {
 
   getRowAmount(index: number): number {
     const row = this.detailsArray.at(index).value;
+    // 02.01.2027 FOC = free of charge: ₹0, no GST (same as the Repair Bill)
+    if (this.isFoc(row.issueType)) return 0;
     const qty = Number(row.qty) || 0;
     const rate = Number(row.rate) || 0;
     const base = qty * rate;
@@ -468,7 +560,9 @@ export class Estimate implements OnInit {
     return Math.round((taxable + gst) * 100) / 100;
   }
 
-    get subTotalParts(): number {
+    isFoc(issueType: any): boolean { return String(issueType || '').trim().toUpperCase() === 'FOC'; }
+
+  get subTotalParts(): number {
     let total = 0;
     for (const i of this.partIndices) {
       total += this.getRowAmount(i);
@@ -495,13 +589,38 @@ export class Estimate implements OnInit {
   // PARTS & LABOUR — per-row code autosuggest
   // ═══════════════════════════════════════════════════════════════════
 
-  onItemCodeInput(index: number): void {
+  onItemCodeInput(index: number, event?: Event): void {
+    this.placeDropdown(index, event);
     if (this.searchDebounce) clearTimeout(this.searchDebounce);
     this.searchDebounce = setTimeout(() => this.performItemSearch(index), 250);
   }
 
-  onItemCodeFocus(index: number): void {
+  onItemCodeFocus(index: number, event?: Event): void {
+    this.placeDropdown(index, event);
     this.performItemSearch(index);
+  }
+
+  /** 01.01.2027 the suggestion list opens in front of the page (position: fixed) under the code cell - it was
+   *  cut off / hidden behind the next section inside the scrolling table */
+  private placeDropdown(index: number, event?: Event): void {
+    const cell = (event?.target as HTMLElement | null)?.closest('td');
+    if (!cell) return;
+    const r = cell.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - r.bottom;
+    const height = 260;
+    this.rowDropdownStyle[index] = {
+      position: 'fixed', left: `${r.left}px`, width: `${Math.max(r.width, 460)}px`, zIndex: 2050,
+      maxHeight: `${height}px`, overflowY: 'auto',
+      ...(spaceBelow < height && r.top > spaceBelow
+        ? { bottom: `${window.innerHeight - r.top}px` }
+        : { top: `${r.bottom}px` })
+    };
+  }
+
+  @HostListener('window:scroll')
+  @HostListener('window:resize')
+  onWindowMove(): void {
+    if (Object.values(this.rowShowDropdown).some(v => v)) this.rowShowDropdown = {};
   }
 
   onItemCodeBlur(index: number): void {
@@ -510,7 +629,8 @@ export class Estimate implements OnInit {
     }, 150);
   }
 
-  triggerItemSearch(index: number): void {
+  triggerItemSearch(index: number, event?: Event): void {
+    this.placeDropdown(index, event);
     this.performItemSearch(index);
   }
 
@@ -519,9 +639,12 @@ export class Estimate implements OnInit {
       const itemType = row.get('itemType')?.value;
       const query = (row.get('itemCode')?.value ?? '').toString().trim();
 
+      // 01.01.2027 parts: Spares Item Master; labour: Labour Rate Master; GST by the customer's state
+      const state = (this.form.get('customerState')?.value || '').toString();
+      const dealer = this.estimateDealerCode || undefined;
       const search$: Observable<any[]> = itemType === 'Part'
-        ? this.estimateService.searchParts(query, maxResults)
-        : this.estimateService.searchLabour(query, maxResults);
+        ? this.estimateService.searchParts(query, maxResults, state, dealer)
+        : this.estimateService.searchLabour(query, maxResults, state, dealer);
 
       search$.subscribe({
         next: (results: any[]) => {
@@ -657,7 +780,18 @@ export class Estimate implements OnInit {
     this.showInsuranceDropdown = false;
   }
 
+  /** 02.01.2027 surveyor contact: digits only, a valid 10-digit mobile number (6-9 first) */
+  onContactInput(value: string): void {
+    this.contactNumber = String(value ?? '').replace(/\D/g, '').slice(0, 10);
+  }
+  get contactError(): string {
+    const v = (this.contactNumber || '').trim();
+    if (!v) return '';
+    return /^[6-9]\d{9}$/.test(v) ? '' : 'Enter a valid 10-digit mobile number (starting with 6, 7, 8 or 9).';
+  }
+
   saveInsurance(): void {
+    if (this.contactError) return;
     this.showInsurancePopup = false;
   }
 
@@ -692,7 +826,15 @@ export class Estimate implements OnInit {
   // SAVE (create or update)
   // ═══════════════════════════════════════════════════════════════════
 
-  onSave(): void {
+  onSave(then?: () => void): void {
+    if (this.kmsError) {
+      this.saveError = this.kmsError;
+      return;
+    }
+    if (this.contactError) {
+      this.saveError = 'Insurance contact number: ' + this.contactError;
+      return;
+    }
     this.isSaving = true;
     this.saveError = '';
     this.saveSuccess = '';
@@ -728,6 +870,7 @@ export class Estimate implements OnInit {
       details: raw.details.map((d: any, i: number) => ({
         id: d.id || 0,
         itemType: d.itemType,
+        issueType: d.issueType || 'Paid',
         itemCode: d.itemCode,
         itemDescription: d.itemDescription,
         qty: d.qty,
@@ -758,15 +901,38 @@ export class Estimate implements OnInit {
             this.isEditMode = true;
           }
           this.form.get('estimateEmail')?.setValue(raw.customerEmail || '');
+          this.refreshDetailIds();
           this.saveSuccess = this.isEditMode
             ? 'Estimate saved successfully. Enter an email to send the estimate PDF.'
             : 'Estimate saved successfully.';
+          then?.();
         }
       },
       error: (err) => {
         this.isSaving = false;
         this.saveError = err?.error?.message || 'Failed to save estimate.';
       }
+    });
+  }
+
+  /** 02.01.2027 after a save the lines on screen get their saved ids - the next save then updates them instead of
+   *  deleting and adding them again */
+  private refreshDetailIds(): void {
+    if (!this.estimateId) return;
+    this.estimateService.getById(this.estimateId).subscribe({
+      next: res => {
+        const saved = [...(res?.details || [])];
+        const used = new Set<number>();
+        for (let i = 0; i < this.detailsArray.length; i++) {
+          const row = this.detailsArray.at(i);
+          const v = row.value;
+          if (Number(v.id) > 0) { used.add(Number(v.id)); continue; }
+          const match = saved.find(d => !used.has(d.id) && d.itemType === v.itemType
+            && (d.itemCode || '') === (v.itemCode || '') && Number(d.qty) === Number(v.qty));
+          if (match) { used.add(match.id); row.patchValue({ id: match.id }, { emitEvent: false }); }
+        }
+      },
+      error: () => { /* ids refresh on the next load */ }
     });
   }
 
@@ -823,6 +989,35 @@ export class Estimate implements OnInit {
 
     const raw = this.form.getRawValue();
     const vehicle = this.vehicleDetails;
+    const row = this.selectedRow || {};
+    // 01.01.2027 everything the estimate resolved goes to the job card (B2B and B2C use the same DMS job card)
+    const common = {
+      fromEstimate: true,
+      estimateId: this.estimateId,
+      estimationNo: raw.estimationNo,
+      chassisNo: raw.chassisNo,
+      vehiclekms: raw.kms,
+      jobtype: raw.jobTypeId,
+      customerName: raw.customerName,
+      customerMobile: raw.customerMobile,
+      customerEmail: raw.customerEmail,
+      customerAddress: raw.customerAddress,
+      customerPin: raw.customerPin,
+      customerCity: raw.customerCity,
+      customerState: raw.customerState,
+      registerNo: this.regNo || vehicle?.regNo || '',
+      modelName: this.modelName || vehicle?.modelName || '',
+      colorName: vehicle?.colorName || '',
+      batteryNo: this.batteryNos[0] || '',
+      motorNo: this.motorNos[0] || '',
+      chargerNo: this.chargerNos[0] || '',
+      controllerNo: this.controllerNos[0] || '',
+      converterNo: this.converterNos[0] || '',
+      oemModelId: row.oemModelId || null,
+      insuranceExpDate: this.insValidTill || row.insuranceExpDate || null,
+      insuranceNo: this.policyNo || '',
+      insuranceParty: this.insuranceParty || ''
+    };
     const jobTypeName = this.jobTypeList.find(x => x.id === Number(raw.jobTypeId))?.jobTypeName
       || (this.loadedEstimateJobTypeId === Number(raw.jobTypeId) ? this.loadedEstimateJobTypeName : '')
       || '';
@@ -844,61 +1039,31 @@ export class Estimate implements OnInit {
     });
 
     if (result.isConfirmed) {
-      await this.router.navigate(['/b2bjobcards/add'], {
+      // 01.01.2027 B2B job cards are made in the DMS job card (/job-card-addForm/b2b), like the B2B list's Add
+      await this.router.navigate(['/job-card-addForm', 'b2b'], {
         queryParams: this.estimateDealerCode ? { dealer: this.estimateDealerCode } : undefined,
-        state: {
-          fromEstimate: true,
-          estimateId: this.estimateId,
-          estimationNo: raw.estimationNo,
-          chassisNo: raw.chassisNo,
-          vehiclekms: raw.kms,
-          jobTypeId: raw.jobTypeId,
-          jobTypeName,
-          customerName: raw.customerName,
-          customerMobile: raw.customerMobile,
-          customerEmail: raw.customerEmail,
-          customerAddress: raw.customerAddress,
-          customerCity: raw.customerCity,
-          customerState: raw.customerState,
-          registerNo: vehicle?.regNo || '',
-          modelName: vehicle?.modelName || '',
-          colorName: vehicle?.colorName || '',
-          batteryNo: vehicle?.batteries?.[0]?.batteryNo || '',
-          motorNo: vehicle?.motors?.[0]?.componentNo || '',
-          chargerNo: vehicle?.chargers?.[0]?.componentNo || ''
-        }
+        state: { ...common, jobTypeId: raw.jobTypeId, jobTypeName }
       });
       return;
     }
     if (!result.isDenied) return;
 
-    await this.router.navigate(['/job-card-addForm', 'new'], {
-      state: {
-        fromEstimate: true,
-        estimateId: this.estimateId,
-        estimationNo: raw.estimationNo, 
-        chassisNo: raw.chassisNo,
-        vehiclekms: raw.kms,
-        jobtype: raw.jobTypeId,
-        customerName: raw.customerName,
-        customerMobile: raw.customerMobile,
-        customerEmail: raw.customerEmail,
-        customerAddress: raw.customerAddress,
-        customerCity: raw.customerCity,
-        customerState: raw.customerState,
-        registerNo: vehicle?.regNo || '',
-        modelName: vehicle?.modelName || '',
-        colorName: vehicle?.colorName || '',
-        batteryNo: vehicle?.batteries?.[0]?.batteryNo || '',
-        motorNo: vehicle?.motors?.[0]?.componentNo || '',
-        chargerNo: vehicle?.chargers?.[0]?.componentNo || ''
-      }
-    });
+    await this.router.navigate(['/job-card-addForm', 'new'], { state: common });
   }
 
     onPrint(): void {
     if (!this.estimateId) return;
+    // 02.01.2027 the print is made from the SAVED estimate: save first, so insurance / issue types / parts changed
+    // on screen are printed too (before, unsaved insurance was missing on the print)
+    if (!this.embedded && this.canEdit) {
+      this.onSave(() => this.downloadPrint());
+      return;
+    }
+    this.downloadPrint();
+  }
 
+  private downloadPrint(): void {
+    if (!this.estimateId) return;
     this.estimateService.downloadPdf(this.estimateId).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);

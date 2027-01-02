@@ -49,6 +49,11 @@ export class MenuMasterService {
 
   constructor(private http: HttpClient) {}
 
+  /** 02.01.2027 Active / Inactive menu: inactive = hidden from the sidebar for everyone (SuperAdmin too) */
+  setActive(id: number, isActive: boolean): Observable<MenuAdminResult> {
+    return this.http.put<MenuAdminResult>(`${this.baseUrl}/${id}/active`, null, { params: { isActive: String(isActive) } });
+  }
+
   getAll(): Observable<MenuAdminRow[]> {
     return this.http.get<MenuAdminRow[]>(this.baseUrl);
   }

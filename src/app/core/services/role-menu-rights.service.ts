@@ -29,6 +29,8 @@ export interface RoleSubMenuRight {
   permission: number;
   /** 19.12.2026 set on a sub-page (3rd level): the page it sits under */
   parentSubMenuId?: number | null;
+  /** 02.01.2027 false = hidden from the sidebar for everyone */
+  isActive?: boolean;
 }
 
 export interface RoleMenuGroup {
@@ -36,6 +38,7 @@ export interface RoleMenuGroup {
   menuName: string;
   moduleName?: string | null;
   serialNo?: number | null;
+  isActive?: boolean;   // 02.01.2027
   subMenus: RoleSubMenuRight[];
 }
 

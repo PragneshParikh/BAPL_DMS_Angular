@@ -50,16 +50,25 @@
                 style="z-index: 1000; max-height: 220px; overflow-y: auto;"
                 *ngIf="showChassisDropdown">
 
+                <span *ngIf="chassisSearching" class="list-group-item text-muted py-1 px-2" style="font-size: 12px;">
+                  Searching...
+                </span>
+                <!-- 01.01.2027 same vehicles as the job card: chassis, Reg No and customer -->
                 <button type="button" class="list-group-item list-group-item-action py-1 px-2"
                   style="font-size: 12px;"
-                  *ngFor="let chassis of filteredChassisList"
-                  (mousedown)="selectChassisSuggestion(chassis)">
-                  {{ chassis }}
+                  *ngFor="let row of filteredChassisList"
+                  (mousedown)="selectChassisSuggestion(row)">
+                  <!-- 02.01.2027 typed part highlighted, as on the job card -->
+                  <span><ng-container *ngTemplateOutlet="ehl; context: { $implicit: hlParts(row.chassisNumber) }"></ng-container></span>
+                  <span class="text-muted"> · Reg No: <ng-container *ngTemplateOutlet="ehl; context: { $implicit: hlParts(row.registerNo || '-') }"></ng-container></span>
+                  <small class="d-block text-muted" *ngIf="row.lastJobPartyName || row.customerName">
+                    {{ row.lastJobPartyName || row.customerName }}</small>
                 </button>
 
-                <span *ngIf="filteredChassisList.length === 0"
+                <ng-template #ehl let-p>{{ p.pre }}<strong class="text-primary">{{ p.hit }}</strong>{{ p.post }}</ng-template>
+                <span *ngIf="!chassisSearching && filteredChassisList.length === 0"
                   class="list-group-item text-muted py-1 px-2" style="font-size: 12px;">
-                  No matching chassis found
+                  No matching chassis / Reg No found
                 </span>
 
               </div>
@@ -123,6 +132,17 @@
               <input type="text" formControlName="chassisNo" class="form-control form-control-sm bg-light" readonly>
             </div>
 
+            <!-- 01.01.2027 live vehicle master (Vehicle Info Update / VDN / job card) -->
+            <div class="col-md-3">
+              <label class="form-label">Reg. No</label>
+              <input type="text" class="form-control form-control-sm bg-light" readonly [value]="regNo || '-'">
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">Model</label>
+              <input type="text" class="form-control form-control-sm bg-light" readonly [value]="modelName || '-'">
+            </div>
+
             <div class="col-md-3">
               <label class="form-label">Battery No</label>
               <input type="text" class="form-control form-control-sm bg-light" readonly
@@ -142,17 +162,28 @@
             </div>
 
             <div class="col-md-3">
-              <label class="form-label">Kms</label>
-              <input type="number" formControlName="kms" class="form-control form-control-sm" placeholder="Odometer">
+              <label class="form-label">Controller No</label>
+              <input type="text" class="form-control form-control-sm bg-light" readonly
+                [value]="controllerNos.join(', ') || '-'">
             </div>
 
             <div class="col-md-3">
-              <label class="form-label">Job Type</label>
-              <select formControlName="jobTypeId" class="form-select form-select-sm">
-                <option [ngValue]="null">-- Select Job Type --</option>
-                <option *ngFor="let jt of jobTypeList" [ngValue]="jt.id">{{ jt.jobTypeName }}</option>
-              </select>
+              <label class="form-label">Converter No</label>
+              <input type="text" class="form-control form-control-sm bg-light" readonly
+                [value]="converterNos.join(', ') || '-'">
             </div>
+
+            <div class="col-md-3">
+              <label class="form-label">Kms</label>
+              <input type="number" formControlName="kms" class="form-control form-control-sm" min="0"
+                [class.is-invalid]="kmsError"
+                [placeholder]="lastKms ? ('Last km: ' + lastKms) : 'Odometer'">
+              <!-- 02.01.2027 same rule as the job card: not less than the last job card / service km -->
+              <small class="text-danger d-block" *ngIf="kmsError">{{ kmsError }}</small>
+              <small class="text-muted" *ngIf="lastKms && !kmsError">Last job card / service: {{ lastKms }} km</small>
+            </div>
+
+            <!-- 01.01.2027 Job Type hidden: the job type is chosen on the job card -->
 
           </div>
         </form>
@@ -178,6 +209,7 @@
           <table class="table table-bordered table-sm mb-0" formArrayName="details">
             <thead class="table-light">
               <tr>
+                <th style="width: 95px;">Issue Type</th>
                 <th style="min-width: 220px;">Code / Description</th>
                 <th class="text-end" style="width: 80px;">Qty</th>
                 <th class="text-end" style="width: 100px;">Rate</th>
@@ -191,16 +223,21 @@
             </thead>
             <tbody>
               <tr *ngFor="let i of partIndices" [formGroupName]="i">
+                <td>
+                  <select formControlName="issueType" class="form-select form-select-sm">
+                    <option *ngFor="let it of issueTypes" [value]="it">{{ it }}</option>
+                  </select>
+                </td>
                 <td class="position-relative">
                   <div class="input-group input-group-sm">
                     <input type="text" formControlName="itemCode" class="form-control form-control-sm"
                       placeholder="Code..."
                       autocomplete="off"
-                      (input)="onItemCodeInput(i)"
-                      (focus)="onItemCodeFocus(i)"
+                      (input)="onItemCodeInput(i, $event)"
+                      (focus)="onItemCodeFocus(i, $event)"
                       (blur)="onItemCodeBlur(i)">
                     <button type="button" class="btn btn-outline-secondary btn-sm" title="Search"
-                      (mousedown)="triggerItemSearch(i)">
+                      (mousedown)="triggerItemSearch(i, $event)">
                       🔍
                     </button>
                     <button type="button" class="btn btn-outline-danger btn-sm" title="Clear selection"
@@ -213,8 +250,9 @@
                   <input type="text" formControlName="itemDescription" class="form-control form-control-sm mt-1"
                     placeholder="Description">
 
-                  <div class="list-group position-absolute shadow-sm"
-                    style="z-index: 1000; max-height: 220px; overflow-y: auto; min-width: 300px;"
+                  <!-- 01.01.2027 fixed position: shown in front of the page, not cut off by the table -->
+                  <div class="list-group shadow"
+                    [ngStyle]="rowDropdownStyle[i] || {position: 'absolute', zIndex: 2050, maxHeight: '260px', overflowY: 'auto', minWidth: '420px'}"
                     *ngIf="rowShowDropdown[i]">
 
                     <button type="button" class="list-group-item list-group-item-action py-1 px-2"
@@ -222,6 +260,7 @@
                       *ngFor="let item of rowSuggestions[i]"
                       (mousedown)="selectItemSuggestion(i, item)">
                       <strong>{{ item.itemCode }}</strong> — {{ item.itemDescription }}
+                      <span class="float-end text-muted">₹{{ item.rate | number:'1.2-2' }}</span>
                     </button>
 
                     <span *ngIf="!rowSuggestions[i] || rowSuggestions[i].length === 0"
@@ -240,6 +279,7 @@
                 <td><input type="number" formControlName="igstPercent" class="form-control form-control-sm text-end"></td>
                 <td class="text-end fw-semibold text-nowrap">
                   {{ getRowAmount(i) | currency:'INR':'symbol':'1.2-2' }}
+                  <small class="d-block text-success fw-normal" *ngIf="isFoc(detailsArray.at(i).value.issueType)">FOC - free of charge</small>
                 </td>
                 <td class="text-center">
                   <button type="button" class="btn btn-outline-danger btn-sm" title="Remove row"
@@ -279,6 +319,7 @@
           <table class="table table-bordered table-sm mb-0" formArrayName="details">
             <thead class="table-light">
               <tr>
+                <th style="width: 95px;">Issue Type</th>
                 <th style="min-width: 220px;">Code / Description</th>
                 <th class="text-end" style="width: 80px;">Qty</th>
                 <th class="text-end" style="width: 100px;">Rate</th>
@@ -292,16 +333,21 @@
             </thead>
             <tbody>
               <tr *ngFor="let i of labourIndices" [formGroupName]="i">
+                <td>
+                  <select formControlName="issueType" class="form-select form-select-sm">
+                    <option *ngFor="let it of issueTypes" [value]="it">{{ it }}</option>
+                  </select>
+                </td>
                 <td class="position-relative">
                   <div class="input-group input-group-sm">
                     <input type="text" formControlName="itemCode" class="form-control form-control-sm"
                       placeholder="Code..."
                       autocomplete="off"
-                      (input)="onItemCodeInput(i)"
-                      (focus)="onItemCodeFocus(i)"
+                      (input)="onItemCodeInput(i, $event)"
+                      (focus)="onItemCodeFocus(i, $event)"
                       (blur)="onItemCodeBlur(i)">
                     <button type="button" class="btn btn-outline-secondary btn-sm" title="Search"
-                      (mousedown)="triggerItemSearch(i)">
+                      (mousedown)="triggerItemSearch(i, $event)">
                       🔍
                     </button>
                     <button type="button" class="btn btn-outline-danger btn-sm" title="Clear selection"
@@ -314,8 +360,9 @@
                   <input type="text" formControlName="itemDescription" class="form-control form-control-sm mt-1"
                     placeholder="Description">
 
-                  <div class="list-group position-absolute shadow-sm"
-                    style="z-index: 1000; max-height: 220px; overflow-y: auto; min-width: 300px;"
+                  <!-- 01.01.2027 fixed position: shown in front of the page, not cut off by the table -->
+                  <div class="list-group shadow"
+                    [ngStyle]="rowDropdownStyle[i] || {position: 'absolute', zIndex: 2050, maxHeight: '260px', overflowY: 'auto', minWidth: '420px'}"
                     *ngIf="rowShowDropdown[i]">
 
                     <button type="button" class="list-group-item list-group-item-action py-1 px-2"
@@ -323,6 +370,7 @@
                       *ngFor="let item of rowSuggestions[i]"
                       (mousedown)="selectItemSuggestion(i, item)">
                       <strong>{{ item.labourCode }}</strong> — {{ item.labourDescription }}
+                      <span class="float-end text-muted">₹{{ item.rate | number:'1.2-2' }}<small *ngIf="item.source"> · {{ item.source }}</small></span>
                     </button>
 
                     <span *ngIf="!rowSuggestions[i] || rowSuggestions[i].length === 0"
@@ -341,6 +389,7 @@
                 <td><input type="number" formControlName="igstPercent" class="form-control form-control-sm text-end"></td>
                 <td class="text-end fw-semibold text-nowrap">
                   {{ getRowAmount(i) | currency:'INR':'symbol':'1.2-2' }}
+                  <small class="d-block text-success fw-normal" *ngIf="isFoc(detailsArray.at(i).value.issueType)">FOC - free of charge</small>
                 </td>
                 <td class="text-center">
                   <button type="button" class="btn btn-outline-danger btn-sm" title="Remove row"
@@ -389,6 +438,7 @@
           <span class="small text-nowrap">
             🛡️ <strong>{{ insuranceParty || '—' }}</strong>
             <span *ngIf="policyNo"> · Policy {{ policyNo }}</span>
+            <span *ngIf="insValidTill"> · Valid till {{ insValidTill | date:'dd.MM.yyyy' }}</span>
           </span>
           <button type="button" class="btn btn-outline-secondary btn-sm" title="Edit Insurance"
             (click)="openInsurancePopup()">
@@ -507,8 +557,11 @@
 
             <div class="col-md-6">
               <label class="form-label fw-semibold">Contact Number</label>
-              <input type="text" class="form-control"
-                [(ngModel)]="contactNumber" [ngModelOptions]="{standalone: true}">
+              <!-- 02.01.2027 10-digit Indian mobile number (starts with 6-9) -->
+              <input type="tel" class="form-control" maxlength="10" inputmode="numeric" placeholder="10-digit mobile no."
+                [class.is-invalid]="contactError"
+                [ngModel]="contactNumber" (ngModelChange)="onContactInput($event)" [ngModelOptions]="{standalone: true}">
+              <small class="text-danger" *ngIf="contactError">{{ contactError }}</small>
             </div>
 
             <div class="col-md-6">

@@ -269,11 +269,18 @@
           </thead>
           <tbody>
             @for (g of visibleGroups; track trackGroup($index, g)) {
-              <tr class="rmr-group" (click)="g.expanded = !g.expanded">
+              <tr class="rmr-group" [class.rmr-inactive]="!isMenuActive(g)" (click)="g.expanded = !g.expanded">
                 <td>
                   <i class="rmr-caret" [class.ri-arrow-down-s-line]="g.expanded" [class.ri-arrow-right-s-line]="!g.expanded"></i>
                   <span class="fw-semibold">{{ g.menuName }}</span>
                   <span class="rmr-count">{{ assignedInGroup(g) }}/{{ pagesInGroup(g) }}</span>
+                  <!-- 02.01.2027 Active / Inactive menu group (sidebar) -->
+                  <span class="rmr-active form-check form-switch d-inline-flex align-items-center ms-2 mb-0" (click)="$event.stopPropagation()"
+                        [title]="isMenuActive(g) ? 'Active - shown in the sidebar. Click to hide it for all users.' : 'Inactive - hidden from the sidebar for all users (SuperAdmin too). Click to show it.'">
+                    <input type="checkbox" class="form-check-input" role="switch" [checked]="isMenuActive(g)" [disabled]="activeBusy.has(g.menuId)"
+                           (change)="toggleMenuActive(g.menuId, g, $event)" [attr.aria-label]="'Active - ' + g.menuName">
+                    <span class="rmr-active-label" [class.text-danger]="!isMenuActive(g)">{{ isMenuActive(g) ? 'Active' : 'Inactive' }}</span>
+                  </span>
                 </td>
                 <td [attr.colspan]="visibleBits.length + (anyExtras ? 1 : 0)"></td>
                 <td class="text-center" (click)="$event.stopPropagation()">
@@ -283,7 +290,7 @@
               @if (g.expanded) {
                 @for (s of g.visibleSubs; track trackSub($index, s)) {
                   @if (!isFolded(s)) {
-                  <tr [class.rmr-changed]="isChanged(s)" [class.rmr-submenu]="isSubMenu(s)" [class.rmr-subpage]="isSubPage(s)">
+                  <tr [class.rmr-changed]="isChanged(s)" [class.rmr-submenu]="isSubMenu(s)" [class.rmr-subpage]="isSubPage(s)" [class.rmr-inactive]="!isMenuActive(s)">
                     <td class="rmr-page">
                       <span class="rmr-page-name" [title]="s.menuName">
                         @if (isSubMenu(s)) {
@@ -295,6 +302,15 @@
                         {{ s.menuName }}
                         @if (isSubMenu(s)) { <span class="rmr-count">{{ assignedChildren(s) }}/{{ childrenOf(s).length }}</span> }
                       </span>
+                      <!-- 02.01.2027 Active / Inactive menu (sidebar, all users) -->
+                      @if (s.subMenuId !== g.menuId) {
+                        <span class="rmr-active form-check form-switch d-flex align-items-center mb-0"
+                              [title]="isMenuActive(s) ? 'Active - shown in the sidebar. Click to hide it for all users.' : 'Inactive - hidden from the sidebar for all users (SuperAdmin too). Click to show it.'">
+                          <input type="checkbox" class="form-check-input" role="switch" [checked]="isMenuActive(s)" [disabled]="activeBusy.has(s.subMenuId)"
+                                 (change)="toggleMenuActive(s.subMenuId, s, $event)" [attr.aria-label]="'Active - ' + s.menuName">
+                          <span class="rmr-active-label" [class.text-danger]="!isMenuActive(s)">{{ isMenuActive(s) ? 'Active' : 'Inactive' }}</span>
+                        </span>
+                      }
                       <span class="rmr-page-sub">
                         @switch (moduleKey(s.moduleName)) {
                           @case ('showroom') { <span class="rmr-dot dot-showroom"></span>ShowRoom }

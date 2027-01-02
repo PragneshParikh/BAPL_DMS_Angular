@@ -13,6 +13,7 @@ import { StorageService } from '../../core/services/storage';
 import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
+import { JobCardService } from '../../core/services/job-card-service';
 import { Subscription } from 'rxjs';
 @Component({
   selector: 'app-vehicle-info-update',
@@ -35,7 +36,7 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
   selectedVehicle: any = null;
   dealerDetailsList: any[] = [];
   partyDetailsList: any[] = [];
-  filteredSoldChassis: { chassisNo: string }[] = [];
+  filteredSoldChassis: { chassisNo: string; sub?: string }[] = [];
   showSoldChassisDropdown = false;
   soldChassisLoading = false;
   soldChassisLoadFailed = false;
@@ -54,7 +55,8 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
   constructor(private vehicleInfoService: VehicleInfoService, private repoBillingService: RepoBillingService,
     private chassisService: ChassisSearchService,
     private ledgerService: LedgerMasterService, private storageService: StorageService,
-    private loader: LoaderService, private toaster: ToastService,private menuAccess: MenuAccessService
+    private loader: LoaderService, private toaster: ToastService,private menuAccess: MenuAccessService,
+    private jobCardService: JobCardService
   ) { 
     this.canEdit = this.menuAccess.canEdit(this.SUBMENU_ID);
   }
@@ -111,7 +113,7 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
 
   filterSoldChassis(): void {
     const term = this.searchValue.trim();
-    if (term.length < 2) {
+    if (term.length < 1) {   // 02.01.2027 from 1 character, like the job card (was 2)
       if (this.soldChassisSearchTimer) clearTimeout(this.soldChassisSearchTimer);
       this.soldChassisSearchRequestId++;
       this.filteredSoldChassis = [];
@@ -134,7 +136,7 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
     this.soldChassisLoadFailed = false;
     this.soldChassisSearchTimer = setTimeout(
       () => this.loadSoldChassisPage(term, 0, requestId, false),
-      250
+      150
     );
   }
 
@@ -149,15 +151,24 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
     );
   }
 
+  // 01.01.2027 suggestions = the SAME vehicles the job card finds (dealer's sales, DMS job cards, service history
+  // ServicehistoryNewDMS, all Reg Nos) - before only vehicle-sale chassis were listed
   private loadSoldChassisPage(term: string, pageIndex: number, requestId: number, append: boolean): void {
-    this.chassisService.searchVehicleSalesChassis(term, pageIndex, this.soldChassisSearchCriteria).subscribe({
-      next: result => {
+    const isReg = this.soldChassisSearchCriteria === 'regNo';
+    const dealerCode: any = this.isSuperAdmin ? null : this.storageService.getDealerCode();
+    this.jobCardService.getAllInspectedChassis(dealerCode, 0, term, undefined, isReg ? 'reg' : 'chassis').subscribe({
+      next: (rows: any[]) => {
         if (requestId !== this.soldChassisSearchRequestId || term !== this.soldChassisSearchTerm) return;
-        const values = this.soldChassisSearchCriteria === 'regNo' ? result?.regNo : result?.chassisNo;
-        const page = (values || []).map(value => ({ chassisNo: value }));
+        const seen = new Set<string>();
+        const page = (rows || [])
+          .map(r => isReg
+            ? { chassisNo: (r.registerNo || '').trim(), sub: r.chassisNumber }
+            : { chassisNo: (r.chassisNumber || '').trim(), sub: r.registerNo ? `Reg No: ${r.registerNo}` : '' })
+          .filter(x => x.chassisNo && !seen.has(x.chassisNo.toUpperCase()) && !!seen.add(x.chassisNo.toUpperCase()))
+          .sort((a, b) => a.chassisNo.localeCompare(b.chassisNo));
         this.filteredSoldChassis = append ? [...this.filteredSoldChassis, ...page] : page;
         this.soldChassisPageIndex = pageIndex;
-        this.hasMoreSoldChassisMatches = result?.hasMore ?? false;
+        this.hasMoreSoldChassisMatches = false;
         this.soldChassisLoading = false;
       },
       error: error => {
@@ -167,6 +178,16 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
         console.error('Error searching historical vehicle-sale chassis', error);
       }
     });
+  }
+
+  /** 02.01.2027 dropdown text split around the typed part, for highlighting (same as the job card) */
+  hlParts(text: string | null | undefined): { pre: string; hit: string; post: string } {
+    const t = String(text ?? '');
+    const q = (this.searchValue || '').trim();
+    if (!q) return { pre: t, hit: '', post: '' };
+    const i = t.toLowerCase().indexOf(q.toLowerCase());
+    if (i < 0) return { pre: t, hit: '', post: '' };
+    return { pre: t.slice(0, i), hit: t.slice(i, i + q.length), post: t.slice(i + q.length) };
   }
 
   selectSoldChassis(item: { chassisNo: string }): void {
@@ -246,9 +267,13 @@ export class VehicleInfoUpdate implements OnInit, OnDestroy {
           battery3: batteries.find((x: any) => x.serialNo === 3)?.batteryNo || '',
           battery4: batteries.find((x: any) => x.serialNo === 4)?.batteryNo || '',
 
-          batteryCapacity: batteries.find((x: any) => x.serialNo === 1)?.capacity || '',
-          batteryChemical: batteries.find((x: any) => x.serialNo === 1)?.chemicalType || '',
-          batteryMake: batteries.find((x: any) => x.serialNo === 1)?.batteryMake || '',
+          // 01.01.2027 battery details of the battery changed last (the one the job card shows)
+          batteryCapacity: batteries.find((x: any) => x.serialNo === (details.latestBatterySlot || 1))?.capacity
+            || batteries.find((x: any) => x.serialNo === 1)?.capacity || '',
+          batteryChemical: batteries.find((x: any) => x.serialNo === (details.latestBatterySlot || 1))?.chemicalType
+            || batteries.find((x: any) => x.serialNo === 1)?.chemicalType || '',
+          batteryMake: batteries.find((x: any) => x.serialNo === (details.latestBatterySlot || 1))?.batteryMake
+            || batteries.find((x: any) => x.serialNo === 1)?.batteryMake || '',
 
           motor1: motors.find((x: any) => x.serialNo === 1)?.componentNo || '',
           motor2: motors.find((x: any) => x.serialNo === 2)?.componentNo || '',

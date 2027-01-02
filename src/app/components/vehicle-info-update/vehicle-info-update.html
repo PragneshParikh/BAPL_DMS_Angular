@@ -43,12 +43,15 @@
                         </div>
                         <button type="button" class="dropdown-item" *ngFor="let item of filteredSoldChassis"
                             (mousedown)="selectSoldChassis(item)">
-                            {{ item.chassisNo }}
+                            <!-- 02.01.2027 typed part highlighted, as on the job card -->
+                            <ng-container *ngTemplateOutlet="vhl; context: { $implicit: hlParts(item.chassisNo) }"></ng-container>
+                            <small class="text-muted d-block" *ngIf="item.sub">{{ item.sub }}</small>
                         </button>
                         <div class="dropdown-item text-muted"
                             *ngIf="!soldChassisLoading && !soldChassisLoadFailed && filteredSoldChassis.length === 0">
                             No matches found.
                         </div>
+                        <ng-template #vhl let-p>{{ p.pre }}<strong class="text-primary">{{ p.hit }}</strong>{{ p.post }}</ng-template>
                         <button type="button" class="dropdown-item text-primary"
                             *ngIf="hasMoreSoldChassisMatches && !soldChassisLoading"
                             (mousedown)="$event.preventDefault(); loadMoreSoldChassisMatches()">
@@ -65,7 +68,7 @@
 
             </div>
             <div class="row g-2"
-                *ngIf="searchCriteria === 'chassis' && searchValue.trim().length > 0 && searchValue.trim().length !== 17">
+                *ngIf="searchCriteria === 'chassis' && searchValue.trim().length > 0 && searchValue.trim().length !== 17 && !showSoldChassisDropdown">
                 <div class="col-md-3 offset-md-2">
                     <small class="text-danger">
                         Chassis number must be 17 characters. Select a suggestion or enter the full number.
@@ -235,14 +238,14 @@
 
                             <!-- Motor -->
                             <tr>
-                                <td>Motor Number 1</td>
+                                <td>Motor Number 1 <span *ngIf="vehicle.latestMotorSlot === 1" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.motor1}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
                                         [(ngModel)]="editedVehicle.motor1">
                                 </td>
 
-                                <td>Motor Number 2</td>
+                                <td>Motor Number 2 <span *ngIf="vehicle.latestMotorSlot === 2" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.motor2}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
@@ -252,14 +255,14 @@
 
                             <!-- Battery 1 & 2 -->
                             <tr>
-                                <td>Battery 1</td>
+                                <td>Battery 1 <span *ngIf="vehicle.latestBatterySlot === 1" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.battery1}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
                                         [(ngModel)]="editedVehicle.battery1">
                                 </td>
 
-                                <td>Battery 2</td>
+                                <td>Battery 2 <span *ngIf="vehicle.latestBatterySlot === 2" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.battery2}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
@@ -269,14 +272,14 @@
 
                             <!-- Battery 3 & 4 -->
                             <tr>
-                                <td>Battery 3</td>
+                                <td>Battery 3 <span *ngIf="vehicle.latestBatterySlot === 3" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.battery3}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
                                         [(ngModel)]="editedVehicle.battery3">
                                 </td>
 
-                                <td>Battery 4</td>
+                                <td>Battery 4 <span *ngIf="vehicle.latestBatterySlot === 4" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.battery4}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
@@ -319,14 +322,14 @@
 
                             <!-- Charger -->
                             <tr>
-                                <td>Charger 1</td>
+                                <td>Charger 1 <span *ngIf="vehicle.latestChargerSlot === 1" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.charger1}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
                                         [(ngModel)]="editedVehicle.charger1">
                                 </td>
 
-                                <td>Charger 2</td>
+                                <td>Charger 2 <span *ngIf="vehicle.latestChargerSlot === 2" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.charger2}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
@@ -336,14 +339,14 @@
 
                             <!-- Converter -->
                             <tr>
-                                <td>Converter 1</td>
+                                <td>Converter 1 <span *ngIf="vehicle.latestConverterSlot === 1" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.converter1}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
                                         [(ngModel)]="editedVehicle.converter1">
                                 </td>
 
-                                <td>Converter 2</td>
+                                <td>Converter 2 <span *ngIf="vehicle.latestConverterSlot === 2" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.converter2}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
@@ -353,14 +356,14 @@
 
                             <!-- Controller -->
                             <tr>
-                                <td>Controller 1</td>
+                                <td>Controller 1 <span *ngIf="vehicle.latestControllerSlot === 1" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.controller1}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
                                         [(ngModel)]="editedVehicle.controller1">
                                 </td>
 
-                                <td>Controller 2</td>
+                                <td>Controller 2 <span *ngIf="vehicle.latestControllerSlot === 2" class="badge bg-success-subtle text-success" title="Changed last - shown on the job card and estimate">JC</span></td>
                                 <td>{{vehicle.controller2}}</td>
                                 <td>
                                     <input type="text" class="form-control form-control-sm"
