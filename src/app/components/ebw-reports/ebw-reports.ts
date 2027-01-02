@@ -12,6 +12,7 @@ import { DealerService } from '../../core/services/dealer-service';
 import { EbwInvoiceService } from '../../core/services/ebw-invoice-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { getDefaultDateRange } from '../../shared/date-range';
+import { timeout } from 'rxjs';
 
 @Component({
   selector: 'app-ebw-reports',
@@ -95,7 +96,7 @@ export class EBWReports implements OnInit {
 
   getDealerList() {
     this.loader.show();
-    this.dealerMasterService.getDealerDropdown(this.dealerCode).subscribe({
+    this.dealerMasterService.getDealerDropdown(this.dealerCode).pipe(timeout(15000)).subscribe({
       next: (res) => {
         this.loader.hide();
         this.dealerList = res.data;
@@ -125,7 +126,11 @@ export class EBWReports implements OnInit {
 
     const dealerCode = this.filterFormData.selectedDealerCode === 'ALL' ? undefined : this.filterFormData.selectedDealerCode;
 
-    this.ebwInvoiceService.getReportData(dealerCode, this.filterFormData.fromDate, this.filterFormData.toDate).subscribe({
+    this.ebwInvoiceService.getReportData(
+      dealerCode,
+      this.filterFormData.fromDate,
+      this.filterFormData.toDate
+    ).pipe(timeout(15000)).subscribe({
       next: (res: any) => {
         const rows: any[] = res.data || [];
 

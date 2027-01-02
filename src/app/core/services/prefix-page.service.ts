@@ -39,9 +39,12 @@ export class PrefixPageService implements OnDestroy {
     'vehicle-stock-transfer': { moduleName: 'vehicle_transfer', pageName: 'Vehicle Stock Transfer' },
     'vehicle-stock-transfer-list': { moduleName: 'vehicle_transfer', pageName: 'Vehicle Stock Transfer' },
     'job-card': { moduleName: 'job_card', pageName: 'Job Card' },
+    'job-card-addform': { moduleName: 'job_card', pageName: 'Job Card' },
     'material-transfer': { moduleName: 'material_transfer', pageName: 'Material Transfer' },
+    'material-transfer-detail': { moduleName: 'material_transfer', pageName: 'Material Transfer' },
     'part-inward': { moduleName: 'part_inward', pageName: 'Parts Inward' },
-    'stock-adjustment': { moduleName: 'stock_adjustment', pageName: 'Stock Adjustment' }
+    'stock-adjustment': { moduleName: 'stock_adjustment', pageName: 'Stock Adjustment' },
+    'dealer-master': { moduleName: 'dealer_master', pageName: 'Dealer Master' }
   };
 
   constructor(
@@ -69,7 +72,12 @@ export class PrefixPageService implements OnDestroy {
     this.lastCheckedUrl = url;
 
     const role = (this.storage.getRole() || '').toLowerCase().replace(/[^a-z]/g, '');
-    if (role === 'admin' || role === 'superadmin') return;
+    if (role === 'admin' || role === 'superadmin' ||
+      this.storage.isEmployeeLogin()) {
+      this.missingPageName = null;
+      this.applyMissingPrefixToActions();
+      return;
+    }
 
     const dealerCode = (this.storage.getDealerCode() || '').trim();
     if (!dealerCode || this.storage.getAllDealerCodes().length === 0) return;

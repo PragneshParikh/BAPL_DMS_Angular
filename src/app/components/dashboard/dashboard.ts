@@ -219,7 +219,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       .filter((role): role is string => typeof role === 'string')
       .map(role => role.toLowerCase().replace(/[^a-z]/g, ''));
 
-    if (roles.some(role => role === 'admin' || role === 'superadmin')) return;
+    if (this.storage.isEmployeeLogin() ||
+      roles.some(role => role === 'admin' || role === 'superadmin')) return;
 
     const dealerCodes = this.storage.getAllDealerCodes();
     const dealerCode = this.storage.getDealerCode().trim();

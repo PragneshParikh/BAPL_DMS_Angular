@@ -31,7 +31,7 @@
         <label for="roleSelect">Role</label>
         <select id="roleSelect" class="form-select" [(ngModel)]="selectedRoleId" (change)="onRoleChange()">
           <option value="">-- Select role --</option>
-          @for (r of roles; track r.id) { <option [value]="r.id">{{ r.name }}</option> }
+          @for (r of rightsRoles; track r.id) { <option [value]="r.id">{{ r.name }}</option> }
         </select>
       </div>
 
@@ -56,7 +56,7 @@
           <div class="input-group">
             <select id="copyRole" class="form-select" [(ngModel)]="copyFromRoleId">
               <option value="">-- Role --</option>
-              @for (r of roles; track r.id) { @if (r.id !== selectedRoleId) { <option [value]="r.id">{{ r.name }}</option> } }
+              @for (r of rightsRoles; track r.id) { @if (r.id !== selectedRoleId) { <option [value]="r.id">{{ r.name }}</option> } }
             </select>
             <button class="btn btn-light" type="button" [disabled]="!copyFromRoleId" (click)="copyFromRole()" title="Copy rights"><i class="ri-file-copy-line"></i></button>
           </div>

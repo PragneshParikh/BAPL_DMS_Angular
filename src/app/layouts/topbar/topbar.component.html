@@ -660,9 +660,9 @@
                     </div>
                 </div>
 
-                <div class="dropdown ms-sm-3 header-item topbar-user" ngbDropdown *ngIf="userData">
+                <div class="dropdown ms-sm-3 header-item topbar-user" ngbDropdown #profileDropdown="ngbDropdown" *ngIf="userData">
                     <button type="button" class="btn material-shadow-none" id="page-header-user-dropdown"
-                        data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" ngbDropdownToggle>
+                        aria-haspopup="true" aria-expanded="false" ngbDropdownToggle>
                         <span class="d-flex align-items-center">
                             <!-- <img class="rounded-circle header-profile-user" src="assets/images/users/avatar-1.jpg"
                                 alt="Header Avatar"> -->
@@ -683,24 +683,11 @@
                                 <div class="tb-profile-role" *ngIf="profileRole">{{ profileRole }}</div>
                             </div>
                         </div>
-                        <div class="tb-profile-row" *ngIf="profileEmployeeCode">
-                            <span>{{ userData?.bgEmployeeCode ? 'BG Employee Code' : 'Employee Code' }}</span>
-                            <b>{{ profileEmployeeCode }}</b>
-                        </div>
                         <div class="tb-profile-row" *ngIf="userData?.isMagnemiteDealerEmployee && profileDealerDetails">
                             <span>Dealer</span><b>{{ profileDealerDetails }}</b>
                         </div>
                         <div class="tb-profile-row" *ngIf="userData?.isMagnemiteDealerEmployee && profileLocationDetails">
                             <span>Dealer Location</span><b>{{ profileLocationDetails }}</b>
-                        </div>
-                        <!-- 03.12.2026 multi-dealer login: pages work for one dealer at a time -->
-                        <div class="tb-profile-row" *ngIf="profileCodes.length > 1">
-                            <span>Working Dealer</span>
-                            <b class="d-flex align-items-center gap-1">{{ workingDealer }}
-                                <a href="javascript:void(0)" class="small fw-normal" (click)="openMappedDealers()">Change</a></b>
-                        </div>
-                        <div class="tb-profile-row" *ngIf="profileCodes.length === 1 && !profileEmployeeCode">
-                            <span>Dealer Code</span><b>{{ profileCodes[0] }}</b>
                         </div>
                         <div class="tb-profile-row">
                             <span>Last Login</span><b>{{ (lastLoginDate$ | async) || '-' }}</b>
@@ -710,57 +697,102 @@
                         <a class="dropdown-item tb-menu-item" href="javascript: void(0);" (click)="goDashboard()">
                             <i class="ri-dashboard-line"></i><span>Dashboard</span>
                         </a>
-                        <a class="dropdown-item tb-menu-item" href="javascript: void(0);" *ngIf="profileCodes.length > 1" (click)="openMappedDealers()">
-                            <i class="ri-list-check-2"></i><span>Mapped Dealers</span>
-                            <span class="badge bg-primary-subtle text-primary ms-auto">{{ profileCodes.length }}</span>
-                        </a>
+                        <button type="button" ngbDropdownItem class="dropdown-item tb-menu-item" *ngIf="isBgEmployeeLogin || profileCodes.length > 1"
+                            (click)="openMappedDealers(mappedDealersDialog, profileDropdown, $event)" aria-haspopup="dialog">
+                            <i class="ri-list-check-2"></i><span>Mapping</span>
+                            <span class="badge bg-primary-subtle text-primary ms-auto">{{ mappedDealerBadgeCount }}</span>
+                        </button>
                         <a class="dropdown-item tb-menu-item" href="javascript: void(0);" (click)="logout()">
                             <i class="ri-logout-box-r-line"></i><span data-key="t-logout">Logout</span>
                         </a>
                     </div>
                 </div>
 
-                <!-- 27.11.2026 Mapped Dealers popup -->
-                <div class="tb-md-backdrop" *ngIf="mappedDealersOpen" (click)="closeMappedDealers()">
-                    <div class="tb-md-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
-                        <div class="tb-md-head">
-                            <h6 class="mb-0"><i class="ri-store-2-line me-1"></i>Mapped Dealers ({{ profileCodes.length }})</h6>
-                            <button type="button" class="btn-close btn-close-white" (click)="closeMappedDealers()" aria-label="Close"></button>
-                        </div>
-                        <div class="tb-md-body">
-                            <input type="text" class="form-control form-control-sm mb-2" placeholder="Search dealer code or name..."
-                                [(ngModel)]="mappedDealerSearch">
-                            <div class="tb-md-table-wrap">
-                                <table class="table table-sm table-bordered table-hover mb-0 tb-md-table">
-                                    <thead>
-                                        <tr><th style="width:70px;">Sr No.</th><th style="width:130px;">Dealer Code</th><th>Dealer Name</th><th style="width:96px;" class="text-center">Work as</th></tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr *ngFor="let r of mappedDealerRows; let i = index">
-                                            <td>{{ i + 1 }}</td>
-                                            <td class="fw-medium">{{ r.code }}</td>
-                                            <td>{{ mappedDealersLoading && !r.name ? 'Loading…' : (r.name || '-') }}</td>
-                                            <td class="text-center">
-                                                <span class="badge bg-success-subtle text-success" *ngIf="r.code === workingDealer">Working</span>
-                                                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" *ngIf="r.code !== workingDealer"
-                                                    (click)="useWorkingDealer(r.code)">Use</button>
-                                            </td>
-                                        </tr>
-                                        <tr *ngIf="!mappedDealerRows.length"><td colspan="4" class="text-center text-muted">No dealer matches.</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                        <div class="tb-md-foot">
-                            <span class="small text-muted">{{ mappedDealerRows.length }} of {{ profileCodes.length }} dealers · working as <b>{{ workingDealer }}</b></span>
-                            <button type="button" class="btn btn-light btn-sm border" (click)="closeMappedDealers()">Close</button>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
 </header>
+
+<ng-template #mappedDealersDialog let-mappingModal>
+    <div class="tb-md-dialog">
+        <div class="tb-md-head">
+            <h6 class="mb-0"><i class="ri-store-2-line me-1"></i>Mapping ({{ mappedDealerBadgeCount }})</h6>
+            <button type="button" class="btn-close btn-close-white" (click)="mappingModal.dismiss()" aria-label="Close"></button>
+        </div>
+        <div class="tb-md-body">
+            <input type="text" class="form-control form-control-sm mb-2" [placeholder]="isBgEmployeeLogin ? 'Search employee, designation, dealer code or name...' : 'Search dealer code or name...'"
+                [ngModel]="mappedDealerSearch" (ngModelChange)="updateMappedDealerSearch($event)">
+            <div class="text-danger small mb-2" *ngIf="mappedDealersError">{{ mappedDealersError }}</div>
+            <select class="form-select form-select-sm mb-2"
+                *ngIf="isBgEmployeeLogin && mappedHierarchyLoaded && mappedCommandoOptions.length"
+                [ngModel]="selectedCommandoEmployeeId" (ngModelChange)="updateSelectedCommando($event)">
+                <option value="">All Commandos</option>
+                <option *ngFor="let employee of mappedCommandoOptions" [value]="employee.employeeId">
+                    {{ employee.employeeName }}
+                </option>
+            </select>
+            <div class="tb-md-table-wrap" *ngIf="isBgEmployeeLogin && !mappedHierarchyLoaded">
+                <div class="small text-muted py-2">
+                    {{ mappedDealersLoading ? 'Loading reporting team; showing your assigned dealers meanwhile.' : 'Showing dealers assigned to your login.' }}
+                </div>
+                <div class="tb-md-dealer" *ngFor="let r of mappedDealerRows">
+                    <span class="tb-md-dealer-code">{{ r.code }}</span>
+                    <span class="tb-md-dealer-name">{{ r.name || 'Dealer name unavailable' }}</span>
+                </div>
+                <div class="text-center text-muted py-3" *ngIf="!mappedDealerRows.length">No assigned dealers match.</div>
+            </div>
+            <div class="tb-md-table-wrap" *ngIf="isBgEmployeeLogin && mappedHierarchyLoaded">
+                <div class="text-center text-muted py-4" *ngIf="!mappedHierarchyRows.length">No employees or dealers match.</div>
+                <div class="tb-md-employee" *ngFor="let row of pagedMappedHierarchyRows; trackBy: trackMappedEmployee">
+                    <div class="tb-md-employee-head" [style.padding-left.px]="12 + row.employee.level * 16">
+                        <div>
+                            <strong>{{ row.employee.employeeName }}</strong>
+                            <span>{{ row.employee.designationName || row.employee.departmentName || 'BG Employee' }}</span>
+                        </div>
+                        <small>{{ row.employee.employeeCode }}<span *ngIf="row.employee.isCurrentEmployee"> · You</span></small>
+                    </div>
+                    <div class="tb-md-dealer" *ngFor="let dealer of row.dealers; trackBy: trackMappedDealer">
+                        <span class="tb-md-dealer-code">{{ dealer.dealerCode }}</span>
+                        <span class="tb-md-dealer-name">{{ dealer.dealerName }}</span>
+                    </div>
+                    <div class="tb-md-no-dealers" *ngIf="!row.dealers.length">No directly assigned dealers</div>
+                </div>
+            </div>
+            <div class="tb-md-pagination" *ngIf="isBgEmployeeLogin && mappedHierarchyLoaded && mappedHierarchyPageCount > 1">
+                <span>Page {{ mappedHierarchyPage }} of {{ mappedHierarchyPageCount }}</span>
+                <div>
+                    <button type="button" class="btn btn-light btn-sm border"
+                        [disabled]="mappedHierarchyPage <= 1"
+                        (click)="changeMappedHierarchyPage(mappedHierarchyPage - 1)">Previous</button>
+                    <button type="button" class="btn btn-light btn-sm border ms-1"
+                        [disabled]="mappedHierarchyPage >= mappedHierarchyPageCount"
+                        (click)="changeMappedHierarchyPage(mappedHierarchyPage + 1)">Next</button>
+                </div>
+            </div>
+            <div class="tb-md-table-wrap" *ngIf="!isBgEmployeeLogin">
+                <table class="table table-sm table-bordered table-hover mb-0 tb-md-table">
+                    <thead>
+                        <tr><th style="width:70px;">Sr No.</th><th style="width:130px;">Dealer Code</th><th>Dealer Name</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let r of mappedDealerRows; let i = index">
+                            <td>{{ i + 1 }}</td>
+                            <td class="fw-medium">{{ r.code }}</td>
+                            <td>{{ mappedDealersLoading && !r.name ? 'Loading…' : (r.name || '-') }}</td>
+                        </tr>
+                        <tr *ngIf="!mappedDealerRows.length"><td colspan="3" class="text-center text-muted">No dealer matches.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="tb-md-foot">
+            <span class="small text-muted" *ngIf="isBgEmployeeLogin && mappedHierarchyLoaded">{{ mappedHierarchyFilteredDealerCount }} shown · {{ mappedHierarchyDealerCount }} dealers · {{ mappedHierarchyRows.length }} employees</span>
+            <span class="small text-muted" *ngIf="isBgEmployeeLogin && !mappedHierarchyLoaded">{{ mappedDealerRows.length }} of {{ mappedDealerBadgeCount }} assigned dealers</span>
+            <span class="small text-muted" *ngIf="!isBgEmployeeLogin">{{ mappedDealerRows.length }} of {{ profileCodes.length }} dealers</span>
+            <button type="button" class="btn btn-light btn-sm border" (click)="mappingModal.dismiss()">Close</button>
+        </div>
+    </div>
+</ng-template>
 
 @if (supportTicketToasts.length) {
   <div class="support-ticket-toast-stack" role="region" aria-label="New support ticket updates">

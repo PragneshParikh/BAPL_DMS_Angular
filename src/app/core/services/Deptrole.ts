@@ -17,6 +17,10 @@ export class RoleService {
     return this.http.get<RoleModel[]>(this.baseUrl);
   }
 
+  getMenuRightsRoles(): Observable<RoleModel[]> {
+    return this.http.get<RoleModel[]>(`${this.baseUrl}/menu-rights-roles`);
+  }
+
   getRolesByNames(names: string[]): Observable<RoleModel[]> {
     const params = new HttpParams().set('names', names.join(','));
     return this.http.get<RoleModel[]>(this.baseUrl, { params });

@@ -11,8 +11,9 @@ export class DepartmentService {
 
   constructor(private http: HttpClient) {}
 
-  get(): Observable<DepartmentModel[]> {
-    return this.http.get<DepartmentModel[]>(this.baseUrl);
+  get(bgEmployeeOnly = false): Observable<DepartmentModel[]> {
+    const params = bgEmployeeOnly ? { bgEmployeeOnly: true } : undefined;
+    return this.http.get<DepartmentModel[]>(this.baseUrl, { params });
   }
 
   create(department: DepartmentModel): Observable<any> {

@@ -128,8 +128,25 @@
 
       <tbody>
 
+        <!-- LOADING -->
+        <tr *ngIf="isLoading">
+          <td colspan="18">
+            <div class="emp-loading-panel" role="status" aria-live="polite">
+              <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+              <span>Loading employee data...</span>
+            </div>
+          </td>
+        </tr>
+
+        <!-- LOAD ERROR -->
+        <tr *ngIf="!isLoading && loadError">
+          <td colspan="18" class="text-center text-danger emp-load-message">
+            Unable to load employee data. Please try again.
+          </td>
+        </tr>
+
         <!-- NO DATA -->
-        <tr *ngIf="filteredList.length === 0">
+        <tr *ngIf="!isLoading && !loadError && filteredList.length === 0">
           <td colspan="18" class="text-center text-muted">
             No Employee Data Found
           </td>

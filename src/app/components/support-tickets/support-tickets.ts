@@ -225,7 +225,7 @@ export class SupportTickets implements OnInit, OnDestroy {
   }
 
   get canCreateTicket(): boolean {
-    return !this.isAdmin && !this.isEmployee && !!this.lookup?.dealer;
+    return !this.isAdmin && !!this.lookup?.dealer;
   }
 
   get ticketColumnCount(): number {

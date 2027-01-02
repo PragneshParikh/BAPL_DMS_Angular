@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { Observable, throwError, timeout } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { EmployeeMasterService } from './employee-master';
@@ -64,6 +64,12 @@ export class BgemployeeMasterService {
 
   getEmployeeListView(): Observable<any[]> {
     return this.http.get<any[]>(`${this.baseUrl}/list`);
+  }
+
+  getMyReportingHierarchy(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.baseUrl}/my-reporting-hierarchy`).pipe(
+      timeout({ first: 30000 })
+    );
   }
 
   // =========================================

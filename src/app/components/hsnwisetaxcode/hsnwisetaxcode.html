@@ -347,6 +347,13 @@
 
                     </button>
 
+                    <button type="button" class="btn btn-success btn-sm"
+                        *ngIf="canDownload"
+                        (click)="downloadExcel()"
+                        [disabled]="!(filteredData.length || griddata.length)">
+                        <i class="ri-file-excel-2-line"></i> Download Excel
+                    </button>
+
 
                     <!-- Hidden Excel File Input -->
                     <input
@@ -369,6 +376,11 @@
                         <i class="ri-search-line search-icon"></i>
 
                     </div>
+
+                    <button type="button" class="btn btn-primary btn-sm"
+                        (click)="resetFilters(undefined)">
+                        Reset
+                    </button>
 
                 </div>
 

@@ -60,7 +60,9 @@ interface ViewGroup extends RoleMenuGroup {
 export class RoleMenuRights implements OnInit {
   tab: 'rights' | 'menus' = 'rights';
   roles: RoleModel[] = [];
+  rightsRoles: RoleModel[] = [];
   selectedRoleId = '';
+  private previousSelectedRoleId = '';
   copyFromRoleId = '';
 
   // 27.11.2026 employee-wise rights: employees of the selected role (BG Employee Master)
@@ -74,6 +76,7 @@ export class RoleMenuRights implements OnInit {
 
   bgDesignations: DesignationModel[] = [];
   selectedDesignationId: number | null = null;
+  private previousSelectedDesignationId: number | null = null;
   designationHasOwnRights = false;
   designationTableReady = true;
 
@@ -106,7 +109,7 @@ export class RoleMenuRights implements OnInit {
 
   search = '';
   moduleFilter: ModuleFilter = 'all';
-  assignedOnly = false;
+  assignedOnly = true;
   readonly moduleOptions: { key: ModuleFilter; label: string }[] = [
     { key: 'all', label: 'All' },
     { key: 'showroom', label: 'ShowRoom' },
@@ -180,6 +183,15 @@ export class RoleMenuRights implements OnInit {
         this.toastError('Failed to load roles.');
       }
     });
+    this.roleService.getMenuRightsRoles().subscribe({
+      next: roles => {
+        this.rightsRoles = (roles || []).slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      },
+      error: err => {
+        console.error(err);
+        this.toastError('Failed to load Role Menu Rights roles.');
+      }
+    });
     this.rightsService.getDesignations().subscribe({
       next: designations => {
         this.bgDesignations = (designations || [])
@@ -197,11 +209,14 @@ export class RoleMenuRights implements OnInit {
   // ---------------------------------------------------------------- loading
   onRoleChange(): void {
     if (this.isDirty && !confirm('You have unsaved changes. Discard them?')) {
+      this.selectedRoleId = this.previousSelectedRoleId;
       return;
     }
+    this.previousSelectedRoleId = this.selectedRoleId;
     this.copyFromRoleId = '';
     this.selectedEmployeeIds = [];
     this.selectedDesignationId = null;
+    this.previousSelectedDesignationId = null;
     this.designationHasOwnRights = false;
     this.employeeHasOwnRights = false;
     this.employeeUsesDesignationRights = false;
@@ -217,7 +232,11 @@ export class RoleMenuRights implements OnInit {
   }
 
   onDesignationChange(): void {
-    if (this.isDirty && !confirm('You have unsaved changes. Discard them?')) return;
+    if (this.isDirty && !confirm('You have unsaved changes. Discard them?')) {
+      this.selectedDesignationId = this.previousSelectedDesignationId;
+      return;
+    }
+    this.previousSelectedDesignationId = this.selectedDesignationId;
     this.selectedEmployeeIds = [];
     this.employeeSearch = '';
     this.designationHasOwnRights = false;

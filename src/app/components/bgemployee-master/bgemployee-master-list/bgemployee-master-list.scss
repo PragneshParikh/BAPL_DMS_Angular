@@ -442,3 +442,17 @@
   input:focus-visible + .emp-knob { outline: 2px solid #405189; outline-offset: 2px; }
 }
 .emp-status-text { font-size: .7rem; font-weight: 600; color: #f06548; &.on { color: #0ab39c; } }
+
+.emp-loading-panel {
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.emp-load-message {
+  height: 120px;
+}

@@ -140,6 +140,7 @@ export class RepairBill implements OnInit {
   jobNo: string;
   registerNo: string;
   chassisNo: string;
+  jobTypeFilter: string = '';
 
   //insurance popup
   showInsurancePopup = false;
@@ -617,10 +618,15 @@ const b2bRows = (b2b || []).map((row) => ({
   jobsource: row.jobSource
 }));
 
-this.jobCardList = [
+const combinedJobCards = [
   ...Array.from(uniqueJobCards.values()),
   ...b2bRows
-].sort((a, b) => new Date(b.jobDate || b.jobCardHeader?.jobinDate).getTime()
+];
+this.jobCardList = (this.jobTypeFilter && this.jobTypeFilter !== 'All'
+  ? combinedJobCards.filter((item: any) =>
+      String(item.recordType || '').trim().toUpperCase() === this.jobTypeFilter.toUpperCase())
+  : combinedJobCards
+).sort((a, b) => new Date(b.jobDate || b.jobCardHeader?.jobinDate).getTime()
   - new Date(a.jobDate || a.jobCardHeader?.jobinDate).getTime());
 
       },

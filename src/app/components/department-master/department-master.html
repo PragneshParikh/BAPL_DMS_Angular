@@ -28,6 +28,18 @@
                 [(ngModel)]="formData.abbreviation" name="abbreviation">
             </div>
 
+            <!-- BG Employee applicability -->
+            <div class="col-md-4">
+              <label>Available for BG Employees</label><br>
+              <div class="form-check form-switch mt-1">
+                <input class="form-check-input" type="checkbox"
+                  [(ngModel)]="formData.isBgEmployeeApplicable" name="isBgEmployeeApplicable">
+                <label class="form-check-label">
+                  {{ formData.isBgEmployeeApplicable ? 'Yes' : 'No' }}
+                </label>
+              </div>
+            </div>
+
             <!-- Active -->
             <div class="col-md-4">
               <label>Active</label><br>

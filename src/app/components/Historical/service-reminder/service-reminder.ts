@@ -90,7 +90,9 @@ export class ServiceReminder implements OnInit, OnDestroy {
     try {
       const dealer = this.isAdmin ? this.dealerCode : '';
       const request = this.isOld
-        ? this.api.getOld(this.fromDate, this.toDate, dealer, this.page, this.pageSize, this.selectedChassisNo)
+        ? this.api.getOld(
+          this.fromDate, this.toDate, dealer, this.page, this.pageSize, this.selectedChassisNo, this.status
+        )
         : this.api.getNew(
           this.fromDate, this.toDate, dealer, this.page, this.pageSize, this.newChassisNo.trim(), this.status
         );
@@ -149,7 +151,7 @@ export class ServiceReminder implements OnInit, OnDestroy {
       toDate: this.toDate,
       dealerCode: this.isAdmin ? this.dealerCode : '',
       chassisNo: this.isOld ? this.selectedChassisNo : this.newChassisNo.trim(),
-      status: this.isOld ? '' : this.status
+      status: this.status
     };
 
     this.exporting = true;
@@ -162,7 +164,10 @@ export class ServiceReminder implements OnInit, OnDestroy {
 
       while (hasMore) {
         const request = this.isOld
-          ? this.api.getOld(filters.fromDate, filters.toDate, filters.dealerCode, exportPage, 200, filters.chassisNo)
+          ? this.api.getOld(
+            filters.fromDate, filters.toDate, filters.dealerCode, exportPage, 200,
+            filters.chassisNo, filters.status
+          )
           : this.api.getNew(
             filters.fromDate, filters.toDate, filters.dealerCode, exportPage, 200, filters.chassisNo, filters.status
           );

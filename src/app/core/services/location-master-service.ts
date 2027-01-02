@@ -26,13 +26,13 @@ export class LocationMasterService {
 
   getLocationByDealerCode(dealerCode: string): Observable<any> {
     return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationByDealerCode/${dealerCode}`)
-      .pipe(map(response => this.scopeLocationResponse(response)));
+      .pipe(map(response => this.scopeLocationResponse(response, false)));
   }
 
 
   getAllLocationByDealerCode(dealerCode: string): Observable<any> {
     return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetAllLocationByDealerCode/${dealerCode}`)
-      .pipe(map(response => this.scopeLocationResponse(response)));
+      .pipe(map(response => this.scopeLocationResponse(response, false)));
   }
   
   getLocationDropdownByDealerCode(dealerCode: string | null): Observable<any> {
@@ -41,17 +41,17 @@ export class LocationMasterService {
       params = params.set('dealerCode', dealerCode);
     }
     return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationDropdownByDealerCode`, { params })
-      .pipe(map(response => this.scopeLocationResponse(response)));
+      .pipe(map(response => this.scopeLocationResponse(response, false)));
   }
 
   getLocationByDealerCodeAndAreaId(dealerCode: string, areaId: number): Observable<any> {
     return this.httpClient.get<any>(`${this.baseUrl}/LocationMaster/GetLocationByDealerByAreaId?dealerCode=${dealerCode}&areaId=${areaId}`)
-      .pipe(map(response => this.scopeLocationResponse(response)));
+      .pipe(map(response => this.scopeLocationResponse(response, false)));
   }
 
   getLocationList(dealerCode: string): Observable<any> {
     return this.httpClient.get(`${this.baseUrl}/LocationMaster/GetLocationTypeWiseNameByDealerCode?dealerCode=${dealerCode}`)
-      .pipe(map(response => this.scopeLocationResponse(response)));
+      .pipe(map(response => this.scopeLocationResponse(response, false)));
   }
 
   GetDealerPrimaryLocationByAreaId(areaId: number, locCode: string, dealerCode?: string): Observable<any> {
@@ -106,7 +106,7 @@ getDetail(id: number): Observable<LocationDetailModel> {
   return this.httpClient.post<any>(`${this.baseUrl}/LocationMaster/ImportLocationMasterExcel`, formData);
 }
 
-    private scopeLocationResponse(response: any): any {
+    private scopeLocationResponse(response: any, enforceDealer = true): any {
       const role = (this.storage.getRole() || '').toLowerCase().replace(/[\s_-]/g, '');
       if (role === 'admin' || role === 'superadmin') {
         return response;
@@ -126,7 +126,7 @@ getDetail(id: number): Observable<LocationDetailModel> {
           row?.loccode ?? row?.Loccode ?? row?.locCode ?? row?.locationCode ?? row?.LocationCode ?? ''
         ).trim().toLowerCase();
 
-        const dealerMatches = !dealerCode || rowDealer === dealerCode;
+        const dealerMatches = !enforceDealer || !dealerCode || rowDealer === dealerCode;
         const locationMatches = !locationCode || rowLocation === locationCode;
         return dealerMatches && locationMatches;
       });

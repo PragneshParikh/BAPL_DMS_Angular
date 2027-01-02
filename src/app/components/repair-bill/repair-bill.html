@@ -916,6 +916,16 @@
                         <input type="text" class="form-control form-control-sm" [(ngModel)]="chassisNo">
                     </div>
 
+                    <div class="col-md-2">
+                        <label>Job Type</label>
+                        <select class="form-select form-select-sm" [(ngModel)]="jobTypeFilter">
+                            <option value="">Please select</option>
+                            <option value="All">All</option>
+                            <option value="B2B">B2B</option>
+                            <option value="B2C">B2C</option>
+                        </select>
+                    </div>
+
                     <!-- <div class="col-md-2">
 
                         <label class="form-label d-block">

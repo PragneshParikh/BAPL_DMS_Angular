@@ -71,6 +71,11 @@ export class AuthGuard {
         }
 
         const normalizedRole = role.replace(/[^a-z]/g, '');
+        if (requestedPath === '/support/tickets' &&
+            (normalizedRole === 'dealer' || this.storageService.isDealerEmployeeLogin())) {
+            return true;
+        }
+
         if (requestedPath === '/role-menu-rights' && normalizedRole !== 'superadmin') {
             this.router.navigate(['/']);
             return false;
