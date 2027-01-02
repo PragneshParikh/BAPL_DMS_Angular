@@ -59,6 +59,13 @@ export class JobCardAddForm {
   /** 30.12.2026 B2B job card: Priority (B2B Priority Master) is required in place of Service Type */
   selectedPriority: any = '';
   priorityList: { id: number; priorityName: string }[] = [];
+  /** 02.01.2027 stored priority -> name shown in the select ("High", or an old Id such as "1" -> its name) */
+  priorityNameOf(v: any): string {
+    const s = String(v ?? '').trim();
+    if (!s) return '';
+    const byId = /^\d+$/.test(s) ? this.priorityList.find(p => p.id === Number(s)) : undefined;
+    return byId ? byId.priorityName : s;
+  }
   private loadPriorities(): void {
     this.http.get<any[]>(`${environment.apiUrl}/job-category/b2b-priority`).subscribe({
       next: rows => this.priorityList = (rows || [])
@@ -2673,8 +2680,8 @@ onChassisInputEnter(event: Event) {
     }
 
     // 25.11.2026 Photos tab: at least one photo for a new job card (and for an edited one that has none yet)
-    // 28.12.2026 not required on the B2C job card any more (Photos section hidden)
-    if (false && this.pendingPhotos.length === 0 && this.savedPhotos.length === 0 && !this.isEditMode) {
+    // 28.12.2026 not required on the B2C job card (Photos section hidden); 02.01.2027 B2B: required again
+    if (this.isB2B && this.pendingPhotos.length === 0 && this.savedPhotos.length === 0 && !this.isEditMode) {
       this.photoError = 'At least one photo is required.';
       this.isOpen.photos = true;
       Swal.fire({ icon: 'warning', title: 'Validation', text: 'Please attach at least one photo (Photos tab).', width: '300px' });
@@ -2790,7 +2797,7 @@ onChassisInputEnter(event: Event) {
       vehiclekms: Number(this.vehicleKms) || 0,
       servicehead: this.selectedServiceHead ? Number(this.selectedServiceHead) : null,
       servicetype: !this.isB2B && this.selectedServiceType ? Number(this.selectedServiceType) : null,
-      priority: this.isB2B && this.selectedPriority ? Number(this.selectedPriority) : null,   // 30.12.2026
+      priority: this.isB2B && this.selectedPriority ? String(this.selectedPriority) : null,   // 02.01.2027 priority NAME (column is nvarchar)
       serviceloc: this.selectedLocation || "",
       couponno: this.couponNo,
       inwardType: this.isB2B ? 'B2B' : this.inwardType,
@@ -2986,7 +2993,7 @@ onChassisInputEnter(event: Event) {
     this.selectedJobtype = data.jobCardHeader.jobtype;
     this.selectedServiceHead = data.jobCardHeader.servicehead;
     this.selectedServiceType = data.jobCardHeader.servicetype;
-    this.selectedPriority = data.jobCardHeader.priority ?? '';   // 30.12.2026 B2B
+    this.selectedPriority = this.priorityNameOf(data.jobCardHeader.priority);   // 02.01.2027 B2B: name (old rows may hold the Id)
     this.selectedJobSources = data.jobCardHeader.jobSource;
 
 

@@ -988,7 +988,7 @@
 
                                 <td>{{ i + 1 }}</td>
 
-                                <td>{{ item.recordType }}</td>
+                                <td>{{ item.category || item.recordType }}</td>
 
                                 <td>
                                     {{ item.recordType === 'B2B' ? item.jobNo : item.jobCardHeader?.jobNo }}

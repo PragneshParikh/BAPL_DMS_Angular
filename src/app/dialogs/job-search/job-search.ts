@@ -12,6 +12,9 @@ import { B2BJobcardService } from '../../components/b2b-jobcard/services/b2b-job
 import { B2BJobCardFilter, B2BJobCardListRow, B2BPaged } from '../../components/b2b-jobcard/models/b2b-jobcard.model';
 import { getDefaultDateRange } from '../../shared/date-range';
 
+/** 02.01.2027 false = job searches list DMS job cards only (no JobCardScanner B2B job cards) */
+const USE_JOBCARDSCANNER = false;
+
 @Component({
   selector: 'app-job-search',
   imports: [FormsModule, ReactiveFormsModule, CommonModule, NgbPaginationModule],
@@ -164,7 +167,8 @@ export class JobSearch {
         });
         return of([] as any[]);
       })),
-      b2b: forkJoin(b2bPages).pipe(catchError((err) => {
+      // 02.01.2027 only DMS job cards (B2C and B2B created in DMS) - JobCardScanner job cards are not listed any more
+      b2b: (USE_JOBCARDSCANNER ? forkJoin(b2bPages) : of([] as B2BPaged<B2BJobCardListRow>[])).pipe(catchError((err) => {
         console.error('Could not load B2B job cards for material transfer', err);
         this.toast.show('B2B job cards could not be loaded. B2C results are shown if available.', {
           classname: 'bg-danger text-white',
@@ -196,6 +200,7 @@ export class JobSearch {
             chasisNo: customer.chassisNo || header.chassisno,
             modelName: customer.modelName,
             recordType: 'B2C',
+            category: String(header.inwardType || 'B2C').toUpperCase(),   // 02.01.2027 B2C / B2B job card (DMS)
             canSelect: !repairBillStatus || repairBillStatus === 'performa created'
           };
         });
@@ -255,7 +260,7 @@ export class JobSearch {
   private filterByJobType(rows: any[], jobType: string): any[] {
     if (!jobType || jobType === 'All') return rows;
     return rows.filter(row => {
-      const recordType = String(row.recordType ?? row.jobCardType ?? row.jobType ?? '').trim().toUpperCase();
+      const recordType = String(row.category ?? row.recordType ?? row.jobCardType ?? row.jobType ?? '').trim().toUpperCase();
       return recordType === jobType.toUpperCase();
     });
   }

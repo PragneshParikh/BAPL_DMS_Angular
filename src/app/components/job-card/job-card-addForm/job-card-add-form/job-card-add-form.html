@@ -324,7 +324,7 @@
                 <select class="form-select form-select-sm" [(ngModel)]="selectedPriority"
                   [class.is-invalid]="showHeaderValidation && !selectedPriority">
                   <option value="">Select Priority</option>
-                  <option *ngFor="let p of priorityList" [value]="p.id">{{ p.priorityName }}</option>
+                  <option *ngFor="let p of priorityList" [value]="p.priorityName">{{ p.priorityName }}</option>
                 </select>
               </div>
               <div class="col-md-4" *ngIf="!isB2B">
@@ -872,8 +872,8 @@
       </div>
     </div>
 
-    <!-- ================= PHOTOS (25.11.2026) - 28.12.2026 hidden on the B2C job card and not required (B2B keeps it) ================= -->
-    <div class="section-card" *ngIf="false">
+    <!-- ================= PHOTOS (25.11.2026) - 28.12.2026 hidden on the B2C job card; 02.01.2027 shown again on the B2B job card ================= -->
+    <div class="section-card" *ngIf="isB2B">
       <div class="section-header" (click)="toggle('photos')">
         <h6 class="mb-0">Photos <span class="text-danger">*</span>
           <span class="badge bg-primary ms-1" *ngIf="pendingPhotos.length + savedPhotos.length">{{ pendingPhotos.length + savedPhotos.length }}</span></h6>

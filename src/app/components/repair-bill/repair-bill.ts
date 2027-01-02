@@ -28,6 +28,9 @@ import { DealerService } from '../../core/services/dealer-service';
 import { MaterialTransferService } from '../../core/services/material-transfer';
 import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { getDefaultDateRange } from '../../shared/date-range';
+/** 02.01.2027 false = job search lists DMS job cards only (no JobCardScanner B2B job cards) */
+const USE_JOBCARDSCANNER = false;
+
 @Component({
   selector: 'app-repair-bill',
   imports: [FormsModule, CommonModule, NgbDropdownModule],
@@ -546,14 +549,15 @@ export class RepairBill implements OnInit {
       });
       return of([] as any[]);
     })),
-    b2b: this.getAllB2BJobCards({
+    // 02.01.2027 only DMS job cards (B2C and B2B created in DMS) - JobCardScanner job cards are not listed any more
+    b2b: (!USE_JOBCARDSCANNER ? of([] as any[]) : this.getAllB2BJobCards({
       dealerCode,
       fromDate: this.searchModel.fromDate || null,
       toDate: this.searchModel.toDate || null,
       jobNo: this.jobNo || null,
       regNo: this.registerNo || null,
       chassisNo: this.chassisNo || null
-    }).pipe(catchError((err) => {
+    })).pipe(catchError((err) => {
       console.error('Could not load B2B job cards for repair bill', err);
       this.toaster.show('B2B job cards could not be loaded. B2C results are shown if available.', {
         classname: 'bg-danger text-light',
@@ -595,7 +599,8 @@ export class RepairBill implements OnInit {
     uniqueJobCards.set(jobNo, this.withPartyDetails({
       ...jobCard,
       location,
-      recordType: 'B2C'
+      recordType: 'B2C',
+      category: String(header.inwardType || 'B2C').toUpperCase()   // 02.01.2027 B2C / B2B job card (DMS)
     }));
   }
 
@@ -624,7 +629,7 @@ const combinedJobCards = [
 ];
 this.jobCardList = (this.jobTypeFilter && this.jobTypeFilter !== 'All'
   ? combinedJobCards.filter((item: any) =>
-      String(item.recordType || '').trim().toUpperCase() === this.jobTypeFilter.toUpperCase())
+      String(item.category || item.recordType || '').trim().toUpperCase() === this.jobTypeFilter.toUpperCase())
   : combinedJobCards
 ).sort((a, b) => new Date(b.jobDate || b.jobCardHeader?.jobinDate).getTime()
   - new Date(a.jobDate || a.jobCardHeader?.jobinDate).getTime());

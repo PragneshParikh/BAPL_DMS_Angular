@@ -236,7 +236,7 @@
                                                <td> {{ item.locationName }} </td>
                                                 <td>
                                                     <ng-container *ngIf="sourceType === 'material-transfer'; else jobTypeAndService">
-                                                        {{ item.recordType }}
+                                                        {{ item.category || item.recordType }}
                                                     </ng-container>
                                                     <ng-template #jobTypeAndService>
                                                         {{ item.jobType }}

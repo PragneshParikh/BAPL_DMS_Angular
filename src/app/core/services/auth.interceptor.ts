@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { MaintenanceService } from './maintenance.service';
 import { MenuAccessService } from './menu-access.service';
@@ -17,10 +18,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     if (token && isDmsApiRequest) {
         // 25.12.2026 X-Menu-Id = the page making the call (route data[0]); the API checks this page's action rights
         const menuId = inject(MenuAccessService).currentMenuId();
+        // 02.01.2027 X-Menu-Path = the page's URL path: the API also accepts the rights of a menu row with the same path
+        // (a sub-screen's page, or a page saved under another menu row) - e.g. dealer employees given pages on /employee-rights
+        const menuPath = menuId > 0 ? (inject(Router).url || '').split(/[?#]/)[0] : '';
         req = req.clone({
             setHeaders: {
                 Authorization: `Bearer ${token}`,
-                ...(menuId > 0 ? { 'X-Menu-Id': String(menuId) } : {})
+                ...(menuId > 0 ? { 'X-Menu-Id': String(menuId) } : {}),
+                ...(menuPath ? { 'X-Menu-Path': menuPath } : {})
             }
         });
     }
