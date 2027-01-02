@@ -578,7 +578,19 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
     this.historicalUnits = null;
     const month = this.monthRange;
     let pending = 5;
-    const done = () => { if (--pending === 0) { this.loading = false; this.lastUpdated = new Date(); } };
+    // 02.01.2027 the charts start only when the KPI figures are back: all 14 reports at once (for SuperAdmin over every
+    // dealer) overloaded the database and ran into timeouts
+    const seq = ++this.loadSeq;
+    const done = () => {
+      if (--pending !== 0) return;
+      this.loading = false; this.lastUpdated = new Date();
+      if (seq !== this.loadSeq) return;   // a newer load (dates / module changed) has taken over
+      this.loadTrend();
+      this.loadModels();
+      this.loadTopModels();
+      this.loadDealers();
+      this.loadType();
+    };
 
     this.report.getTotalSaleReportDealerWise({ fromDate: this.from, toDate: this.to })
       .pipe(catchError(() => { this.failed.sale = true; return of(null); }))
@@ -606,13 +618,8 @@ export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
       .subscribe(r => { this.modelStock = r; done(); });
     this.sales.historicalCount(this.from, this.to).pipe(catchError(() => of(null)))
       .subscribe(r => this.historicalUnits = r ? r.units : null);
-
-    this.loadTrend();
-    this.loadModels();
-    this.loadTopModels();
-    this.loadDealers();
-    this.loadType();
   }
+  private loadSeq = 0;
 
   loadTrend(): void {
     this.chartLoading.trend = true; this.chartFailed.trend = false;

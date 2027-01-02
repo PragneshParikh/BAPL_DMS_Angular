@@ -7,15 +7,15 @@ import Swal from 'sweetalert2';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { LoaderService } from '../../core/services/loader';
 import { Form22MasterService } from '../../core/services/form22masterservice';
-import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbPaginationModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 import { StorageService } from '../../core/services/storage';
 import { JobCardService } from '../../core/services/job-card-service';
 import { debug } from 'console';
 import { MenuAccessService } from '../../core/services/menu-access.service';
-import { SearchDebouncer } from '../../shared/search/table-search';
+import { SearchDebouncer, filterRows } from '../../shared/search/table-search';
 @Component({
   selector: 'app-labour-rate-master',
-  imports: [FormsModule, CommonModule, NgbTooltipModule],
+  imports: [FormsModule, CommonModule, NgbTooltipModule, NgbPaginationModule],
   templateUrl: './labour-rate-master.html',
   styleUrl: './labour-rate-master.scss',
 })
@@ -49,9 +49,21 @@ export class LabourRateMaster implements OnInit {
   pagedModelWiseLabourList: any[] = [];
   partWiseLabourList: any[] = [];
   pagedPartWiseLabourList: any[] = [];
+  // 02.01.2027 search runs on the loaded rows, over every column shown (the API searched only a few columns)
+  private allModelWise: any[] = [];
+  private allPartWise: any[] = [];
+  private readonly modelFields = ['labourCode', 'labourDescription', 'labourRate', 'oemModelName', 'cityTier', 'sgst', 'cgst', 'igst',
+    'hsnCode', 'jobTypeName', 'serviceHeadName', 'servicetypeName', 'createdDate', 'effectiveDate'];
+  private readonly partFields = ['labourCode', 'labourName', 'partCode', 'partDescription', 'oemModelName', 'cityTier', 'labourRate',
+    'labourHours', 'labourHrs', 'cgst', 'sgst', 'igst', 'jobTypeName', 'serviceHeadName', 'servicetypeName', 'createdDate',
+    'effectiveDate', 'dealerSearch', 'hsnCode'];
 
+  // 02.01.2027 own pagination per grid (model-wise / part-wise); before both shared one page count and the
+  // part-wise grid had no pager at all
   pageSize = 10;
-  currentPage = 1;
+  readonly pageSizes = [10, 25, 50, 100];
+  currentPage = 1;        // model-wise grid
+  partPage = 1;           // part-wise grid
   totalPages = 0;
 
   selectedJobtype: any = '';
@@ -70,7 +82,9 @@ export class LabourRateMaster implements OnInit {
     this.isSuperAdmin = this.storageService.getRole().toLowerCase() === 'superadmin';
 
     this.loadOemModels();
-    this.onSearch();
+    // 02.01.2027 load both lists once; the search then filters them on the page
+    this.loadModelWiseLabourRateList('');
+    this.loadPartWiseLabourRateList('');
     this.loadJobTypes();
   }
   // =========================
@@ -88,33 +102,38 @@ export class LabourRateMaster implements OnInit {
     });
   }
   onSearch(): void {
-    this.searchDebounce.run(() => {
-      this.currentPage = 1;
-      this.loadModelWiseLabourRateList(this.searchText);
-      this.loadPartWiseLabourRateList(this.searchText);
-    });
+    this.searchDebounce.run(() => this.applySearch());
   }
+
+  /** Filters both grids from the loaded rows: any column, case-insensitive, several words = all must match. */
+  applySearch(): void {
+    this.modelWiseLabourList = filterRows(this.allModelWise, this.searchText, this.modelFields);
+    this.partWiseLabourList = filterRows(this.allPartWise, this.searchText, this.partFields);
+    this.currentPage = 1;
+    this.partPage = 1;
+    this.refreshModelPage();
+    this.refreshPartPage();
+  }
+
+  get hasSearch(): boolean { return !!(this.searchText || '').trim(); }
+  // 02.01.2027 no Rate Type = all records of both grids; a Rate Type shows only that grid
+  get showModelGrid(): boolean { return !this.rateType || this.rateType === 'Modelwise Labour Rate'; }
+  get showPartGrid(): boolean { return !this.rateType || this.rateType === 'Partwise Labour Rate'; }
 
   resetFilters(): void {
     this.searchDebounce.cancel();
     this.rateType = '';
     this.searchText = '';
-    this.currentPage = 1;
-    this.loadModelWiseLabourRateList('');
-    this.loadPartWiseLabourRateList('');
+    this.applySearch();
   }
   loadModelWiseLabourRateList(searchText: string): void {
     this.loader.show();
 
-    this.LabourMasterService.getLabourMasterModelwiseListApi(searchText).subscribe({
+    this.LabourMasterService.getLabourMasterModelwiseListApi('').subscribe({
       next: (res: any) => {
         this.loader.hide();
-        this.modelWiseLabourList = res.data || res;
-        this.totalPages = Math.ceil(
-          this.modelWiseLabourList.length /
-          this.pageSize
-        );
-        this.setPage(1);
+        this.allModelWise = (res?.data || res || []) as any[];
+        this.applySearch();
       },
       error: (err) => {
         this.loader.hide();
@@ -131,15 +150,15 @@ export class LabourRateMaster implements OnInit {
   loadPartWiseLabourRateList(searchText: string): void {
     this.loader.show();
 
-    this.LabourMasterService.getLabourMasterPartwiseListApi(searchText).subscribe({
+    this.LabourMasterService.getLabourMasterPartwiseListApi('').subscribe({
       next: (res: any) => {
         this.loader.hide();
-        this.partWiseLabourList = res.data || res;
-        this.totalPages = Math.ceil(
-          this.partWiseLabourList.length /
-          this.pageSize
-        );
-        this.setPage(1);
+        // 02.01.2027 rows without a dealer (common rate for all dealers) are found by typing "null" or "dealer=null"
+        this.allPartWise = ((res?.data || res || []) as any[]).map(r => {
+          const dc = String(r?.dealerCode ?? '').trim();
+          return { ...r, dealerSearch: dc ? `${dc} dealer=${dc}` : 'null dealer=null' };
+        });
+        this.applySearch();
       },
       error: (err) => {
         this.loader.hide();
@@ -153,17 +172,40 @@ export class LabourRateMaster implements OnInit {
     });
   }
 
+  refreshModelPage(): void {
+    const list = this.modelWiseLabourList || [];
+    this.totalPages = Math.max(1, Math.ceil(list.length / this.pageSize));
+    if (this.currentPage > this.totalPages) this.currentPage = this.totalPages;
+    const start = (this.currentPage - 1) * this.pageSize;
+    this.pagedModelWiseLabourList = list.slice(start, start + this.pageSize);
+  }
+
+  refreshPartPage(): void {
+    const list = this.partWiseLabourList || [];
+    const pages = Math.max(1, Math.ceil(list.length / this.pageSize));
+    if (this.partPage > pages) this.partPage = pages;
+    const start = (this.partPage - 1) * this.pageSize;
+    this.pagedPartWiseLabourList = list.slice(start, start + this.pageSize);
+  }
+
+  onPageSizeChange(): void {
+    this.currentPage = 1;
+    this.partPage = 1;
+    this.refreshModelPage();
+    this.refreshPartPage();
+  }
+
+  /** "Showing 1-10 of 250" */
+  rangeText(page: number, total: number): string {
+    if (!total) return 'No records';
+    const from = (page - 1) * this.pageSize + 1;
+    return `Showing ${from}-${Math.min(page * this.pageSize, total)} of ${total}`;
+  }
+
+  /** kept for old callers */
   setPage(page: number): void {
-
-    if (page < 1 || page > this.totalPages) {
-      return;
-    }
     this.currentPage = page;
-    const start = (page - 1) * this.pageSize;
-    const end = start + this.pageSize;
-
-    this.pagedModelWiseLabourList = this.modelWiseLabourList.slice(start, end);
-    this.pagedPartWiseLabourList = this.partWiseLabourList.slice(start, end);
+    this.refreshModelPage();
   }
 
   openEditPopup(item: any): void {
@@ -429,7 +471,7 @@ export class LabourRateMaster implements OnInit {
     });
   }
 
-  sort(column: string) {
+  sort(column: string, grid?: 'model' | 'part') {
     if (this.sortColumn === column) {
       this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
     } else {
@@ -437,9 +479,9 @@ export class LabourRateMaster implements OnInit {
       this.sortDirection = 'asc';
     }
 
-    if (this.rateType === 'Modelwise Labour Rate') {
+    if ((grid ?? (this.rateType === 'Modelwise Labour Rate' ? 'model' : 'part')) === 'model') {
 
-      this.pagedModelWiseLabourList.sort((a, b) => {
+      [this.allModelWise, this.modelWiseLabourList].forEach(l => l.sort((a, b) => {
         let valueA = a[column] ?? '';
         let valueB = b[column] ?? '';
 
@@ -450,11 +492,11 @@ export class LabourRateMaster implements OnInit {
 
         const result = valueA > valueB ? 1 : valueA < valueB ? -1 : 0;
         return this.sortDirection === 'asc' ? result : -result;
-      });
+      }));
 
     } else {
 
-      this.pagedPartWiseLabourList.sort((a, b) => {
+      [this.allPartWise, this.partWiseLabourList].forEach(l => l.sort((a, b) => {
         let valueA = a[column] ?? '';
         let valueB = b[column] ?? '';
 
@@ -465,23 +507,17 @@ export class LabourRateMaster implements OnInit {
 
         const result = valueA > valueB ? 1 : valueA < valueB ? -1 : 0;
         return this.sortDirection === 'asc' ? result : -result;
-      });
+      }));
 
     }
 
     this.refreshTable();
   }
 
+  /** 02.01.2027 sorting applies to the whole list, then the current page is shown again */
   refreshTable() {
-
-    if (!Array.isArray(this.pagedModelWiseLabourList)) {
-      this.pagedModelWiseLabourList = [];
-    }
-
-    const start = (this.page - 1) * this.pageSize;
-    const end = start + this.pageSize;
-
-    this.pagedData = this.pagedModelWiseLabourList.slice(start, end);
+    this.refreshModelPage();
+    this.refreshPartPage();
   }
   downloadExcel(): void {
     if (!this.rateType) {

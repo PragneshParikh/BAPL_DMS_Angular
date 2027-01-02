@@ -40,7 +40,11 @@
         <!-- MODELWISE GRID -->
         <!-- ===================================== -->
 
-        <div class="card mt-3" *ngIf="rateType === 'Modelwise Labour Rate' && modelWiseLabourList.length > 0">
+        <!-- 02.01.2027 without a Rate Type, a search shows the matches of both grids -->
+        <div class="alert alert-warning small mt-3 mb-0" *ngIf="hasSearch && (!showModelGrid || modelWiseLabourList.length === 0) && (!showPartGrid || partWiseLabourList.length === 0)">
+            No labour rate found for "{{ searchText }}".</div>
+
+        <div class="card mt-3" *ngIf="showModelGrid && modelWiseLabourList.length > 0">
             <div class="card-header">
                 <h5 class="mb-0"> Modelwise Labour Rate Details</h5>
             </div>
@@ -50,21 +54,21 @@
                         <thead class="table-light">
                             <tr>
                                 <th>Sr No.</th>
-                                <th class="sort" (click)="sort('labourCode')">Labour Code</th>
-                                <th class="sort" (click)="sort('labourDescription')">Labour Description</th>
-                                <th class="sort" (click)="sort('labourRate')">Labour Rate</th>
-                                <th class="sort" (click)="sort('oemModelName')">OemModel Name</th>
+                                <th class="sort" (click)="sort('labourCode', 'model')">Labour Code</th>
+                                <th class="sort" (click)="sort('labourDescription', 'model')">Labour Description</th>
+                                <th class="sort" (click)="sort('labourRate', 'model')">Labour Rate</th>
+                                <th class="sort" (click)="sort('oemModelName', 'model')">OemModel Name</th>
                                 <th>City Tier</th>
                                 <th>SGST</th>
                                 <th>CGST</th>
                                 <th>IGST</th>
-                                <th class="sort" (click)="sort('hsnCode')">HSN Code</th>
+                                <th class="sort" (click)="sort('hsnCode', 'model')">HSN Code</th>
                                 <th>Job Type</th>
                                 <th>Service Head</th>
                                 <th>Service Type</th>
-                                <th class="sort" (click)="sort('createdDate')">Created Date</th>
-                                <th class="sort" (click)="sort('effectiveDate')">Effective Date</th>
-                                <th class="sort" (click)="sort('isLabourRateActive')">Status</th>
+                                <th class="sort" (click)="sort('createdDate', 'model')">Created Date</th>
+                                <th class="sort" (click)="sort('effectiveDate', 'model')">Effective Date</th>
+                                <th class="sort" (click)="sort('isLabourRateActive', 'model')">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -93,20 +97,18 @@
                         </tbody>
                     </table>
                 </div>
-                <!-- Pagination -->
-                <div class="d-flex justify-content-end mt-3">
-                    <ul class="pagination pagination-sm">
-                        <li class="page-item" [class.disabled]="currentPage === 1">
-                            <a class="page-link" (click)="setPage(currentPage - 1)"> Previous </a>
-                        </li>
-                        <li class="page-item" *ngFor=" let page of [].constructor(totalPages); let i = index"
-                            [class.active]="currentPage === i + 1">
-                            <a class="page-link" (click)="setPage(i + 1)"> {{i + 1}} </a>
-                        </li>
-                        <li class="page-item" [class.disabled]="currentPage === totalPages">
-                            <a class="page-link" (click)="setPage(currentPage + 1)">Next </a>
-                        </li>
-                    </ul>
+                <!-- 02.01.2027 Pagination -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                    <div class="d-flex align-items-center gap-2 small text-muted">
+                        <span>Rows</span>
+                        <select class="form-select form-select-sm" style="width:auto" [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()">
+                            <option *ngFor="let s of pageSizes" [ngValue]="s">{{ s }}</option>
+                        </select>
+                        <span>{{ rangeText(currentPage, modelWiseLabourList.length) }}</span>
+                    </div>
+                    <ngb-pagination [collectionSize]="modelWiseLabourList.length" [(page)]="currentPage" [pageSize]="pageSize"
+                        [maxSize]="5" [rotate]="true" [boundaryLinks]="true" size="sm" (pageChange)="refreshModelPage()">
+                    </ngb-pagination>
                 </div>
             </div>
         </div>
@@ -115,7 +117,7 @@
         <!-- PARTWISE GRID -->
         <!-- ===================================== -->
 
-        <div class="card mt-3" *ngIf="rateType === 'Partwise Labour Rate' && partWiseLabourList.length > 0">
+        <div class="card mt-3" *ngIf="showPartGrid && partWiseLabourList.length > 0">
             <div class="card-header">
                 <h5 class="mb-0"> Partwise Labour Rate Details</h5>
             </div>
@@ -125,31 +127,31 @@
                         <thead class="table-light">
                             <tr>
                                 <th>Sr No.</th>
-                                <th class="sort" (click)="sort('labourCode')">Labour Code</th>
-                                <th class="sort" (click)="sort('labourName')">Labour Name</th>
-                                <th class="sort" (click)="sort('partCode')">Part Code</th>
-                                <th class="sort" (click)="sort('partDescription')">Part Description</th>
-                                <th class="sort" (click)="sort('oemModelName')">Model Name</th>
+                                <th class="sort" (click)="sort('labourCode', 'part')">Labour Code</th>
+                                <th class="sort" (click)="sort('labourName', 'part')">Labour Name</th>
+                                <th class="sort" (click)="sort('partCode', 'part')">Part Code</th>
+                                <th class="sort" (click)="sort('partDescription', 'part')">Part Description</th>
+                                <th class="sort" (click)="sort('oemModelName', 'part')">Model Name</th>
                                 <th>City Tier</th>
-                                <th class="sort" (click)="sort('labourRate')">Labour Rate</th>
-                                <th class="sort" (click)="sort('labourHrs')">Labour Hrs</th>
+                                <th class="sort" (click)="sort('labourRate', 'part')">Labour Rate</th>
+                                <th class="sort" (click)="sort('labourHrs', 'part')">Labour Hrs</th>
                                 <th>CGST</th>
                                 <th>SGST</th>
                                 <th>IGST</th>
                                 <th>Job Type</th>
                                 <th>Service Head</th>
                                 <th>Service Type</th>
-                                <th class="sort" (click)="sort('createdDate')">Created Date</th>
-                                <th class="sort" (click)="sort('effectiveDate')">Effective Date</th>
-                                <th class="sort" (click)="sort('dealerCode')">Dealer Code</th>
-                                <th class="sort" (click)="sort('hsnCode')">HSN Code</th>
-                                <th class="sort" (click)="sort('isActive')">Status</th>
+                                <th class="sort" (click)="sort('createdDate', 'part')">Created Date</th>
+                                <th class="sort" (click)="sort('effectiveDate', 'part')">Effective Date</th>
+                                <th class="sort" (click)="sort('dealerCode', 'part')">Dealer Code</th>
+                                <th class="sort" (click)="sort('hsnCode', 'part')">HSN Code</th>
+                                <th class="sort" (click)="sort('isActive', 'part')">Status</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr *ngFor="let item of pagedPartWiseLabourList; let i = index"
                                 (click)="openPartwiseEditPopup(item)" style="cursor:pointer;">
-                                <td> {{((currentPage - 1) * pageSize)+ i + 1}}</td>
+                                <td> {{((partPage - 1) * pageSize)+ i + 1}}</td>
                                 <td>{{item.labourCode}}</td>
                                 <td>{{item.labourName}}</td>
                                 <td>{{item.partCode}}</td>
@@ -157,7 +159,7 @@
                                 <td>{{item.oemModelName}}</td>
                                 <td>{{item.cityTier}}</td>
                                 <td>{{item.labourRate}}</td>
-                                <td>{{item.labourHrs}}</td>
+                                <td>{{item.labourHours ?? item.labourHrs}}</td>
                                 <td>{{item.cgst}}</td>
                                 <td>{{item.sgst}}</td>
                                 <td>{{item.igst}}</td>
@@ -166,7 +168,7 @@
                                 <td>{{item.servicetypeName}}</td>
                                 <td>{{item.createdDate | date:'dd-MM-yyyy hh:mm a'}}</td>
                                 <td>{{item.effectiveDate | date:'dd-MM-yyyy hh:mm a'}}</td>
-                                <td>{{item.dealerCode}}</td>
+                                <td>{{ item.dealerCode || 'NULL' }}</td>
                                 <td>{{item.hsnCode}}</td>
                                 <td>
                                     <span class="badge bg-success" *ngIf="item.isActive">Active </span>
@@ -175,6 +177,19 @@
                             </tr>
                         </tbody>
                     </table>
+                </div>
+                <!-- 02.01.2027 Pagination -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                    <div class="d-flex align-items-center gap-2 small text-muted">
+                        <span>Rows</span>
+                        <select class="form-select form-select-sm" style="width:auto" [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()">
+                            <option *ngFor="let s of pageSizes" [ngValue]="s">{{ s }}</option>
+                        </select>
+                        <span>{{ rangeText(partPage, partWiseLabourList.length) }}</span>
+                    </div>
+                    <ngb-pagination [collectionSize]="partWiseLabourList.length" [(page)]="partPage" [pageSize]="pageSize"
+                        [maxSize]="5" [rotate]="true" [boundaryLinks]="true" size="sm" (pageChange)="refreshPartPage()">
+                    </ngb-pagination>
                 </div>
             </div>
         </div>

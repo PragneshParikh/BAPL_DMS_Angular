@@ -151,8 +151,10 @@ export class JobCardService {
     return this.httpClient.get<any[]>(`${this.baseUrl}/JobCard/GetMaterialedJobCardList/${jobId}/${dealerCode}`)
   }
 
-  getJobNo(dealerCode: string): Observable<any> {
-    return this.httpClient.get(`${this.baseUrl}/JobCard/GetNextJobNo/${dealerCode}`);
+  /** 02.01.2027 next Job No. for the dealer's Job Prefix (each prefix starts at 1) */
+  getJobNo(dealerCode: string, jobPrefix?: string | null): Observable<any> {
+    const q = jobPrefix ? `?jobPrefix=${encodeURIComponent(jobPrefix)}` : '';
+    return this.httpClient.get(`${this.baseUrl}/JobCard/GetNextJobNo/${dealerCode}${q}`);
   }
 
   getInspectedChassisListDropDown(dealerCode: string): Observable<any> {

@@ -12,6 +12,8 @@ export interface DeEmployee {
 }
 export interface DePage {
   subMenuId: number; menuName: string; pathName?: string | null; moduleName?: string | null;
+  /** 02.01.2027 sub-page of this page (3rd level) - shown indented under it, like /role-menu-rights */
+  parentSubMenuId?: number | null;
   /** actions the dealer has on this page - the most he can give */
   allowed: number;
   permission: number;

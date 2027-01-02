@@ -71,3 +71,9 @@ $brand: var(--vz-primary, #405189);
 
 .er-switch { display: inline-flex; align-items: center; gap: .4rem; padding-left: 2.5em; white-space: nowrap;
   .form-check-input { cursor: pointer; } .form-check-label { font-size: .8125rem; font-weight: 500; cursor: pointer; } }
+
+/* 02.01.2027 sub-pages nested under their page, like /role-menu-rights */
+tr:not(.er-sub) > .er-page > .er-page-name { font-weight: 600; }
+.er-sub-ico { color: #9aa3b5; margin-right: 4px; }
+.er-fold { cursor: pointer; color: #405189; margin-right: 2px; }
+.er-sub-path { padding-left: 20px; }

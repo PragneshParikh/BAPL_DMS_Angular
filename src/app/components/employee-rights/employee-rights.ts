@@ -121,14 +121,39 @@ export class EmployeeRights implements OnInit {
     });
   }
   private pages(): DePage[] { return this.groups.flatMap(g => g.subMenus); }
-  visiblePages(g: ViewGroup): DePage[] {
+  /** page passes the module filter / search / Assigned only */
+  private matches(p: DePage, g: ViewGroup): boolean {
     const q = this.pageSearch.trim().toLowerCase();
     const mf = this.moduleFilter;
-    return g.subMenus.filter(p => (!mf || this.modKey(p.moduleName) === mf)
+    const parent = p.parentSubMenuId ? g.subMenus.find(x => x.subMenuId === p.parentSubMenuId) : undefined;
+    return (!mf || this.modKey(p.moduleName) === mf)
       && (!this.assignedOnly || this.isAssigned(p))
-      && (!q || p.menuName.toLowerCase().includes(q) || (p.pathName || '').toLowerCase().includes(q) || this.modLabel(p.moduleName).toLowerCase().includes(q)));
+      && (!q || `${p.menuName} ${p.pathName || ''} ${parent?.menuName || ''} ${this.modLabel(p.moduleName)}`.toLowerCase().includes(q));
   }
-  get visibleGroups(): ViewGroup[] { return this.groups.filter(g => this.visiblePages(g).length); }
+  /** pages the column / group ticks act on - only real matches, never a parent shown just for context */
+  private matchedPages(g: ViewGroup): DePage[] { return g.subMenus.filter(p => this.matches(p, g)); }
+  /** 02.01.2027 rows shown: matches plus their parent page (so a sub-page never floats alone), in tree order,
+   *  minus sub-pages of a folded page */
+  visiblePages(g: ViewGroup): DePage[] {
+    const keep = new Set(this.matchedPages(g).map(p => p.subMenuId));
+    g.subMenus.forEach(p => { if (keep.has(p.subMenuId) && p.parentSubMenuId) this.ancestors(p, g).forEach(a => keep.add(a)); });
+    return g.subMenus.filter(p => keep.has(p.subMenuId) && !this.isFolded(p, g));
+  }
+  private ancestors(p: DePage, g: ViewGroup): number[] {
+    const out: number[] = []; let cur: DePage | undefined = p; let guard = 0;
+    while (cur?.parentSubMenuId && guard++ < 10) { out.push(cur.parentSubMenuId); cur = g.subMenus.find(x => x.subMenuId === cur!.parentSubMenuId); }
+    return out;
+  }
+  // ---- sub-pages (3rd level), same look as /role-menu-rights
+  private folded = new Set<number>();
+  isSubPage(p: DePage): boolean { return !!p.parentSubMenuId; }
+  depth(p: DePage, g: ViewGroup): number { return this.ancestors(p, g).length; }
+  childrenOf(p: DePage, g: ViewGroup): DePage[] { return g.subMenus.filter(c => c.parentSubMenuId === p.subMenuId); }
+  assignedChildren(p: DePage, g: ViewGroup): number { return this.childrenOf(p, g).filter(c => c.permission > 0).length; }
+  isFoldOpen(p: DePage): boolean { return !this.folded.has(p.subMenuId); }
+  toggleFold(p: DePage, ev?: Event): void { ev?.stopPropagation(); this.folded.has(p.subMenuId) ? this.folded.delete(p.subMenuId) : this.folded.add(p.subMenuId); }
+  private isFolded(p: DePage, g: ViewGroup): boolean { return this.ancestors(p, g).some(a => this.folded.has(a)); }
+  get visibleGroups(): ViewGroup[] { return this.groups.filter(g => this.matchedPages(g).length); }
   /** columns: only actions at least one listed page allows */
   get columns() { const all = this.pages(); return ACTIONS.filter(a => all.some(p => (p.allowed & a.bit) === a.bit)); }
   get anyExtras(): boolean { return this.pages().some(p => p.extras?.length); }
@@ -144,9 +169,9 @@ export class EmployeeRights implements OnInit {
   isRowFull(p: DePage): boolean { const f = this.fullMask(p); return (p.permission & f) === f; }
   toggleRow(p: DePage): void { p.permission = this.isRowFull(p) ? 0 : this.fullMask(p); }
   /** group "All" acts only on the pages shown (module filter / search / Assigned only) - never on hidden pages */
-  isGroupFull(g: ViewGroup): boolean { const l = this.visiblePages(g); return l.length > 0 && l.every(p => this.isRowFull(p)); }
+  isGroupFull(g: ViewGroup): boolean { const l = this.matchedPages(g); return l.length > 0 && l.every(p => this.isRowFull(p)); }
   toggleGroup(g: ViewGroup): void {
-    const list = this.visiblePages(g);
+    const list = this.matchedPages(g);
     const full = this.isGroupFull(g);
     if (!full && list.length > 3 && !confirm(`Give ALL actions on ${list.length} pages of "${g.menuName}"?`)) return;
     list.forEach(p => p.permission = full ? 0 : this.fullMask(p));
@@ -154,7 +179,7 @@ export class EmployeeRights implements OnInit {
   /** pages a column header acts on: for View every allowed page; for other actions only pages that already have View,
    *  so ticking e.g. "Dispatch" never gives new pages to the employee. Only the pages on screen (module / search filters). */
   private columnPages(bit: number): DePage[] {
-    return this.visibleGroups.flatMap(g => this.visiblePages(g))
+    return this.visibleGroups.flatMap(g => this.matchedPages(g))
       .filter(p => this.allows(p, bit) && (bit === 1 || this.has(p, 1)));
   }
   isColumnFull(bit: number): boolean { const l = this.columnPages(bit); return l.length > 0 && l.every(p => this.has(p, bit)); }
@@ -183,7 +208,7 @@ export class EmployeeRights implements OnInit {
     return this.pages().filter(p => this.modKey(p.moduleName) === m && (this.assignedOnly ? this.isAssigned(p) : true)).length;
   }
   onAssignedOnly(): void { if (this.moduleFilter && !this.modules.includes(this.moduleFilter)) this.moduleFilter = ''; }
-  expandAll(open: boolean): void { this.groups.forEach(g => g.expanded = open); }
+  expandAll(open: boolean): void { this.groups.forEach(g => g.expanded = open); if (open) this.folded.clear(); }
   assigned(g: ViewGroup): number { return g.subMenus.filter(p => p.permission > 0).length; }
 
   get changedCount(): number { return this.pages().filter(p => (this.original.get(p.subMenuId) ?? 0) !== p.permission).length; }

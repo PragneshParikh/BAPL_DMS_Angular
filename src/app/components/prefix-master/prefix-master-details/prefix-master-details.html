@@ -21,7 +21,7 @@
                     <label class="form-label">Module</label>
                     <!-- <input type="text" class="form-control form-control-sm" [(ngModel)]="sequence.moduleName" readonly> -->
                     <select class="form-select form-select-sm" [(ngModel)]="sequence.moduleName" name="moduleName"
-                        #moduleName="ngModel" (change)="checkDuplicate()" required>
+                        #moduleName="ngModel" (change)="onModuleChange()" required>
                         <option value=""> -- Select -- </option>
                         <option *ngFor="let module of lstModules" [value]="module.name">
                             {{ module.moduleName }}
@@ -37,17 +37,17 @@
                     </div>
                 </div>
 
-                <!-- Billing Type — only visible when Module = Vehicle Sale Bill (name: 'sale_bill') -->
+                <!-- Billing Type (Vehicle Sale Bill) / 02.01.2027 Job Type B2C / B2B (Job Card): own number series -->
                 <div class="col-md-3" *ngIf="isVehicleSaleBillModule">
-                    <label class="form-label">Billing Type</label>
+                    <label class="form-label">{{ typeLabel }}</label>
                     <select class="form-select form-select-sm" name="billingType" #billingType="ngModel"
                         [(ngModel)]="sequence.billingType" (change)="checkDuplicate()" required>
-                        <option [ngValue]="null">Select Billing Type</option>
-                        <option *ngFor="let bt of lstBillingTypes" [ngValue]="bt.id">{{ bt.value }}</option>
+                        <option [ngValue]="null">Select {{ typeLabel }}</option>
+                        <option *ngFor="let bt of typeOptions" [ngValue]="bt.id">{{ bt.value }}</option>
                     </select>
                     @if (billingType.invalid && billingType.touched) {
                     <small class="text-danger">
-                        Billing Type is required
+                        {{ typeLabel }} is required
                     </small>
                     }
                 </div>
@@ -123,8 +123,8 @@
                     }
                 </div>
 
-                <!-- Separator -->
-                <div class="col-md-3">
+                <!-- Separator (02.01.2027 not for Job Card: always "/") -->
+                <div class="col-md-3" [class.d-none]="isJobCardModule">
                     <label class="form-label">Separator <span class="text-danger">*</span></label>
                     <input type="text" class="form-control form-control-sm" [(ngModel)]="sequence.separator"
                         name="separator" #separator="ngModel" maxlength="1" required placeholder="/ or -"

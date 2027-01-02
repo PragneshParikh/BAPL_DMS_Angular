@@ -17,7 +17,7 @@ import { SimplebarAngularModule } from 'simplebar-angular';
 import { MenuService } from '../../core/services/menu-service';
 import Swal from 'sweetalert2';
 import { saleInvoice } from './data';
-import { filter, firstValueFrom, forkJoin, map, Observable, of, Subscription } from 'rxjs';
+import { filter, firstValueFrom, forkJoin, map, Observable, of, shareReplay, Subscription } from 'rxjs';
 import { LoaderService } from '../../core/services/loader';
 import { InvoiceDetail } from '../../dialogs/invoice-detail/invoice-detail';
 import { StorageService } from '../../core/services/storage';
@@ -628,11 +628,15 @@ export class TopbarComponent implements OnInit, OnDestroy {
       if (this.searchOpen) this.Search();
     });
 
-    this.getVehicleDispatchNotification();
-    this.getPartsInwardNotification();
-    this.getD2DVehicleNotification();
-    this.getPartsD2DNotifications();
-    this.getEbwNotifications();
+    // 02.01.2027 notifications load in the background after the page has drawn (they used to run with the full-page
+    // loader, twice the same vehicle-inward call - SuperAdmin / admin get every dealer's rows, so login looked hung)
+    setTimeout(() => {
+      this.getVehicleDispatchNotification(true);
+      this.getPartsInwardNotification();
+      this.getD2DVehicleNotification(true);
+      this.getPartsD2DNotifications();
+      this.getEbwNotifications();
+    }, 800);
     if (isPlatformBrowser(this.platformId)) {
       this.ticketMarkedReadSubscription = this.supportTicketService.ticketMarkedRead$.subscribe(ticketId => {
         this.supportTicketNotifications = this.supportTicketNotifications
@@ -1110,9 +1114,16 @@ export class TopbarComponent implements OnInit, OnDestroy {
       document.querySelector('.empty-notification-elem')?.classList.remove('d-none')
     }
   }
-  getVehicleDispatchNotification() {
-    this.loader.show();
-    this.vehicleInwardService.getByVehicleStatus(false, this.dealerCode).subscribe({
+  /** 02.01.2027 one vehicle-inward request for both lists (dispatch + D2D) at load; no full-page loader */
+  private vehicleInward$?: Observable<any>;
+  private vehicleInwardOnce(shared: boolean): Observable<any> {
+    if (!shared || !this.vehicleInward$)
+      this.vehicleInward$ = this.vehicleInwardService.getByVehicleStatus(false, this.dealerCode).pipe(shareReplay(1));
+    return this.vehicleInward$;
+  }
+
+  getVehicleDispatchNotification(shared = false) {
+    this.vehicleInwardOnce(shared).subscribe({
       next: (result) => {
         this.vehicleInward = result;
 
@@ -1150,18 +1161,17 @@ export class TopbarComponent implements OnInit, OnDestroy {
         // Convert grouped object to array
         this.invoiceNotifications = Object.values(groupedInvoices);
 
-        this.loader.hide();
+        
       },
       error: (err) => {
         console.error(err);
-        this.loader.hide();
+        
       }
     });
   }
 
-  getD2DVehicleNotification() {
-    this.loader.show();
-    this.vehicleInwardService.getByVehicleStatus(false, this.dealerCode).subscribe({
+  getD2DVehicleNotification(shared = false) {
+    this.vehicleInwardOnce(shared).subscribe({
       next: (result) => {
         this.vehicleInward = result;
 
@@ -1183,11 +1193,11 @@ export class TopbarComponent implements OnInit, OnDestroy {
 
         // Convert grouped object to array
         this.d2dNotificationList = Object.values(groupedInvoices);
-        this.loader.hide();
+        
       },
       error: (err) => {
         console.error(err);
-        this.loader.hide();
+        
       }
     });
   }

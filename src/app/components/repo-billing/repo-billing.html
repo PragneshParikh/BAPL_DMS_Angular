@@ -45,7 +45,7 @@
                                 </div>
                                 <button type="button" class="dropdown-item" *ngFor="let item of filteredSoldChassis"
                                     (mousedown)="selectSoldChassis(item)">
-                                    <span class="d-block">{{ item.chassisNo }}</span>
+                                    <span class="d-block">@for (p of hlParts(item.chassisNo); track $index) {<span [class.repo-hl]="p.hit">{{ p.t }}</span>}</span>
                                 </button>
                                 <div class="dropdown-item text-muted"
                                     *ngIf="!soldChassisLoading && !soldChassisLoadFailed && filteredSoldChassis.length === 0">
@@ -93,7 +93,7 @@
                                 </div>
                                 <button type="button" class="dropdown-item" *ngFor="let item of filteredSoldChassis"
                                     (mousedown)="selectSoldChassis(item)">
-                                    {{ item.chassisNo }}
+                                    @for (p of hlParts(item.chassisNo); track $index) {<span [class.repo-hl]="p.hit">{{ p.t }}</span>}
                                 </button>
                                 <div class="dropdown-item text-muted"
                                     *ngIf="!soldChassisLoading && !soldChassisLoadFailed && filteredSoldChassis.length === 0">

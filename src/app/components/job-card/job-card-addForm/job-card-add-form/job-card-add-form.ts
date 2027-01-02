@@ -326,6 +326,20 @@ export class JobCardAddForm {
     loadPrefix(): void {
       this.loader.show();
       const dealerCode = this.storageService.getDealerCode();
+      // 02.01.2027 Prefix Master > Job Card > Job Type: B2C (1) / B2B (2), each its own number series.
+      // B2B without its own prefix: the Job Card prefix with "B2B-" in front, so B2B and B2C never share a number.
+      // B2C without a Job Type prefix: the Job Card prefix as before.
+      const jobType = this.isB2B ? 2 : 1;
+      this.prefixService.getPrefixByDealerModuleBillingType(dealerCode, 'job_card', jobType).subscribe({
+        next: (res: string) => {
+          if (String(res ?? '').trim()) { this.loader.hide(); this.setPrefixBase(res); return; }
+          this.isB2B ? this.loadJobCardPrefixForB2B(dealerCode) : this.loadPlainJobCardPrefix(dealerCode);
+        },
+        error: () => this.isB2B ? this.loadJobCardPrefixForB2B(dealerCode) : this.loadPlainJobCardPrefix(dealerCode)
+      });
+    }
+
+    private loadPlainJobCardPrefix(dealerCode: string): void {
       const module = 'job_card';
       this.prefixService.getPrefixByDealerByModule(dealerCode, module).subscribe({
         next: (res: string) => {
@@ -345,6 +359,18 @@ export class JobCardAddForm {
         }
       })
     }
+  /** 02.01.2027 B2B without its own prefix: "B2B-" + the Job Card prefix */
+  private loadJobCardPrefixForB2B(dealerCode: string): void {
+    this.prefixService.getPrefixByDealerByModule(dealerCode, 'job_card').subscribe({
+      next: (res: string) => {
+        this.loader.hide();
+        const s = String(res ?? '').trim();
+        if (s) this.setPrefixBase(s.toUpperCase().startsWith('B2B') ? s : `B2B-${s}`);
+      },
+      error: (err) => { this.loader.hide(); console.error(err); }
+    });
+  }
+
   get isBatteryReadOnly(): boolean {
     return !!this.selectedJobtype;
   }
@@ -600,6 +626,7 @@ private searchChassisOnServer(value: string) {
   this.chassisInFlight = value;
   this.chassisSearchTerm = value;
   this.chassisSearching = true;
+  // 02.01.2027 B2B and B2C: the same list - the dealer's own vehicles (any other vehicle via Global Search)
   const dealerCode = this.storageService.getRole().toLowerCase() === 'superadmin' ? null : this.storageService.getDealerCode();
   this.chassisSearchSub = this.jobCardService.getAllInspectedChassis(dealerCode as any, this.selectedJobtype, value, this.pdiLocation(), this.criteria).subscribe({
     next: (res: any[]) => {
@@ -664,6 +691,15 @@ private searchChassisOnServer(value: string) {
   // ===== 31.12.2026 Search Criteria (Chassis No. / Reg No.) =====
   /** chosen on the job card; PDI always searches by Chassis No. */
   searchCriteria: 'chassis' | 'reg' = 'chassis';
+  // 02.01.2027 criteria button menu
+  criteriaOpen = false;
+  pickCriteria(c: 'chassis' | 'reg'): void {
+    this.criteriaOpen = false;
+    if (this.searchCriteria === c) return;
+    this.searchCriteria = c;
+    this.onSearchCriteriaChange();
+  }
+  closeCriteriaMenu(): void { setTimeout(() => this.criteriaOpen = false, 150); }
   get criteria(): 'chassis' | 'reg' { return this.isPdi ? 'chassis' : this.searchCriteria; }
   onSearchCriteriaChange(): void {
     this.selectedChassis = '';
@@ -3233,6 +3269,7 @@ validateWarranty(): boolean {
       this.prefixSep = s.includes('/') ? '/' : sep;
     }
     this.applyJobPrefix();
+    if (!this.isEditMode && this.jobPrefix) this.getJobNo();   // 02.01.2027 Job No. of THIS prefix
   }
 
   /**
@@ -3250,9 +3287,13 @@ validateWarranty(): boolean {
 
   getJobNo() {
     this.loader.show();
-    this.jobCardService.getJobNo(this.dealerCode).subscribe({
+    // 02.01.2027 Job No. runs per Job Prefix (new dealer / new prefix starts at 1)
+    const askedPrefix = this.isEditMode ? null : (this.jobPrefix || null);
+    this.jobCardService.getJobNo(this.dealerCode, askedPrefix).subscribe({
       next: (res) => {
         this.loader.hide();
+        // an answer for an older / no prefix must not overwrite the number of the current prefix
+        if (!this.isEditMode && (this.jobPrefix || null) !== askedPrefix) return;
         this.jobNo = res;
         this.applyJobPrefix();   // 29.12.2026
       },

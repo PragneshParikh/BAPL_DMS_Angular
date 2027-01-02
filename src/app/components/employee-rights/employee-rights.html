@@ -128,12 +128,18 @@
                   </tr>
                   @if (g.expanded) {
                     @for (p of visiblePages(g); track p.subMenuId) {
-                      <tr [class.er-changed]="isChanged(p)">
-                        <td class="er-page">
-                          <span class="er-page-name">{{ p.menuName }}
+                      <tr [class.er-changed]="isChanged(p)" [class.er-sub]="isSubPage(p)">
+                        <td class="er-page" [style.padding-left.px]="16 + depth(p, g) * 26">
+                          <span class="er-page-name">
+                            @if (isSubPage(p)) { <i class="ri-corner-down-right-line er-sub-ico"></i> }
+                            @if (childrenOf(p, g).length) {
+                              <i [class]="isFoldOpen(p) ? 'ri-arrow-down-s-line er-fold' : 'ri-arrow-right-s-line er-fold'" (click)="toggleFold(p, $event)" title="Show / hide sub-pages"></i>
+                            }
+                            {{ p.menuName }}
+                            @if (childrenOf(p, g).length) { <span class="er-count">{{ assignedChildren(p, g) }}/{{ childrenOf(p, g).length }}</span> }
                             @if (p.moduleName) { <span class="er-mod" [ngClass]="'er-mod-' + modKey(p.moduleName)">{{ modLabel(p.moduleName) }}</span> }
                           </span>
-                          <span class="er-page-sub">{{ p.pathName }}</span>
+                          <span class="er-page-sub" [class.er-sub-path]="isSubPage(p)">{{ p.pathName }}</span>
                           @if (otherScreens(p).length) {
                             <span class="er-page-sub d-block" title="These screens use the rights of this row"><i class="ri-corner-down-right-line"></i> Also: {{ otherScreens(p).join(', ') }}</span>
                           }

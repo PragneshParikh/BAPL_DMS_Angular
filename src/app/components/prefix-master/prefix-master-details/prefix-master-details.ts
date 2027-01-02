@@ -7,7 +7,7 @@ import { ToastService } from '../../../shared/toaster/toast-service';
 import { PrefixService } from '../../../core/services/prefix';
 import { StorageService } from '../../../core/services/storage';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ModuleTypes, BillingTypeOptions } from '../../../constant';
+import { ModuleTypes, BillingTypeOptions, JobCardTypeOptions } from '../../../constant';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
 
 @Component({
@@ -57,8 +57,19 @@ export class PrefixMasterDetails implements OnInit {
   // FIXED — correct name value confirmed from constant.ts's ModuleTypes array
   readonly VEHICLE_SALE_BILL_MODULE = 'sale_bill';
 
+  /** 02.01.2027 modules with their own number series per type: Vehicle Sale Bill (Billing Type) and Job Card
+   *  (Job Type B2C / B2B) - both stored in BillingType */
   get isVehicleSaleBillModule(): boolean {
-    return this.sequence.moduleName === this.VEHICLE_SALE_BILL_MODULE;
+    return this.sequence.moduleName === this.VEHICLE_SALE_BILL_MODULE || this.isJobCardModule;
+  }
+  get isJobCardModule(): boolean { return this.sequence.moduleName === 'job_card'; }
+  get typeLabel(): string { return this.isJobCardModule ? 'Job Type' : 'Billing Type'; }
+  get typeOptions(): { id: number; value: string }[] { return this.isJobCardModule ? JobCardTypeOptions : this.lstBillingTypes; }
+  /** Job Card: no separator to choose - always "/" */
+  onModuleChange(): void {
+    if (this.isJobCardModule) this.sequence.separator = '/';
+    if (this.sequence.billingType != null && !this.typeOptions.some(o => o.id === this.sequence.billingType)) this.sequence.billingType = null;
+    this.checkDuplicate();
   }
 
   /** 29.12.2026 length of the full number as the API checks it (prefix + one digit) */
@@ -251,7 +262,7 @@ export class PrefixMasterDetails implements OnInit {
     this.sequence.nextNo = this.nextNoToSave();
 
     if (this.isVehicleSaleBillModule && !this.sequence.billingType) {
-      this.toast.show('Please select a Billing Type.', { classname: 'bg-warning text-white', delay: 4000 });
+      this.toast.show(`Please select a ${this.typeLabel}.`, { classname: 'bg-warning text-white', delay: 4000 });
       return;
     }
 

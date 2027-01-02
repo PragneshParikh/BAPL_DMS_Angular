@@ -224,7 +224,7 @@
             <tbody>
               <tr *ngFor="let i of partIndices" [formGroupName]="i">
                 <td>
-                  <select formControlName="issueType" class="form-select form-select-sm">
+                  <select formControlName="issueType" class="form-select form-select-sm" (change)="onIssueTypeChange(i, $event)">
                     <option *ngFor="let it of issueTypes" [value]="it">{{ it }}</option>
                   </select>
                 </td>
@@ -359,6 +359,7 @@
 
                   <input type="text" formControlName="itemDescription" class="form-control form-control-sm mt-1"
                     placeholder="Description">
+                  <small class="text-muted d-block" *ngIf="detailsArray.at(i).value.linkedPartCode">Linked to part {{ detailsArray.at(i).value.linkedPartCode }}</small>
 
                   <!-- 01.01.2027 fixed position: shown in front of the page, not cut off by the table -->
                   <div class="list-group shadow"

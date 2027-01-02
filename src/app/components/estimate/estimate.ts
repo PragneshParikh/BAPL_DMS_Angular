@@ -516,6 +516,7 @@ export class Estimate implements OnInit {
       id: [id],
       itemType: [itemType],
       issueType: ['Paid'],   // 01.01.2027 Paid / U/W / FOC
+      linkedPartCode: [''],  // 02.01.2027 labour added automatically for this part (not saved)
       itemCode: [''],
       itemDescription: [''],
       qty: [1],
@@ -539,7 +540,10 @@ export class Estimate implements OnInit {
   }
 
   removeDetail(index: number): void {
+    const v = this.detailsArray.at(index)?.value;
     this.detailsArray.removeAt(index);
+    // 02.01.2027 removing a part also removes the labour that was added for it
+    if (v?.itemType === 'Part') this.removeLinkedRows(String(v.itemCode || '').trim().toUpperCase());
     this.rowSuggestions = {};
     this.rowShowDropdown = {};
   }
@@ -642,9 +646,12 @@ export class Estimate implements OnInit {
       // 01.01.2027 parts: Spares Item Master; labour: Labour Rate Master; GST by the customer's state
       const state = (this.form.get('customerState')?.value || '').toString();
       const dealer = this.estimateDealerCode || undefined;
+      // 02.01.2027 labour (linked and Add Labour) only for this vehicle's model
+      const oemModelId = Number(this.selectedRow?.oemModelId) || null;
+      const model = this.modelName || this.selectedRow?.modelName || '';
       const search$: Observable<any[]> = itemType === 'Part'
-        ? this.estimateService.searchParts(query, maxResults, state, dealer)
-        : this.estimateService.searchLabour(query, maxResults, state, dealer);
+        ? this.estimateService.searchParts(query, maxResults, state, dealer, oemModelId, model)
+        : this.estimateService.searchLabour(query, maxResults, state, dealer, oemModelId, model);
 
       search$.subscribe({
         next: (results: any[]) => {
@@ -663,6 +670,7 @@ export class Estimate implements OnInit {
     const itemType = row.get('itemType')?.value;
 
     if (itemType === 'Part') {
+      const oldKey = String(row.value.itemCode || '').trim().toUpperCase();
       row.patchValue({
         itemCode: item.itemCode,
         itemDescription: item.itemDescription,
@@ -672,14 +680,18 @@ export class Estimate implements OnInit {
         igstPercent: item.igstPercent
       });
 
-      // This part carries a linked Labour code (PartWiseLabourMaster) —
-      // auto-fetch it straight into the Labour grid, same as RepairBill
-      // does when loading a part's labourCodeDetailslist.
-      if (item.linkedLabourCode) {
-        this.addLinkedLabour(item);
-      }
+      // 02.01.2027 the part's linked labour (Labour Rate Master, part-wise) follows the part's Issue Type
+      this.partLinks[String(item.itemCode || '').trim().toUpperCase()] = item.linkedLabours?.length
+        ? item.linkedLabours
+        : (item.linkedLabourCode ? [{
+            labourCode: item.linkedLabourCode, labourDescription: item.linkedLabourDescription, rate: item.linkedLabourRate,
+            cgstPercent: item.linkedLabourCgstPercent, sgstPercent: item.linkedLabourSgstPercent, igstPercent: item.linkedLabourIgstPercent
+          }] : []);
+      if (oldKey && oldKey !== String(item.itemCode || '').trim().toUpperCase()) this.removeLinkedRows(oldKey);
+      this.syncLinkedLabour(row);
     } else {
       row.patchValue({
+        linkedPartCode: '',   // picked by hand: no longer managed by its part
         itemCode: item.labourCode,
         itemDescription: item.labourDescription,
         rate: item.rate,
@@ -692,33 +704,92 @@ export class Estimate implements OnInit {
     this.rowShowDropdown[index] = false;
   }
 
-  // Adds a Part's linked Labour to the Labour grid automatically, skipping
-  // it if a Labour row with that exact code has already been added (e.g.
-  // two parts sharing the same linked labour, or the user already added
-  // it manually).
-  private addLinkedLabour(part: any): void {
-    const code = (part.linkedLabourCode || '').trim();
-    if (!code) return;
+  // ═══════════════════════════════════════════════════════════════════
+  // 02.01.2027 LINKED LABOUR of a part (same rule as the Repair Bill)
+  //  - U/W part   -> its warranty labour (code WL...) as U/W
+  //  - Paid / FOC -> its other linked labour, with the part's Issue Type
+  //  Changing the part's Issue Type (or the part) swaps the labour added for it; removing the part removes it.
+  //  A labour row added or changed by hand is never touched.
+  // ═══════════════════════════════════════════════════════════════════
+  private partLinks: { [partCode: string]: any[] } = {};
 
-    const alreadyAdded = this.labourIndices.some(i =>
-      (this.detailsArray.at(i).value.itemCode || '').trim().toLowerCase() === code.toLowerCase()
-    );
-    if (alreadyAdded) return;
+  onIssueTypeChange(index: number, event?: Event): void {
+    const row = this.detailsArray.at(index);
+    if (!row || row.value.itemType !== 'Part') return;
+    // the value chosen in the dropdown (the form control may not be updated yet when (change) runs)
+    const chosen = (event?.target as HTMLSelectElement | null)?.value;
+    if (chosen) row.patchValue({ issueType: chosen }, { emitEvent: false });
+    this.syncLinkedLabour(row);
+  }
 
-    const row = this.newDetailRow('Labour');
-    row.patchValue({
-      itemCode: code,
-      itemDescription: part.linkedLabourDescription || '',
-      rate: part.linkedLabourRate ?? 0,
-      cgstPercent: part.linkedLabourCgstPercent ?? 0,
-      sgstPercent: part.linkedLabourSgstPercent ?? 0,
-      igstPercent: part.linkedLabourIgstPercent ?? 0
-    });
-    this.detailsArray.push(row);
+  private isWarrantyLabour(code: string): boolean { return String(code || '').trim().toUpperCase().startsWith('WL'); }
+
+  /** 02.01.2027 linked labour of a part, for this vehicle's model (existing Repair Bill rule):
+   *   - U/W part        -> only its warranty labour (code WL...), as U/W
+   *   - Paid / FOC part -> only its other labour (PL...), with the part's Issue Type
+   *  Changing the part's Issue Type swaps them (PL <-> WL) and sets the Issue Type on its labour rows, saved ones too. */
+  private syncLinkedLabour(partRow: any): void {
+    const part = partRow?.value;
+    if (!part || part.itemType !== 'Part') return;
+    const key = String(part.itemCode || '').trim().toUpperCase();
+    if (!key) return;
+    const issue = part.issueType || 'Paid';
+    const isUw = issue === 'U/W';
+    const links = this.partLinks[key] || [];
+    const allCodes = new Set(links.map(l => String(l.labourCode || '').trim().toUpperCase()).filter(Boolean));
+    const wanted = links.filter(l => isUw ? this.isWarrantyLabour(l.labourCode) : !this.isWarrantyLabour(l.labourCode));
+    const wantedCodes = new Set(wanted.map(l => String(l.labourCode || '').trim().toUpperCase()));
+
+    // labour rows of this part (added for it, or - estimate opened again - a labour code linked to it)
+    for (let i = this.detailsArray.length - 1; i >= 0; i--) {
+      const r = this.detailsArray.at(i);
+      const v = r.value;
+      if (v.itemType !== 'Labour') continue;
+      const code = String(v.itemCode || '').trim().toUpperCase();
+      const ofThisPart = v.linkedPartCode === key || (!v.linkedPartCode && allCodes.has(code));
+      if (!ofThisPart) continue;
+      if (wantedCodes.has(code) || (allCodes.size === 0)) {
+        r.patchValue({ issueType: this.isWarrantyLabour(code) ? 'U/W' : issue, linkedPartCode: key }, { emitEvent: false });
+      } else {
+        this.detailsArray.removeAt(i);   // PL for a U/W part / WL for a Paid part
+      }
+    }
+
+    for (const l of wanted) {
+      const code = String(l.labourCode || '').trim();
+      if (!code) continue;
+      const exists = this.labourIndices.some(i => (this.detailsArray.at(i).value.itemCode || '').trim().toLowerCase() === code.toLowerCase());
+      if (exists) continue;
+      const row = this.newDetailRow('Labour');
+      row.patchValue({
+        issueType: this.isWarrantyLabour(code) ? 'U/W' : issue,
+        linkedPartCode: key,
+        itemCode: code,
+        itemDescription: l.labourDescription || '',
+        rate: l.rate ?? 0,
+        cgstPercent: l.cgstPercent ?? 0,
+        sgstPercent: l.sgstPercent ?? 0,
+        igstPercent: l.igstPercent ?? 0
+      });
+      this.detailsArray.push(row);
+    }
+    this.rowSuggestions = {};
+    this.rowShowDropdown = {};
+  }
+
+  private removeLinkedRows(partKey: string): void {
+    if (!partKey) return;
+    for (let i = this.detailsArray.length - 1; i >= 0; i--) {
+      const v = this.detailsArray.at(i).value;
+      if (v.itemType === 'Labour' && v.linkedPartCode === partKey && !(Number(v.id) > 0)) this.detailsArray.removeAt(i);
+    }
+    this.rowSuggestions = {};
+    this.rowShowDropdown = {};
   }
 
   clearItemSelection(index: number): void {
     const row = this.detailsArray.at(index);
+    if (row.value.itemType === 'Part') this.removeLinkedRows(String(row.value.itemCode || '').trim().toUpperCase());
     row.patchValue({
       itemCode: '',
       itemDescription: '',

@@ -228,23 +228,31 @@
                   </option>
                 </select>
               </div>
-              <div class="col-md-5 position-relative">
+              <div class="col-md-8 position-relative">
                 <label>{{ !isEditMode && criteria === 'reg' ? 'Enter Regn No.' : 'Select Chassis' }} <span class="text-danger">*</span></label>
 
                 <!-- Add Mode -->
                 <div *ngIf="!isEditMode">
-                  <div class="input-group input-group-sm">
+                  <div class="input-group input-group-sm chassis-search">
                     <!-- 31.12.2026 Search Criteria: Chassis No. or Reg No. (PDI: Chassis No. only) -->
-                    <select class="form-select flex-grow-0" style="max-width:112px" title="Search Criteria"
-                      [ngModel]="criteria" (ngModelChange)="searchCriteria = $event; onSearchCriteriaChange()" [disabled]="isPdi">
-                      <option value="chassis">Chassis No.</option>
-                      <option value="reg">Reg No.</option>
-                    </select>
-                    <input type="text" class="form-control" [placeholder]="criteria === 'reg' ? 'Type Reg No.' : 'Type Chassis No.'"
+                    <!-- 02.01.2027 criteria picker as a button that always shows the chosen text -->
+                    <div class="crit-wrap">
+                      <button type="button" class="btn crit-btn dropdown-toggle" title="Search Criteria"
+                        [disabled]="isPdi" (click)="criteriaOpen = !criteriaOpen" (blur)="closeCriteriaMenu()">
+                        {{ criteria === 'reg' ? 'Reg No.' : 'Chassis No.' }}
+                      </button>
+                      <ul *ngIf="criteriaOpen" class="dropdown-menu show crit-menu">
+                        <li><button type="button" class="dropdown-item" [class.active]="criteria === 'chassis'"
+                          (mousedown)="pickCriteria('chassis')">Chassis No.</button></li>
+                        <li><button type="button" class="dropdown-item" [class.active]="criteria === 'reg'"
+                          (mousedown)="pickCriteria('reg')">Reg No.</button></li>
+                      </ul>
+                    </div>
+                    <input type="text" class="form-control chassis-input" [placeholder]="criteria === 'reg' ? 'Type Reg No.' : 'Type Chassis No.'"
                       [(ngModel)]="selectedChassis" (input)="filterChassis()" (focus)="onChassisFocus()"
                       (blur)="hideChassisDropdown()"
                       (keyup.enter)="onChassisInputEnter($event)">
-                    <button type="button" class="btn btn-outline-secondary" data-right="Search chassis across all dealers" (click)="openGlobalChassisSearch(globalChassisSearchModal)"
+                    <button type="button" class="btn btn-outline-secondary chassis-go" data-right="Search chassis across all dealers" (click)="openGlobalChassisSearch(globalChassisSearchModal)"
                       title="Search chassis across all dealers">
                       <i class="ri-search-line"></i>
                     </button>
@@ -291,19 +299,6 @@
                 <!-- Edit Mode -->
                 <input *ngIf="isEditMode" type="text" class="form-control form-control-sm bg-light"
                   [value]="selectedChassis" readonly>
-              </div>
-              <div class="col-md-3">
-                <label>Odometer (km) <span class="text-danger">*</span></label>
-                <input type="number" min="0" class="form-control form-control-sm" [(ngModel)]="vehicleKms"
-                  [placeholder]="vehiclePrevkms ? ('Last JC: ' + vehiclePrevkms + ' km') : 'Enter odometer km'"
-                  [title]="vehiclePrevkms ? ('Last job card odometer: ' + vehiclePrevkms + ' km') : ''"
-                  (ngModelChange)="validateWarranty()">
-                  <div *ngIf="kmsError" class="text-danger">{{ kmsError }} </div>
-                  <!-- 24.11.2026 removed: Previous Kms (header) now comes from the last job card
-                  <small *ngIf="showShPastJobs && shLastKms !== null" class="text-muted d-block">
-                    Last KMS in service history: {{ shLastKms | number:'1.0-0' }}
-                  </small>
-                  -->
               </div>
               <div class="col-md-4">
                 <label>Service Head <span class="text-danger">*</span></label>
@@ -376,6 +371,20 @@
                   <input type="radio" class="btn-check" id="b2b" name="jobCategory" value="B2B" [(ngModel)]="inwardType" [disabled]="true">
                   <label class="btn btn-outline-primary btn-sm px-2 py-1" for="b2b">B2B</label>
                 </div>
+              </div>
+              <!-- 02.01.2027 moved after Job Category so Select Chassis has the full width -->
+              <div class="col-md-4">
+                <label>Odometer (km) <span class="text-danger">*</span></label>
+                <input type="number" min="0" class="form-control form-control-sm" [(ngModel)]="vehicleKms"
+                  [placeholder]="vehiclePrevkms ? ('Last JC: ' + vehiclePrevkms + ' km') : 'Enter odometer km'"
+                  [title]="vehiclePrevkms ? ('Last job card odometer: ' + vehiclePrevkms + ' km') : ''"
+                  (ngModelChange)="validateWarranty()">
+                  <div *ngIf="kmsError" class="text-danger">{{ kmsError }} </div>
+                  <!-- 24.11.2026 removed: Previous Kms (header) now comes from the last job card
+                  <small *ngIf="showShPastJobs && shLastKms !== null" class="text-muted d-block">
+                    Last KMS in service history: {{ shLastKms | number:'1.0-0' }}
+                  </small>
+                  -->
               </div>
 
               <h6 class="section-title">

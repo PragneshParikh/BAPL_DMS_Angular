@@ -1521,10 +1521,9 @@ const netAmount =
       (res || []).forEach((part: any) => {
         const partIssueName = this.IssueType.find(i => i.id === Number(part?.issueType || 0))?.name || defaultIssueName;
 
-        const list = (part.labourCodeDetailslist || []).filter((l: any) => {
-          const code = (l.labourCode || '').trim().toUpperCase();
-         return code.startsWith('WL');
-        });
+        // 02.01.2027 labour of the part for this vehicle's model: U/W part -> its warranty labour (WL...),
+        // Paid / FOC / other -> its other labour (PL...); free-service SF0 labour is added above
+        const list = (part.labourCodeDetailslist || []).filter((l: any) => this.labourFitsIssue(l.labourCode, partIssueName));
 
         if (list.length === 0) return;
 
@@ -3865,6 +3864,14 @@ calculateTotals(): void {
     this.autoAddLabourForPart(partItem);
   }
 
+  /** 02.01.2027 linked labour by the part's Issue Type: U/W = WL... labour, otherwise PL... labour (never SF0 here) */
+  private labourFitsIssue(labourCode: string, issueName: string | null | undefined): boolean {
+    const code = (labourCode || '').trim().toUpperCase();
+    if (!code || code.startsWith('SF0')) return false;
+    const isUw = (issueName || '').trim().toUpperCase() === 'U/W';
+    return isUw ? code.startsWith('WL') : !code.startsWith('WL');
+  }
+
   autoAddLabourForPart(part: PartItem): void {
   const jobId = this.selectedJobCard?.jobCardHeader?.id;
   if (!jobId || !part?.partCode) {
@@ -3873,7 +3880,7 @@ calculateTotals(): void {
 
   this.jobCardService.getLabourCodesByPart(part.partCode, jobId).subscribe({
     next: (res: any[]) => {
-      (res || []).forEach(labour => {
+      (res || []).filter(l => this.labourFitsIssue(l.labourCode, part.issuetypeName)).forEach(labour => {
         const pwId = labour.partWiseLabourId ?? labour.partwiseLabourId ?? 0;
 
         const exists = this.labourItems.some(x =>

@@ -148,22 +148,28 @@ export class EstimateService {
 
 
 // 01.01.2027 parts = Spares Item Master, labour = Labour Rate Master; customerState decides CGST+SGST / IGST
-private searchParams(query: string, maxResults: number, customerState?: string, dealerCode?: string): HttpParams {
+// 02.01.2027 oemModelId / modelName: labour only for the vehicle's model
+private searchParams(query: string, maxResults: number, customerState?: string, dealerCode?: string,
+  oemModelId?: number | null, modelName?: string): HttpParams {
   let p = new HttpParams().set('query', query || '').set('maxResults', maxResults.toString());
   if (customerState) p = p.set('customerState', customerState);
   if (dealerCode) p = p.set('dealerCode', dealerCode);
+  if (oemModelId) p = p.set('oemModelId', String(oemModelId));
+  if (modelName) p = p.set('modelName', modelName);
   return p;
 }
 
-searchParts(query: string, maxResults: number = 20, customerState?: string, dealerCode?: string): Observable<PartSearchResult[]> {
+searchParts(query: string, maxResults: number = 20, customerState?: string, dealerCode?: string,
+  oemModelId?: number | null, modelName?: string): Observable<PartSearchResult[]> {
   return this.http.get<PartSearchResult[]>(`${this.apiUrl}/search-parts`, {
-    params: this.searchParams(query, maxResults, customerState, dealerCode)
+    params: this.searchParams(query, maxResults, customerState, dealerCode, oemModelId, modelName)
   });
 }
 
-searchLabour(query: string, maxResults: number = 20, customerState?: string, dealerCode?: string): Observable<LabourSearchResult[]> {
+searchLabour(query: string, maxResults: number = 20, customerState?: string, dealerCode?: string,
+  oemModelId?: number | null, modelName?: string): Observable<LabourSearchResult[]> {
   return this.http.get<LabourSearchResult[]>(`${this.apiUrl}/search-labour`, {
-    params: this.searchParams(query, maxResults, customerState, dealerCode)
+    params: this.searchParams(query, maxResults, customerState, dealerCode, oemModelId, modelName)
   });
 }
 

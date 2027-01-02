@@ -86,6 +86,12 @@ export const SaleTypeOptions = [
     { name: 'Credit Sale', value: 'Credit' }
 ];
 
+/** 02.01.2027 Prefix Master > Job Card > Job Type (stored in NumberSequence.BillingType): own number series */
+export const JobCardTypeOptions = [
+    { id: 1, value: 'B2C' },
+    { id: 2, value: 'B2B' }
+];
+
 export const BillingTypeOptions = [
     { id: 1, value: 'Dealer Sale/Institutional' },
     { id: 2, value: 'Counter Sale[Single]' }

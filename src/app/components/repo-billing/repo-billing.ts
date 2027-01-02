@@ -111,6 +111,21 @@ export class RepoBilling {
     };
   }
 
+  /** 02.01.2027 typed text highlighted in the suggestions (like Job Card / Estimate); spaces and dashes are ignored */
+  hlParts(value: string | null | undefined): { t: string; hit: boolean }[] {
+    const text = String(value ?? '');
+    const q = String(this.formData?.chassisNumber ?? '').replace(/[\s-]/g, '');
+    if (!q || !text) return [{ t: text, hit: false }];
+    const pattern = q.split('').map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]*');
+    const m = new RegExp(pattern, 'i').exec(text);
+    if (!m) return [{ t: text, hit: false }];
+    return [
+      { t: text.slice(0, m.index), hit: false },
+      { t: m[0], hit: true },
+      { t: text.slice(m.index + m[0].length), hit: false }
+    ].filter(p => p.t);
+  }
+
   filterSoldChassis(): void {
     const term = String(this.formData.chassisNumber || '').trim();
     if (term.length < 2) {
