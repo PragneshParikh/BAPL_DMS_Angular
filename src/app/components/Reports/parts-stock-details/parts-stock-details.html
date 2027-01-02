@@ -87,10 +87,17 @@
                                     [ngbTooltip]="'Export To Excel'">
                                     <i class="ri-file-excel-2-line"></i>
                                 </button>
-                                <input #stockImportInput type="file" accept=".xlsx,.xls" class="d-none" (change)="onImportExcel($event)">
+                                <!-- <input #stockImportInput type="file" accept=".xlsx,.xls" class="d-none" (change)="onImportExcel($event)">
                                 <button type="button" class="btn btn-outline-primary btn-sm" (click)="stockImportInput.click()">
                                 <i class="ri-upload-2-line"></i> Import
-                                </button>
+                                </button> -->
+
+                                <ng-container *ngIf="isSuperAdmin">
+                                    <input #stockImportInput type="file" accept=".xlsx,.xls" class="d-none" (change)="onImportExcel($event)">
+                                    <button type="button" class="btn btn-outline-primary btn-sm" (click)="stockImportInput.click()">
+                                        <i class="ri-upload-2-line"></i> Import
+                                    </button>
+                                </ng-container>
                             </div>
                         </div>
 

@@ -335,7 +335,14 @@ compareLocations = (a: ReportLocationOption | null, b: ReportLocationOption | nu
     return;
   }
 
-  const locationCode = (this.stockReportFilterFormData.selectedLocation?.loccode || '').trim() || null;
+ // const locationCode = (this.stockReportFilterFormData.selectedLocation?.loccode || '').trim() || null;
+
+ const locationCode = (this.stockReportFilterFormData.selectedLocation?.loccode || '').trim();
+  if (!locationCode) {
+    this.toaster.show('Please select a Location before importing.', { classname: 'bg-warning text-dark', delay: 4000 });
+    input.value = '';
+    return;
+  }
 
   this.loader.show();
   this.reportService.importPartsStockDetailsExcel(file, dealerCode, locationCode).subscribe({
