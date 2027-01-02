@@ -101,7 +101,7 @@
 
                     <td>
 
-                        {{ i + 1 }}
+                        {{ (page - 1) * pageSize + i + 1 }}
 
                     </td>
 
@@ -123,6 +123,18 @@
                             <i class="ri-user-3-line text-muted">
                             </i>
 
+                        </div>
+
+                        <div class="card-footer d-flex justify-content-end py-2" *ngIf="collectionSize > pageSize">
+                          <ngb-pagination
+                            [collectionSize]="collectionSize"
+                            [(page)]="page"
+                            [pageSize]="pageSize"
+                            [maxSize]="5"
+                            [rotate]="true"
+                            [boundaryLinks]="true"
+                            (pageChange)="onPageChange($event)">
+                          </ngb-pagination>
                         </div>
 
                     </td>

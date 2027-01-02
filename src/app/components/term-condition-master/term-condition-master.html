@@ -45,6 +45,7 @@
                             <textarea class="form-control" formControlName="termCondition" rows="8"
                                 placeholder="Enter Terms & Conditions">
                             </textarea>
+                            <small class="text-muted">No character limit.</small>
                             <div class="text-danger mt-1" *ngIf="termandConditionForm.get('termCondition')?.touched &&
                     termandConditionForm.get('termCondition')?.hasError('required')">
 
@@ -183,6 +184,7 @@
 
                 <textarea class="form-control" rows="8" [(ngModel)]="selectedCondition.termCondition">
         </textarea>
+                <small class="text-muted">No character limit.</small>
             </div>
 
         </div>

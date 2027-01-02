@@ -751,6 +751,7 @@ private hasRouteRecursive(items: MenuItem[] | undefined, path: string): boolean 
             return (isSuperAdmin || subPath !== 'api-tracking') &&
               (!sub.module || this.moduleKey(sub.module) === selected);
           });
+
         }
         return menu;
       })

@@ -25,7 +25,8 @@ export class DepartmentMaster {
     departmentId: 0,
     abbreviation: '',
     departmentName: '',
-    isActive: true
+    isActive: true,
+    isBgEmployeeApplicable: false
   };
 
   constructor(

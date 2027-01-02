@@ -43,7 +43,8 @@ export class JobSearch {
     dateFrom: null,
     dateTo: null,
     registerNo: '',
-    chassisNo: ''
+    chassisNo: '',
+    jobType: ''
   };
 
   page = 1;
@@ -75,7 +76,8 @@ export class JobSearch {
       dateFrom: dateRange.fromDate,
       dateTo: dateRange.toDate,
       registerNo: '',
-      chassisNo: ''
+      chassisNo: '',
+      jobType: ''
     };
   }
 
@@ -101,6 +103,7 @@ export class JobSearch {
     const toDate = this.formData.dateTo;
     const jobNo = this.formData.jobNo;
     const manualJobNo = this.formData.manualJobNo;
+    const selectedJobType = String(this.formData.jobType || '').trim();
 
     this.loader.show();
 
@@ -109,7 +112,7 @@ export class JobSearch {
     } else {
       this.jobCardService.getFilterdDataByPaged(fromDate, toDate, jobNo, manualJobNo, this.page, this.pageSize).subscribe({
         next: (res) => {
-          this.jobList = res.data;
+          this.jobList = this.filterByJobType(res.data || [], selectedJobType);
           this.collectionSize = res.totalRecords;
           this.loader.hide();
         },
@@ -123,6 +126,7 @@ export class JobSearch {
   }
 
   private searchMaterialTransferJobs(fromDate: any, toDate: any, jobNo: any): void {
+    const selectedJobType = String(this.formData.jobType || '').trim();
     const requiredRows = this.page * this.pageSize;
     const b2bPageSize = Math.min(requiredRows, 500);
     const b2bPageCount = Math.ceil(requiredRows / 500);
@@ -210,7 +214,7 @@ export class JobSearch {
           recordType: 'B2B',
           canSelect: true
         }));
-        const mergedRows = [...b2cRows, ...b2bRows].sort(
+        const mergedRows = this.filterByJobType([...b2cRows, ...b2bRows], selectedJobType).sort(
           (left, right) => new Date(right.jobDate).getTime() - new Date(left.jobDate).getTime()
         );
 
@@ -243,8 +247,17 @@ export class JobSearch {
       dateFrom: null,
       dateTo: null,
       registerNo: '',
-      chassisNo: ''
+      chassisNo: '',
+      jobType: ''
     };
+  }
+
+  private filterByJobType(rows: any[], jobType: string): any[] {
+    if (!jobType || jobType === 'All') return rows;
+    return rows.filter(row => {
+      const recordType = String(row.recordType ?? row.jobCardType ?? row.jobType ?? '').trim().toUpperCase();
+      return recordType === jobType.toUpperCase();
+    });
   }
 
 }

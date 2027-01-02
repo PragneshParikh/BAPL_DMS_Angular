@@ -66,7 +66,8 @@ export class WarrantyJobCardClaim implements OnInit {
     jobNo: null,
     rBillfromDate: '',
     rBilltoDate: '',
-    locationId: ''
+    locationId: '',
+    jobType: ''
   };
   claimNo: number = 0;
   fromDate: string;
@@ -531,6 +532,13 @@ loadJobCarDetails(): void {
             });
 
             let results = rawResults;
+            const selectedJobType = String(this.jobSearch.jobType || '').trim();
+            if (selectedJobType && selectedJobType !== 'All') {
+              results = results.filter((item: any) => {
+                const recordType = String(item.recordType || item.RecordType || item.jobCardType || item.JobCardType || '').trim();
+                return recordType.toUpperCase() === selectedJobType.toUpperCase();
+              });
+            }
             if (this.selectedLocationId) {
               const selectedLocation = this.selectedLocationId.toString().trim().toLowerCase();
               results = rawResults.filter((item: any) => {
@@ -570,6 +578,7 @@ loadJobCarDetails(): void {
       jobNo: null,
       rBillfromDate: dateRange.fromDate,
       rBilltoDate: dateRange.toDate,
+      jobType: '',
       locationId: ''
     };
     this.selectedLocationId = this.isLocationScopedUser

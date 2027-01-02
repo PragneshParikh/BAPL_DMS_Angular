@@ -15,7 +15,7 @@ import { LoaderService } from '../../../core/services/loader';
 import { StorageService } from '../../../core/services/storage';
 import { FormsModule } from '@angular/forms';
 import { MenuAccessService } from '../../../core/services/menu-access.service';
-import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
+import { NgbPaginationModule, NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-employee-master-list',
@@ -23,7 +23,7 @@ import { NgbTooltipModule } from '@ng-bootstrap/ng-bootstrap';
     RouterLink,
     FormsModule,
     EmployeeMasterComponent,
-    NgbTooltipModule, SearchSelect],
+    NgbTooltipModule, NgbPaginationModule, SearchSelect],
   templateUrl: './employee-master-list.html',
   styleUrl: './employee-master-list.scss',
 })
@@ -37,6 +37,9 @@ export class EmployeeMasterList
 
   employeeList: any[] = [];
   filteredEmployeeList: any[] = [];
+  page = 1;
+  pageSize = 50;
+  collectionSize = 0;
 
   selectedEmployee: any = null;
 
@@ -164,22 +167,18 @@ export class EmployeeMasterList
   }
 
   onDealerFilterChange(): void {
-    this.applyDealerFilter();
+    this.page = 1;
+    this.getEmployees();
   }
 
   resetFilters(): void {
     this.selectedDealerCode = '';
-    this.applyDealerFilter();
+    this.page = 1;
+    this.getEmployees();
   }
 
   applyDealerFilter(): void {
-    if (!this.selectedDealerCode) {
-      this.filteredEmployeeList = [...this.employeeList];
-    } else {
-      this.filteredEmployeeList = this.employeeList.filter(
-        e => (e.dealerCode ?? '').trim().toLowerCase() === this.selectedDealerCode.trim().toLowerCase()
-      );
-    }
+    this.filteredEmployeeList = [...this.employeeList];
   }
 
   // =====================================
@@ -189,13 +188,14 @@ export class EmployeeMasterList
   getEmployees(): void {
 
     this.employeeService
-      .getEmployees()
+      .getEmployeesPaged(this.page - 1, this.pageSize, this.selectedDealerCode || null, null)
 
       .subscribe({
 
         next: (response) => {
 
-          this.employeeList = response;
+          this.employeeList = response?.data ?? [];
+          this.collectionSize = response?.totalRecords ?? 0;
           this.applyDealerFilter();
           this.loadLocationsForCurrentEmployees();
         },
@@ -208,6 +208,11 @@ export class EmployeeMasterList
           );
         }
       });
+  }
+
+  onPageChange(page: number): void {
+    this.page = page;
+    this.getEmployees();
   }
 
   

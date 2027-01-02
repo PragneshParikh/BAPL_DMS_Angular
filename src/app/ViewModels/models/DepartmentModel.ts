@@ -3,6 +3,7 @@ export interface DepartmentModel {
   abbreviation?: string;       // was departmentCode
   departmentName: string;
   isActive: boolean;
+  isBgEmployeeApplicable: boolean;
   createdBy?: string | null;
   createdDate?: string;
   modifiedBy?: string | null;

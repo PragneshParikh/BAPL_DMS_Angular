@@ -30,6 +30,8 @@ export class BgemployeeMasterList implements OnInit {
 
   employeeList:  any[] = [];
   filteredList:  any[] = [];
+  isLoading = true;
+  loadError = false;
 
   locationMap:    { [code: string]: string } = {};
   departmentMap:  { [id: string]: string }   = {};
@@ -79,12 +81,19 @@ export class BgemployeeMasterList implements OnInit {
   }
 
   loadEmployees(): void {
+    this.isLoading = true;
+    this.loadError = false;
     this.bgEmployeeService.getEmployeeListView().subscribe({
       next: (response: any[]) => {
         this.employeeList = response ?? [];
         this.applyFilters();
+        this.isLoading = false;
       },
-      error: (err) => console.error('BG Employee list-view load error', err),
+      error: (err) => {
+        this.isLoading = false;
+        this.loadError = true;
+        console.error('BG Employee list-view load error', err);
+      },
     });
   }
 

@@ -390,6 +390,16 @@
             </div>
 
             <div class="col-md-2">
+                <label class="form-label">Job Type</label>
+                <select class="form-select form-select-sm" [(ngModel)]="jobSearch.jobType">
+                    <option value="">Please select</option>
+                    <option value="All">All</option>
+                    <option value="B2B">B2B</option>
+                    <option value="B2C">B2C</option>
+                </select>
+            </div>
+
+            <div class="col-md-2">
                 <button class="btn btn-primary btn-sm w-100" (click)="loadJobCarDetails()">
                     <i class="ri-search-line me-1"></i>Search
                 </button>

@@ -140,6 +140,15 @@ export class StorageService {
         return normalizedRole === 'employee' || normalizedRole === 'bgemployee';
     }
 
+    isEmployeeLogin(): boolean {
+        const user = this.getUser();
+        return this.isEmployeeRole() ||
+            this.isDealerEmployeeLogin() ||
+            !!user?.bgEmployeeCode ||
+            !!user?.employeeCode ||
+            user?.isMagnemiteDealerEmployee === true;
+    }
+
     isDealerEmployeeLogin(): boolean {
         const normalizedRole = this.getRole().toLowerCase().replace(/[^a-z]/g, '');
         const user = this.getUser();

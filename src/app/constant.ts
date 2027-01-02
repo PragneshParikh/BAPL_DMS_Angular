@@ -156,7 +156,6 @@ export const ModuleTypes = [
     { name: 'wclaim_prefix', moduleName: 'Warranty Job Card Claim', isAdmin: true },
     { name: 'wpack_prefix', moduleName: 'Warranty Packaging', isAdmin: true },
     { name: 'free_service_claim', moduleName: 'Free Service Claim', isAdmin: true },
-    { name: 'ffir_prefix', moduleName: 'FFIR', isAdmin: true },
     { name: 'purchase_order', moduleName: 'Purchase Order', isAdmin: false },
     { name: 'Repair_bill', moduleName: 'Repair Bill', isAdmin: false },
     { name: 'hsrp_order', moduleName: 'HSRP Order', isAdmin: false },
@@ -168,6 +167,8 @@ export const ModuleTypes = [
     { name: 'part_inward', moduleName: 'Parts Inward', isAdmin: false },
     { name: 'warranty_dispatch', moduleName: 'Warranty Dispatch', isAdmin: true },
     { name: 'stock_adjustment', moduleName: 'Stock Adjustment', isAdmin: false },
+    { name: 'dealer_master', moduleName: 'Dealer Master', isAdmin: false },
+    { name: 'ebw_invoice', moduleName: 'EBW Invoice', isAdmin: false },
 ]
 
 export const EmployeeDesignations = [

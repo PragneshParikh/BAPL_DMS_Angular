@@ -34,6 +34,7 @@
                 <th style="width: 60px;">#</th>
                 <th>Department Name</th>
                 <th>Abbreviation</th>
+                <th>BG Employees</th>
                 <th style="width: 120px;">Status</th>
                 <th style="width: 140px;" class="text-center">Action</th>
               </tr>
@@ -43,7 +44,7 @@
                 <td>{{ i + 1 }}</td>
                 <td>{{ dept.departmentName }}</td>
                 <td>{{ dept.abbreviation }}</td>
-             
+                <td>{{ dept.isBgEmployeeApplicable ? 'Yes' : 'No' }}</td>
                 <td>
                   <span class="badge" [ngClass]="dept.isActive ? 'bg-success' : 'bg-secondary'">
                     {{ dept.isActive ? 'Active' : 'Inactive' }}
@@ -56,7 +57,7 @@
               </tr>
 
               <tr *ngIf="filteredList.length === 0">
-                <td colspan="5" class="text-center text-muted py-3">No departments found.</td>
+                <td colspan="6" class="text-center text-muted py-3">No departments found.</td>
               </tr>
             </tbody>
           </table>

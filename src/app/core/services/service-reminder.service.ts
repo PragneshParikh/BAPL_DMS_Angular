@@ -56,10 +56,10 @@ export class ServiceReminderService {
 
   getOld(
     fromDate: string, toDate: string, dealerCode: string, page: number, pageSize: number,
-    chassisNo = ''
+    chassisNo = '', status = ''
   ): Observable<ServiceReminderPage> {
     return this.http.get<ServiceReminderPage>(`${this.baseUrl}/old`, {
-      params: this.params({ fromDate, toDate, dealerCode, page, pageSize, chassisNo })
+      params: this.params({ fromDate, toDate, dealerCode, page, pageSize, chassisNo, status })
     });
   }
 

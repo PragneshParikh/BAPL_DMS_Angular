@@ -23,6 +23,7 @@ import { LoaderService } from '../../core/services/loader';
 import { ToastService } from '../../shared/toaster/toast-service';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { SearchDebouncer } from '../../shared/search/table-search';
+import * as XLSX from 'xlsx';
 
 
 @Component({
@@ -44,6 +45,7 @@ export class Hsnwisetaxcode implements OnInit {
   readonly SUBMENU_ID = 16;
 
   canCreate = false;
+  canDownload = false;
 
   // ==========================================
   // FILE INPUT
@@ -61,6 +63,7 @@ export class Hsnwisetaxcode implements OnInit {
     private menuAccess: MenuAccessService
   ) {
     this.canCreate = this.menuAccess.canCreate(this.SUBMENU_ID);
+    this.canDownload = this.menuAccess.canDownload(this.SUBMENU_ID);
   }
 
 
@@ -125,6 +128,27 @@ export class Hsnwisetaxcode implements OnInit {
 
   griddata: any[] = [];
   filteredData: any[] = [];
+
+  downloadExcel(): void {
+    const rows = this.filteredData?.length ? this.filteredData : this.griddata;
+    if (!rows.length) {
+      this.toaster.show('There are no records to export.', {
+        classname: 'bg-warning text-dark',
+        delay: 4000
+      });
+      return;
+    }
+
+    const worksheet = XLSX.utils.json_to_sheet(rows.map((row: any) => ({
+      HSNCode: row.hsncode,
+      'Aggregate Tax Code': row.ataxCode,
+      StateFlag: row.stateflag,
+      EffectiveDate: row.effectivedate
+    })));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'HSN Wise Tax Code');
+    XLSX.writeFile(workbook, 'HSNWiseTaxCode.xlsx');
+  }
 
   searchTerm: string = '';
   private searchDebounce = new SearchDebouncer(200);   // search runs as you type (one request per pause)
@@ -377,8 +401,10 @@ export class Hsnwisetaxcode implements OnInit {
     });
   }
 
-  resetFilters(input: HTMLInputElement): void {
-    input.value = '';
+  resetFilters(input?: HTMLInputElement): void {
+    if (input) input.value = '';
+    const searchInput = document.querySelector<HTMLInputElement>('#hsnwise-tax-code input[placeholder="Search..."]');
+    if (searchInput) searchInput.value = '';
     this.searchTerm = '';
     this.page = 1;
     this.getHsnwiseTaxcodedetails();

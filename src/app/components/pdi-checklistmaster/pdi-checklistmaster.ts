@@ -24,6 +24,7 @@ import { SearchDebouncer } from '../../shared/search/table-search';
 })
 export class PdiChecklistmaster implements OnInit {
   checklistList: any[] = [];
+  loadError = '';
   searchText: string = '';
   private searchDebounce = new SearchDebouncer(200);   // search runs as you type (one request per pause)
   isEditMode: boolean = false;
@@ -125,6 +126,7 @@ export class PdiChecklistmaster implements OnInit {
   }
 
   loadPdiChecklistList() {
+    this.loadError = '';
     this.loader.show();
     this.Pdichecklistmasterservice.getPdiChecklistMasterList(this.searchText)
       .subscribe({
@@ -135,6 +137,10 @@ export class PdiChecklistmaster implements OnInit {
         },
         error: (err) => {
           this.loader.hide();
+          this.loadError = err?.error?.message ||
+            (err?.status
+              ? `Could not load PDI checklist records (HTTP ${err.status}).`
+              : 'Could not connect to load PDI checklist records.');
           console.error('Error loading list', err);
         }
       });
