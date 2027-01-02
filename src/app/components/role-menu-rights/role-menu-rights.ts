@@ -16,6 +16,7 @@ import { ToastService } from '../../shared/toaster/toast-service';
 import { LoaderService } from '../../core/services/loader';
 import { MenuAccessService } from '../../core/services/menu-access.service';
 import { MenuMasterPanel } from './menu-master-panel/menu-master-panel';
+import { MenuMasterService } from '../../core/services/menu-master.service';
 import { DesignationModel } from '../../ViewModels/models/DesignationModel';
 
 export const PERM = {
@@ -119,8 +120,37 @@ export class RoleMenuRights implements OnInit {
     private rightsService: RoleMenuRightsService,
     private toast: ToastService,
     private loader: LoaderService,
-    private menuAccess: MenuAccessService
+    private menuAccess: MenuAccessService,
+    private menuMaster: MenuMasterService
   ) {}
+
+  /** 02.01.2027 Active / Inactive menu (page or group): saved at once, for all roles; an inactive menu is hidden
+   *  from the sidebar for everyone (SuperAdmin too). Rights stay as they are. */
+  activeBusy = new Set<number>();
+  isMenuActive(m: { isActive?: boolean }): boolean { return m?.isActive !== false; }
+  toggleMenuActive(id: number, m: { isActive?: boolean; menuName: string }, event?: Event): void {
+    event?.stopPropagation();
+    if (!id || this.activeBusy.has(id)) return;
+    const next = !this.isMenuActive(m);
+    this.activeBusy.add(id);
+    this.menuMaster.setActive(id, next).subscribe({
+      next: () => {
+        this.activeBusy.delete(id);
+        // same menu can appear in several places (group row / page row) - update all
+        for (const g of (this.groups || []) as any[]) {
+          if (g.menuId === id) g.isActive = next;
+          for (const sub of (g.subMenus || [])) if (sub.subMenuId === id) sub.isActive = next;
+        }
+        m.isActive = next;
+        this.toast.show(next ? `${m.menuName} is active - shown in the sidebar.` : `${m.menuName} is inactive - hidden from the sidebar for all users.`,
+          { classname: next ? 'bg-success text-white' : 'bg-warning text-dark', delay: 3500 });
+      },
+      error: err => {
+        this.activeBusy.delete(id);
+        this.toastError(err?.error?.message || 'Could not change the menu status.');
+      }
+    });
+  }
 
   /** 29.12.2026 other screens of this page (add / edit / detail) - the same rights row applies to them */
   otherScreens(s: RoleSubMenuRight): string[] { return s?.pathName ? this.menuAccess.pathsOf(s.subMenuId, s.pathName) : []; }

@@ -152,3 +152,10 @@ $brand: #6366f1;
   background: #212529; border-color: #32383e; color: #ced4da;
   &.on { background: rgba(99, 102, 241, .18); color: #a5b4fc; border-color: #6366f1; i { color: #a5b4fc; } }
 }
+
+/* 02.01.2027 Active / Inactive menu */
+.rmr-active { gap: .35rem; padding-left: 2.2em; font-size: .72rem; min-height: 0; }
+.rmr-active .form-check-input { cursor: pointer; margin-top: 0; }
+.rmr-active-label { font-weight: 500; color: #198754; }
+.rmr-inactive td.rmr-page .rmr-page-name,
+tr.rmr-inactive.rmr-group .fw-semibold { text-decoration: line-through; opacity: .6; }

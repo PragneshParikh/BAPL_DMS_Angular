@@ -418,6 +418,7 @@ export class JobCardAddForm {
    *  starts with the Job customer of its last job card (loadLastJobLedger). */
   onLedgerPicked(l: CustomerLedger): void {
     this.customerPick = { chassis: this.selectedChassis || '', ledger: l };   // a later chassis lookup must not overwrite it
+    this.estimateCustomerChangedByHand = true;
     this.fillCustomerFromLedger(l);
     const kind = (l.ledgerType || '').toLowerCase() === 'job' ? ' (Job)' : '';
     Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Customer changed to ${l.ledgerName}${kind}`, showConfirmButton: false, timer: 2500 });
@@ -478,10 +479,17 @@ export class JobCardAddForm {
   /** the chosen customer wins over the sale / service-history customer filled by the chassis lookups */
   private reapplyCustomerPick(): void {
     const p = this.customerPick;
-    if (!p || this.isEditMode || p.chassis !== (this.selectedChassis || '')) return;
-    this.fillCustomerFromLedger(p.ledger);
-    if (p.pdi) this.customerObj.saleDate = '';   // 30.12.2026 PDI: not sold yet
+    if (p && !this.isEditMode && p.chassis === (this.selectedChassis || '')) {
+      this.fillCustomerFromLedger(p.ledger);
+      if (p.pdi) this.customerObj.saleDate = '';   // 30.12.2026 PDI: not sold yet
+    }
+    // 01.01.2027 a job card made from an estimate keeps the estimate's customer (it may have been corrected there),
+    // unless the customer was changed here by hand
+    if (!this.isEditMode && this.fromEstimateData && !this.estimateCustomerChangedByHand) {
+      this.applyEstimateCustomerDetails(this.selectedChassis || '');
+    }
   }
+  private estimateCustomerChangedByHand = false;
 
   private fillCustomerFromLedger(l: CustomerLedger): void {
     this.customerObj.customerLedgerId = l.id;
@@ -598,6 +606,7 @@ private searchChassisOnServer(value: string) {
       this.chassisSearching = false;
       this.chassisInFlight = '';
       if ((this.selectedChassis || '').toLowerCase().trim() !== value) return;   // user typed on
+      if (this.chassisPicked) return;   // 31.12.2026 picked meanwhile (e.g. global search)
       const known = new Set((this.chassisList || []).map(x => (x.chassisNumber || '').toUpperCase()));
       const extra = (res || []).filter(x => !known.has((x.chassisNumber || '').toUpperCase()));
       if (extra.length) this.chassisList = [...(this.chassisList || []), ...extra];
@@ -614,7 +623,26 @@ private searchChassisOnServer(value: string) {
   });
 }
 
+  // 31.12.2026 a chassis taken from the list / global search / history: stop any typed search still running, so its
+  // "No chassis found" answer (or the blur toast) does not show for a chassis that is already picked
+  private pickedChassis = '';
+  get chassisPicked(): boolean {
+    return !!this.pickedChassis && (this.selectedChassis || '').trim().toUpperCase() === this.pickedChassis;
+  }
+  private markChassisPicked(chassis: string): void {
+    clearTimeout(this.chassisSearchTimer);
+    this.chassisSearchSub?.unsubscribe();
+    this.chassisInFlight = '';
+    this.chassisSearching = false;
+    this.chassisNoMatch = false;
+    this.pickedChassis = (chassis || '').trim().toUpperCase();
+  }
+  onChassisFocus(): void {
+    if (!this.chassisPicked) this.filterChassis();
+  }
+
   selectChassis(item: any) {
+    this.markChassisPicked(item.chassisNumber);
     this.selectedChassis = item.chassisNumber;
     this.filteredChassisList = [];
 
@@ -626,7 +654,7 @@ private searchChassisOnServer(value: string) {
       this.filteredChassisList = [];
       // 31.12.2026 typed text that is not a chassis of the list (nothing picked): ask for a correct one
       const v = (this.selectedChassis || '').trim().toUpperCase();
-      if (!v || this.isEditMode) return;
+      if (!v || this.isEditMode || this.chassisPicked) return;
       const ok = (this.chassisList || []).some(x => (x.chassisNumber || '').toUpperCase() === v);
       if (!ok) this.toaster.show(`Please select a correct ${this.criteria === 'reg' ? 'Reg No.' : 'Chassis No.'} from the list.`,
         { classname: 'bg-danger text-white', delay: 3000 });
@@ -1016,6 +1044,7 @@ async searchGlobalChassis() {
 
     const data = this.globalSaleData;
 
+    this.markChassisPicked(this.globalChassisSearchTerm);
     this.selectedChassis = this.globalChassisSearchTerm;
     this.filteredChassisList = [];
 
@@ -2339,6 +2368,7 @@ onChassisInputEnter(event: Event) {
   );
 
   if (exactLocal) {
+    this.markChassisPicked(exactLocal.chassisNumber);
     this.selectedChassis = exactLocal.chassisNumber;
     this.onChassisChange();
     return;
@@ -3292,6 +3322,22 @@ validateWarranty(): boolean {
     const customerMobile = String(estimate.customerMobile ?? '').trim();
     if (customerName) this.customerObj.customerName = customerName;
     if (customerMobile) this.customerObj.customerMobile = customerMobile;
+    // 01.01.2027 the rest of the estimate's customer / insurance details
+    const put = (key: string, value: unknown) => {
+      const v = String(value ?? '').trim();
+      if (v) (this.customerObj as any)[key] = v;
+    };
+    put('customerEmail', estimate.customerEmail);
+    if (String(estimate.customerAddress ?? '').trim()) {
+      this.customerObj.address1 = String(estimate.customerAddress).trim();
+      this.customerObj.address2 = '';
+    }
+    put('city', estimate.customerCity);
+    put('state', estimate.customerState);
+    put('pin', estimate.customerPin);
+    if (estimate.insuranceExpDate && !this.customerObj.insuranceExpDate) {
+      this.customerObj.insuranceExpDate = this.toDisplayDateDDMMYYYY(estimate.insuranceExpDate);
+    }
   }
 
   private applyEstimateVehicleDetails(): void {
@@ -3306,6 +3352,8 @@ validateWarranty(): boolean {
     this.batteryNumber = estimate.batteryNo || this.batteryNumber;
     this.motorNo = estimate.motorNo || this.motorNo;
     this.chargerNumber = estimate.chargerNo || this.chargerNumber;
+    this.controllerNo = estimate.controllerNo || this.controllerNo;   // 01.01.2027
+    this.converterNo = estimate.converterNo || this.converterNo;
     this.applyEstimateCustomerDetails(estimate.chassisNo);
     this.loadServiceHistory(this.selectedChassis);
   }
@@ -3496,6 +3544,7 @@ validateWarranty(): boolean {
       return;
     }
     this.closeServiceHistorySearch();
+    this.markChassisPicked(chassis);
     this.selectedChassis = chassis;
     this.filteredChassisList = [];
 
